@@ -10,7 +10,7 @@
         </div>
 
         <div class="flex">
-            <a href="{{ route('pembelian.create') }}" class="tombol">+ Pembelian Baru</a>
+            <button type="button" id="tombol-pembelian-baru" class="tombol">+ Pembelian Baru</button>
         </div>
     </div>
 
@@ -62,4 +62,106 @@
 
         {{ $pembelians->links() }}
     </div>
+
+    {{-- Form pembelian baru dirender penuh di HTML awal (bukan fetch):
+         inisialisasi input data-rupiah oleh rupiah.js hanya menjangkau
+         markup yang sudah ada di dokumen. Dialog wajib terbuka otomatis
+         saat validasi gagal / ada isian lama, ditandai lewat atribut
+         data-buka-otomatis lalu dibaca skrip di bawah. --}}
+    <dialog id="dialog-pembelian" class="modal-dialog"
+            @if ($errors->any() || old('items')) data-buka-otomatis @endif>
+        <div class="modal-dialog-kepala">
+            <h3>Tambah Pembelian</h3>
+            <button type="button" id="tutup-dialog-pembelian" class="tombol abu kecil"
+                    aria-label="Tutup">&times;</button>
+        </div>
+
+        <div class="modal-dialog-isi">
+            @include('pembelian._form-pembelian', ['produks' => $produks])
+        </div>
+    </dialog>
 @endsection
+
+@push('gaya')
+<style>
+    /* Dialog pembelian memakai palet & token CSS yang sudah ada. */
+    #dialog-pembelian {
+        display: flex;
+        flex-direction: column;
+        width: min(1100px, 94vw);
+        max-height: 92vh;
+        padding: 0;
+        border: 1px solid var(--garis);
+        border-radius: var(--radius);
+        background: var(--putih);
+        color: var(--teks);
+    }
+
+    #dialog-pembelian::backdrop { background: rgba(15, 23, 42, .4); }
+
+    .modal-dialog-kepala {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 22px;
+        border-bottom: 1px solid var(--garis);
+        flex: 0 0 auto;
+    }
+
+    .modal-dialog-kepala h3 {
+        margin: 0;
+        font-size: 18px;
+        color: var(--teks);
+    }
+
+    .modal-dialog-isi {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 22px;
+    }
+</style>
+@endpush
+
+@push('skrip')
+<script>
+(function () {
+    'use strict';
+
+    const dialog = document.getElementById('dialog-pembelian');
+
+    if (!dialog) return;
+
+    const buka = function () {
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+    };
+
+    const tombolBuka = document.getElementById('tombol-pembelian-baru');
+    const tombolTutup = document.getElementById('tutup-dialog-pembelian');
+
+    if (tombolBuka) {
+        tombolBuka.addEventListener('click', buka);
+    }
+
+    if (tombolTutup) {
+        tombolTutup.addEventListener('click', function () {
+            dialog.close();
+        });
+    }
+
+    // Klik pada latar gelap (di luar panel) menutup dialog.
+    dialog.addEventListener('click', function (e) {
+        if (e.target === dialog) {
+            dialog.close();
+        }
+    });
+
+    // Buka otomatis saat validasi gagal atau ada isian lama dari partial.
+    if (dialog.hasAttribute('data-buka-otomatis')) {
+        buka();
+    }
+})();
+</script>
+@endpush

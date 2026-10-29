@@ -26,6 +26,9 @@ class PembelianController extends Controller
         return view('pembelian.index', [
             'pembelians' => $pembelians,
             'cari' => $cari,
+            // Sama seperti create: butuh untuk form pembelian baru yang
+            // dirender di dalam modal dialog pada laman ini.
+            'produks' => Stok::with('supplier')->orderBy('nama_produk')->get(),
         ]);
     }
 

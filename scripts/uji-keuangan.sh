@@ -63,8 +63,14 @@ cek "login admin" "302" "$(login admin admin12345)"
 cek "home setelah login" "200" "$(kode /home)"
 
 echo "=== 2. HALAMAN KEUANGAN ==="
-for p in /keuangan /keuangan/laba-rugi /keuangan/buku-kas /keuangan/pengeluaran /tutup-buku /pembelian /pembelian/create; do
+# Rute lama laba-rugi/buku-kas kini redirect 302 ke /keuangan?tab=...
+for p in /keuangan /keuangan/pengeluaran /tutup-buku /pembelian /pembelian/create; do
     cek "GET $p" "200" "$(kode $p)"
+done
+cek "redirect rute lama laba-rugi" "302" "$(kode /keuangan/laba-rugi)"
+cek "redirect rute lama buku-kas" "302" "$(kode /keuangan/buku-kas)"
+for t in laba-rugi buku-kas; do
+    cek "GET /keuangan?tab=$t" "200" "$(kode "/keuangan?tab=$t")"
 done
 
 echo "=== 3. CATAT PENGELARAN OPERASIONAL ==="
@@ -132,7 +138,7 @@ cek "tidak ada baris baru" "0" \
         -e "select count(*) from tutup_bukus where tanggal = '$(date -d yesterday +%F)'" 2>/dev/null)"
 
 echo "=== 9. HALAMAN MASIH 200 SETELAH SEMUA DIATAS ==="
-for p in /keuangan /keuangan/laba-rugi /keuangan/buku-kas /tutup-buku /pembelian; do
+for p in /keuangan "/keuangan?tab=laba-rugi" "/keuangan?tab=buku-kas" /tutup-buku /pembelian; do
     cek "GET $p" "200" "$(kode $p)"
 done
 

@@ -56,6 +56,19 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Struktur keuangan disederhanakan: 5 → 3 laman.** Laman Keuangan kini
+  memuat tiga tab (Ringkasan, Laba Rugi, Buku Kas) di satu rute
+  `/keuangan?tab=…` dengan satu filter periode bersama; rute lama
+  `/keuangan/laba-rugi` dan `/keuangan/buku-kas` kini redirect 302 dengan
+  bulan/tahun tetap terbawa. Sidebar bagian Keuangan jadi 3 tautan
+  (Keuangan, Pembelian, Pengeluaran).
+- **Form pembelian baru jadi modal** di laman Pembelian (elemen `<dialog>`,
+  dirender server-side); halaman `/pembelian/create` tetap sebagai fallback.
+  Modal terbuka otomatis saat validasi gagal dengan isian dipulihkan.
+- **Pengeluaran dan Ringkasan dipadatkan**: form pengeluaran satu baris;
+  baris tiga tombol besar di Ringkasan diganti tautan cepat "Catat" di panel
+  terkait dan tautan Tutup Buku kecil. Seluruh data, laporan, perhitungan,
+  dan tombol cetak tetap tersedia. Rencana: `docs/RENCANA-UI-SIMPEL-v2.md`.
 - **Tema UI direstyle lengkap**: palet minim hitam, putih, dan toska
   (`#0D9D8D`) mengikuti tema aplikasi Invoizy. Navbar toska, sidebar putih
   dengan item aktif tint, kartu radius 16px dengan bayang sangat lembut,

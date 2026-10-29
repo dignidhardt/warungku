@@ -421,6 +421,39 @@ class KeuanganTest extends TestCase
         ]);
     }
 
+    /* ---------------- Laman keuangan (tab) ---------------- */
+
+    public function test_halaman_keuangan_menyajikan_tiga_tab_dari_satu_route(): void
+    {
+        $admin = $this->admin();
+
+        foreach (['ringkasan', 'laba-rugi', 'buku-kas'] as $tab) {
+            $this->actingAs($admin)
+                ->get(route('keuangan.index', ['tab' => $tab]))
+                ->assertOk("Tab $tab gagal dirender.");
+        }
+    }
+
+    public function test_rute_lama_laba_rugi_redirect_dengan_query_dibawa(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.laba-rugi', ['bulan' => 3, 'tahun' => 2026]))
+            ->assertStatus(302)
+            ->assertRedirect(route('keuangan.index', ['bulan' => 3, 'tahun' => 2026, 'tab' => 'laba-rugi']));
+    }
+
+    public function test_rute_lama_buku_kas_redirect_dengan_query_dibawa(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.buku-kas', ['bulan' => 3, 'tahun' => 2026]))
+            ->assertStatus(302)
+            ->assertRedirect(route('keuangan.index', ['bulan' => 3, 'tahun' => 2026, 'tab' => 'buku-kas']));
+    }
+
     /* ---------------- Buku kas ---------------- */
 
     public function test_buku_kas_mencatat_semua_arus_uang(): void

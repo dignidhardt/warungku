@@ -116,6 +116,8 @@ Route::middleware('auth')->group(function () {
             ->name('transaksi.retur.simpan');
 
         // ---------- Keuangan ----------
+        // Laba rugi & buku kas kini tab di /keuangan (LabaRugi/BukuKas
+        // hanya redirect 302; nama rute dipertahankan agar tautan lama hidup).
         Route::get('/keuangan', [KeuanganController::class, 'index'])->name('keuangan.index');
         Route::get('/keuangan/laba-rugi', [KeuanganController::class, 'labaRugi'])->name('keuangan.laba-rugi');
         Route::get('/keuangan/buku-kas', [KeuanganController::class, 'bukuKas'])->name('keuangan.buku-kas');

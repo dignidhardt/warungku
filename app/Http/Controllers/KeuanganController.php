@@ -23,53 +23,56 @@ class KeuanganController extends Controller
     ) {}
 
     /**
-     * Beranda keuangan: ringkasan bulan berjalan + akses cepat.
+     * Beranda keuangan: satu laman, tiga tab (Ringkasan, Laba Rugi, Buku
+     * Kas). Data hanya dihitung untuk tab yang aktif, logikanya tetap
+     * memanggil LaporanService seperti laporan mandiri sebelumnya.
      */
     public function index(Request $request)
     {
         $bulan = (int) $request->input('bulan', now()->month);
         $tahun = (int) $request->input('tahun', now()->year);
+        $tab = in_array($request->input('tab'), ['ringkasan', 'laba-rugi', 'buku-kas'], true)
+            ? $request->input('tab')
+            : 'ringkasan';
 
-        $labaRugi = $this->laporan->labaRugi($bulan, $tahun);
+        $data = [];
 
-        return view('keuangan.index', [
+        if ($tab === 'laba-rugi') {
+            $data['data'] = $this->laporan->labaRugi($bulan, $tahun);
+        } elseif ($tab === 'buku-kas') {
+            $baris = $this->laporan->bukuKas($bulan, $tahun);
+            $data['baris'] = $baris;
+            $data['totalMasuk'] = (int) $baris->sum('masuk');
+            $data['totalKeluar'] = (int) $baris->sum('keluar');
+        } else {
+            $data['labaRugi'] = $this->laporan->labaRugi($bulan, $tahun);
+            $data['pengeluaranTerbaru'] = Pengeluaran::latest('tanggal')->limit(5)->get();
+            $data['pembelianTerbaru'] = Pembelian::latest('tanggal')->limit(5)->get();
+        }
+
+        return view('keuangan.index', $data + [
             'bulan' => $bulan,
             'tahun' => $tahun,
-            'labaRugi' => $labaRugi,
+            'tab' => $tab,
             'daftarTahun' => $this->laporan->daftarTahun(),
-            'pengeluaranTerbaru' => Pengeluaran::latest('tanggal')->limit(5)->get(),
-            'pembelianTerbaru' => Pembelian::latest('tanggal')->limit(5)->get(),
         ]);
     }
 
+    /**
+     * Rute lama /keuangan/laba-rugi: kini hanya redirect ke tab Laba Rugi
+     * di laman Keuangan. Nama rute dipertahankan agar tautan lama tidak mati.
+     */
     public function labaRugi(Request $request)
     {
-        $bulan = (int) $request->input('bulan', now()->month);
-        $tahun = (int) $request->input('tahun', now()->year);
-
-        return view('keuangan.laba-rugi', [
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'data' => $this->laporan->labaRugi($bulan, $tahun),
-            'daftarTahun' => $this->laporan->daftarTahun(),
-        ]);
+        return redirect()->route('keuangan.index', array_merge($request->query(), ['tab' => 'laba-rugi']));
     }
 
+    /**
+     * Rute lama /keuangan/buku-kas: redirect ke tab Buku Kas.
+     */
     public function bukuKas(Request $request)
     {
-        $bulan = (int) $request->input('bulan', now()->month);
-        $tahun = (int) $request->input('tahun', now()->year);
-
-        $baris = $this->laporan->bukuKas($bulan, $tahun);
-
-        return view('keuangan.buku-kas', [
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'baris' => $baris,
-            'totalMasuk' => (int) $baris->sum('masuk'),
-            'totalKeluar' => (int) $baris->sum('keluar'),
-            'daftarTahun' => $this->laporan->daftarTahun(),
-        ]);
+        return redirect()->route('keuangan.index', array_merge($request->query(), ['tab' => 'buku-kas']));
     }
 
     public function pengeluaran(Request $request)

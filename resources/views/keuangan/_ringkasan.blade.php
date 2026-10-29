@@ -42,7 +42,11 @@
     <div class="kartu mb-0" style="min-width: 320px;">
         <div class="judul-panel">
             <h3>Pengeluaran Terbaru</h3>
-            <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Kelola</a>
+            <div class="kecil">
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Catat</a>
+                ·
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Kelola</a>
+            </div>
         </div>
 
         @forelse ($pengeluaranTerbaru as $item)
@@ -61,7 +65,11 @@
     <div class="kartu mb-0" style="min-width: 320px;">
         <div class="judul-panel">
             <h3>Pembelian Terbaru</h3>
-            <a href="{{ route('pembelian.index') }}" class="tautan">Kelola</a>
+            <div class="kecil">
+                <a href="{{ route('pembelian.create') }}" class="tautan">Catat</a>
+                ·
+                <a href="{{ route('pembelian.index') }}" class="tautan">Kelola</a>
+            </div>
         </div>
 
         @forelse ($pembelianTerbaru as $item)
@@ -78,8 +86,6 @@
     </div>
 </div>
 
-<div class="flex">
-    <a href="{{ route('keuangan.pengeluaran') }}" class="tombol abu">Catat Pengeluaran</a>
-    <a href="{{ route('pembelian.create') }}" class="tombol abu">Catat Pembelian</a>
-    <a href="{{ route('keuangan.tutup-buku') }}" class="tombol abu">Tutup Buku Hari Ini</a>
+<div class="kecil" style="margin-top: 12px;">
+    <a href="{{ route('keuangan.tutup-buku') }}" class="tautan">Tutup Buku Hari Ini</a> — catat kas fisik dan simpan laporan kas harian.
 </div>

@@ -18,7 +18,7 @@
                 <div class="bidang">
                     <label for="jenis">Jenis</label>
                     <select id="jenis" name="jenis" required>
-                        <option value="operasional">Operasional (bbiaya usaha)</option>
+                        <option value="operasional">Operasional (biaya usaha)</option>
                         <option value="prive">Prive (pribadi pemilik)</option>
                         <option value="lain">Lain-lain</option>
                     </select>
@@ -44,14 +44,12 @@
                     <label for="jumlah">Jumlah (Rp)</label>
                     <input type="number" id="jumlah" name="jumlah" min="1" step="100" required>
                 </div>
-            </div>
 
-            <div class="bidang" style="width: 100%; margin-top: 10px;">
-                <label for="keterangan">Keterangan</label>
-                <input type="text" id="keterangan" name="keterangan" placeholder="Opsional, mis. listrik bulan ini">
-            </div>
+                <div class="bidang cari">
+                    <label for="keterangan">Keterangan</label>
+                    <input type="text" id="keterangan" name="keterangan" placeholder="Opsional, mis. listrik bulan ini">
+                </div>
 
-            <div class="flex" style="margin-top: 12px;">
                 <button type="submit" class="tombol">Simpan Pengeluaran</button>
             </div>
         </form>

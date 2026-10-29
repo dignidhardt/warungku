@@ -1,6 +1,6 @@
 # RENCANA-UI-SIMPEL-v2
 
-**Status: Rencana — belum ada perubahan kode.**
+**Status: Selesai diterapkan — Fase 0–5, commit `8251a96` s.d. `62ffaa2`.**
 
 Lanjutan v1 (restyle warna hitam-putih-toska sudah terpasang, commit `f0e2d22`).
 V2 menyederhanakan **struktur laman** bagian keuangan dari **5 → 3 laman**,
@@ -39,70 +39,70 @@ di tab Laba Rugi dan Buku Kas.
 
 ### Fase 0 — Persiapan
 
-- [ ] Screenshot baseline halaman keuangan ×4 + pembelian ×3 (dev :8010)
+- [x] Screenshot baseline halaman keuangan ×4 + pembelian ×3 (dev :8010)
       untuk pembanding.
-- [ ] Buat partial `pembelian/_form-pembelian.blade.php` dari isi
+- [x] Buat partial `pembelian/_form-pembelian.blade.php` dari isi
       `create.blade.php` (pemisahan view, tanpa mengubah isi form).
 
 ### Fase 1 — Keuangan 3-tab
 
-- [ ] `KeuanganController::index`: param `tab` (default `ringkasan`),
+- [x] `KeuanganController::index`: param `tab` (default `ringkasan`),
       data dihitung hanya untuk tab aktif; lempar ke `keuangan.index`
       yang berisi ketiga bagian tab. `LaporanService` tidak diubah.
-- [ ] Rute `/keuangan/laba-rugi` dan `/keuangan/buku-kas` → redirect
+- [x] Rute `/keuangan/laba-rugi` dan `/keuangan/buku-kas` → redirect
       `302` ke `/keuangan?tab=…` + query asli.
-- [ ] Sidebar: 5 tautan keuangan dipadatkan jadi 3, status `aktif` mengikuti
+- [x] Sidebar: 5 tautan keuangan dipadatkan jadi 3, status `aktif` mengikuti
       `tab` aktif.
-- [ ] Tombol "Laba Rugi"/"Buku Kas" lama diganti jadi tab; tab Ringkasan
+- [x] Tombol "Laba Rugi"/"Buku Kas" lama diganti jadi tab; tab Ringkasan
       tampil KPI (omzet bersih, laba kotor, biaya operasional, laba bersih,
       jumlah nota) + pesan info prive (tetap) + terbaru maksimal 3–5
       (sekarang sudah 5, biarkan).
-- [ ] Tab Laba Rugi & Buku Kas: semua laporan asli tetap utuh (perhitungan,
+- [x] Tab Laba Rugi & Buku Kas: semua laporan asli tetap utuh (perhitungan,
       cetak, catatan prive). Tombol cetak tidak hilang.
 
 ### Fase 2 — Pembelian (modal)
 
-- [ ] Tombol "+ Pembelian Baru" membuka elemen `<dialog>`; isinya partial
+- [x] Tombol "+ Pembelian Baru" membuka elemen `<dialog>`; isinya partial
       dari Fase 0. `route('pembelian.create')` tetap ada sebagai fallback
       (tanpa JS / deep-link) supaya fungsi tetap bisa jalan.
-- [ ] Validasi gagal → index dirender ulang dengan `old()` + modal
+- [x] Validasi gagal → index dirender ulang dengan `old()` + modal
       **terbuka otomatis** (bila `$errors->any()` atau ada `old('items')`).
-- [ ] JS form (baris barang, satuan, supplier otomatis, subtotal) pindah
+- [x] JS form (baris barang, satuan, supplier otomatis, subtotal) pindah
       tetap di partial; panggilan `Rupiah` dire-init pada isi modal —
       `rupiah.js` sudah punya init per-wadah (`akar`), bukan hanya sekali
       di seluruh dokumen.
-- [ ] Detail pembelian (show) tidak berubah, hanya restyle ringan bila perlu.
+- [x] Detail pembelian (show) tidak berubah, hanya restyle ringan bila perlu.
 
 ### Fase 3 — Padatkan Pengeluaran & Ringkasan
 
-- [ ] Pengeluaran (sudah 1 laman form + riwayat): rapikan layout saja
+- [x] Pengeluaran (sudah 1 laman form + riwayat): rapikan layout saja
       (form lebih ringkas, tabel riwayat tetap).
-- [ ] Perbaiki typo label jenis: "Operasional (bbiaya usaha)" →
+- [x] Perbaiki typo label jenis: "Operasional (bbiaya usaha)" →
       "Operasional (biaya usaha)".
-- [ ] Ringkasan: baris tombol "Catat Pengeluaran/Pembelian" diganti tautan
+- [x] Ringkasan: baris tombol "Catat Pengeluaran/Pembelian" diganti tautan
       cepat di panel terkait; tetap ada akses ke Tutup Buku.
 
 ### Fase 4 — Verifikasi akuntansi (check, bukan perubahan)
 
-- [ ] Prive mengurangi kas, bukan biaya usaha (sudah benar — pesan info
+- [x] Prive mengurangi kas, bukan biaya usaha (sudah benar — pesan info
       di Ringkasan + label di Buku Kas) — konfirmasi masih tampil di tab Baru.
-- [ ] HPP diakui di Laba Rugi; pembelian persediaan bukan beban langsung
+- [x] HPP diakui di Laba Rugi; pembelian persediaan bukan beban langsung
       (tidak disentuh, cukup konfirmasi).
-- [ ] Uang masuk/keluar berlabel arus kas periode, bukan saldo akhir
+- [x] Uang masuk/keluar berlabel arus kas periode, bukan saldo akhir
       (tanpa saldo awal) — pastikan label tidak menyesatkan.
-- [ ] Semua pembelian dianggap tunai (tidak ada fitur utang) — Buku Kas
+- [x] Semua pembelian dianggap tunai (tidak ada fitur utang) — Buku Kas
       boleh memuatnya; tak ada perubahan logika.
 
 ### Fase 5 — Verifikasi & serah
 
-- [ ] Browser sweep dev :8010 — semua halaman keuangan ×3 tab, pembelian
+- [x] Browser sweep dev :8010 — semua halaman keuangan ×3 tab, pembelian
       (termasuk modal), pengeluaran: cek computed style & overflow
       horizontal, console tanpa error; uji modal di viewport 360px HP.
-- [ ] `make test` — bandingkan test hijau/gagal dengan baseline; uji
+- [x] `make test` — bandingkan test hijau/gagal dengan baseline; uji
       keuangan yang memakai rute lama perlu di-update ke rute/redirect baru.
-- [ ] `scripts/uji-keuangan.sh` (alur HTTP end-to-end) — sesuaikan url.
-- [ ] Commit + entri CHANGELOG (Diubah).
-- [ ] Eksekusi kode tetap didelegasikan ke harness Opencode CLI (kebiasaan
+- [x] `scripts/uji-keuangan.sh` (alur HTTP end-to-end) — sesuaikan url.
+- [x] Commit + entri CHANGELOG (Diubah).
+- [x] Eksekusi kode tetap didelegasikan ke harness Opencode CLI (kebiasaan
       pemilik); verifikasi browser dan test dijalankan sendiri setelahnya.
 
 ## Batasan (non-goals)

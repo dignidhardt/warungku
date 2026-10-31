@@ -46,18 +46,31 @@ class TransaksiHalamanTest extends TestCase
             ->assertSee('Belum ada produk yang stoknya tersedia');
     }
 
-    public function test_halaman_kasir_tunggal_kolom_dengan_pilih_produk_di_atas_keranjang(): void
+    public function test_halaman_kasir_dua_kolom_dengan_tutup_buku_di_kanan(): void
     {
-        // Halaman kasir satu kolom: card "Pilih Produk" (dropdown + jumlah)
-        // di ATAS card "Keranjang". Tidak ada lagi grid dua kolom.
+        // Kasir 70% di kiri (pilih produk + keranjang), Tutup Buku 30% di
+        // kanan. Riwayat & filter tanggal tutup buku tidak ikut pindah.
         $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
 
         $html = $this->actingAs($kasir)->get(route('transaksi.index'))->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('kasir-grid', $html, 'Kasir harus satu kolom, bukan grid dua kolom.');
-        $this->assertStringContainsString('Keranjang', $html);
+        $this->assertStringContainsString('kasir-grid', $html);
+        $this->assertStringContainsString('kasir-kiri', $html);
+        $this->assertStringContainsString('kasir-kanan', $html);
+        $this->assertStringContainsString('Tutup Buku', $html);
+        $this->assertStringContainsString('Seharusnya Ada', $html);
+        $this->assertStringContainsString('Dari mana angkanya', $html);
+        $this->assertStringNotContainsString('Riwayat Tutup Buku', $html);
 
-        // Urutan: "Pilih Produk" harus muncul sebelum "Keranjang".
+        $this->assertLessThan(
+            strpos($html, '<aside class="kasir-kanan">'),
+            strpos($html, '<div class="kasir-kiri">'),
+            'Kolom kasir harus di kiri dan Tutup Buku di kanan.'
+        );
+
+        $this->assertStringContainsString('align-items: stretch', $html);
+
+        // Urutan di kolom kiri: "Pilih Produk" sebelum "Keranjang".
         $posisiPilih = strpos($html, 'Pilih Produk');
         $posisiKeranjang = strpos($html, '>Keranjang<');
 
@@ -76,10 +89,9 @@ class TransaksiHalamanTest extends TestCase
         $this->assertStringNotContainsString('Uang pas', $html);
     }
 
-    public function test_semua_halaman_utama_pakai_wadah_lebar_tetap(): void
+    public function test_halaman_utama_tidak_memakai_wadah_lebar_tetap(): void
     {
-        // Konten tiap menu dibungkus .lebar-tetap supaya lebarnya seragam:
-        // tidak melar mengikuti ukuran layar, tidak jadi kolom pendek.
+        // Konten mengisi penuh ruang di samping sidebar, tanpa batas 1200px.
         $admin = User::factory()->admin()->create();
 
         $halaman = [
@@ -87,16 +99,16 @@ class TransaksiHalamanTest extends TestCase
             'transaksi.riwayat' => route('transaksi.riwayat'),
             'stok.index' => route('stok.index'),
             'laporan.index' => route('laporan.index'),
-            'keuangan.tutup-buku' => route('keuangan.tutup-buku'),
+            'keuangan.index' => route('keuangan.index'),
         ];
 
         foreach ($halaman as $nama => $url) {
             $html = $this->actingAs($admin)->get($url)->assertOk()->getContent();
 
-            $this->assertStringContainsString(
-                'class="lebar-tetap"',
+            $this->assertStringNotContainsString(
+                'lebar-tetap',
                 $html,
-                "Halaman $nama harus memakai wadah .lebar-tetap."
+                "Halaman $nama tidak boleh memakai wadah .lebar-tetap."
             );
         }
     }
@@ -198,9 +210,10 @@ class TransaksiHalamanTest extends TestCase
             'keuangan.index (laba-rugi)' => route('keuangan.index', ['tab' => 'laba-rugi']),
             'keuangan.index (buku-kas)' => route('keuangan.index', ['tab' => 'buku-kas']),
             'keuangan.pengeluaran' => route('keuangan.pengeluaran'),
-            'keuangan.tutup-buku' => route('keuangan.tutup-buku'),
-            'pembelian.index' => route('pembelian.index'),
-            'pembelian.create' => route('pembelian.create'),
+            'keuangan.pemasukan' => route('keuangan.pemasukan'),
+            'master.kategori-pengeluaran' => route('master.kategori-pengeluaran'),
+            'master.kategori-pemasukan' => route('master.kategori-pemasukan'),
+            'master.satuan' => route('master.satuan'),
             'users.index' => route('users.index'),
             'users.create' => route('users.create'),
         ];

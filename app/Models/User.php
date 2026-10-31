@@ -23,7 +23,7 @@ class User extends Authenticatable
      *
      * Rinciannya:
      * - Beranda: read, sama seperti kasir.
-     * - Produk & Stok: read/write, sama seperti admin.
+     * - Inventaris: read/write, sama seperti admin.
      * - Pembelian: read/write, sama seperti admin.
      * - Supplier: read/write, sama seperti admin.
      */

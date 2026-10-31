@@ -112,7 +112,7 @@
                     <p class="redup">Semua stok aman, tidak ada yang perlu dibeli sekarang.</p>
                 @endforelse
 
-                <a href="{{ route('pembelian.create') }}" class="tombol kecil abu" style="margin-top:12px;">
+                <a href="{{ route('stok.index') }}" class="tombol kecil abu" style="margin-top:12px;">
                     Catat pembelian
                 </a>
             </div>

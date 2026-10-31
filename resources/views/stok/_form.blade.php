@@ -91,7 +91,7 @@
                 @endforeach
             </select>
             <div class="bantuan">
-                <a href="{{ route('master.satuan-kemasan') }}" target="_blank">Kelola daftar satuan kemasan</a>
+                <a href="{{ route('master.satuan') }}" target="_blank">Kelola daftar satuan kemasan</a>
             </div>
         </div>
     </div>

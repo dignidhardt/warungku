@@ -1,17 +1,16 @@
 <form action="{{ route('pembelian.store') }}" method="POST">
     @csrf
 
-    <div class="kartu">
-        <div class="judul-panel">
-            <h3>Barang yang Dibeli</h3>
-            <button type="button" class="tombol abu" id="tambah-item">+ Tambah Baris</button>
-        </div>
+    <div class="judul-panel">
+        <h3>Barang yang Dibeli</h3>
+        <button type="button" class="tombol abu" id="tambah-item">+ Tambah Baris</button>
+    </div>
 
-        <p class="kecil">
-            Harga beli diisi manual karena bisa berbeda tiap kali kulakan. Nilai ini yang dipakai
-            menghitung laba, jadi isi dengan harga yang benar-benar dibayar.
-            Supplier diambil otomatis dari produk yang dipilih.
-        </p>
+    <p class="kecil">
+        Harga beli diisi manual karena bisa berbeda tiap kali kulakan. Nilai ini yang dipakai
+        menghitung laba, jadi isi dengan harga yang benar-benar dibayar.
+        Supplier diambil otomatis dari produk yang dipilih.
+    </p>
 
         <div id="daftar-item">
             {{-- Header kolom: DI LUAR loop, jadi tidak ikut terulang
@@ -63,31 +62,27 @@
 
         <div class="baris-data" style="margin-top: 12px; font-size: 18px;">
             <div><strong>Total Pembelian</strong></div>
-            <div class="angka" id="total-pembelian">Rp 0</div>
+            <div class="angka" id="total-pembelian">{{ uang(0) }}</div>
         </div>
-    </div>
 
-    <div class="kartu">
-        <h3>Tanggal &amp; Keterangan</h3>
+    <h3 style="margin-top: 20px;">Tanggal &amp; Keterangan</h3>
 
-        <div class="baris-filter">
-            <div class="bidang">
-                <label for="tanggal">Tanggal</label>
-                <input type="date" id="tanggal" name="tanggal"
-                       value="{{ old('tanggal', now()->toDateString()) }}" required>
-            </div>
+    <div class="baris-filter">
+        <div class="bidang">
+            <label for="tanggal-pembelian">Tanggal</label>
+            <input type="date" id="tanggal-pembelian" name="tanggal"
+                   value="{{ old('tanggal', now()->toDateString()) }}" required>
+        </div>
 
-            <div class="bidang" style="flex: 1 1 100%;">
-                <label for="keterangan">Keterangan</label>
-                <input type="text" id="keterangan" name="keterangan" value="{{ old('keterangan') }}"
-                       placeholder="Opsional">
-            </div>
+        <div class="bidang" style="flex: 1 1 100%;">
+            <label for="keterangan-pembelian">Keterangan</label>
+            <input type="text" id="keterangan-pembelian" name="keterangan" value="{{ old('keterangan') }}"
+                   placeholder="Opsional">
         </div>
     </div>
 
     <div class="flex">
         <button type="submit" class="tombol">Simpan Pembelian</button>
-        <a href="{{ route('pembelian.index') }}" class="tombol abu">Batal</a>
     </div>
 </form>
 

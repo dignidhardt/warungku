@@ -1,0 +1,300 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MetodeBayar;
+use App\Models\Pemasukan;
+use App\Models\Pembelian;
+use App\Models\Pengeluaran;
+use App\Models\Stok;
+use App\Models\StokMutasi;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\BuatMasterData;
+use Tests\TestCase;
+
+/**
+ * Patch UI simpel v3: pintu input pindah ke Inventaris, laman keuangan jadi
+ * log, riwayat dipisah, metode bayar dari master data, dan prive dipaksa
+ * oleh nama kategori.
+ */
+class PatchV3Test extends TestCase
+{
+    use BuatMasterData;
+    use RefreshDatabase;
+
+    private function admin(): User
+    {
+        return User::factory()->admin()->create();
+    }
+
+    private function gudang(): User
+    {
+        return User::factory()->create(['role' => User::ROLE_GUDANG]);
+    }
+
+    private function produk(array $ubah = []): Stok
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $this->buatSatuan('pcs');
+
+        return Stok::create(array_merge([
+            'barcode' => 'V3-001',
+            'nama_produk' => 'Kopi Sachet',
+            'satuan' => 'pcs',
+            'kategori' => 'Minuman',
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 2000,
+            'harga_jual' => 3000,
+            'stok' => 10,
+            'stok_minimal' => 5,
+        ], $ubah));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function menuAktif(string $html): array
+    {
+        preg_match('/<nav class="sidebar".*?<\/nav>/s', $html, $cocok);
+        $this->assertNotEmpty($cocok, 'Sidebar tidak ditemukan.');
+
+        preg_match_all('/<a[^>]*class="aktif"[^>]*>\s*([^<]+?)\s*<\/a>/s', $cocok[0], $m);
+
+        return array_map(
+            fn ($label) => html_entity_decode(trim($label), ENT_QUOTES, 'UTF-8'),
+            $m[1]
+        );
+    }
+
+    public function test_sidebar_menyalakan_tepat_satu_menu_per_laman(): void
+    {
+        $admin = $this->admin();
+
+        $harapan = [
+            'master.kategori' => 'Kategori Produk',
+            'master.kategori-pengeluaran' => 'Kategori Pengeluaran',
+            'master.kategori-pemasukan' => 'Kategori Pemasukan',
+            'master.metode-bayar' => 'Metode Bayar',
+            'stok.index' => 'Inventaris',
+            'stok.riwayat' => 'Riwayat Stok',
+            'pembelian.index' => 'Riwayat Pembelian',
+            'keuangan.pemasukan' => 'Pemasukan',
+            'keuangan.pengeluaran' => 'Pengeluaran',
+        ];
+
+        foreach ($harapan as $rute => $label) {
+            $html = $this->actingAs($admin)->get(route($rute))->assertOk()->getContent();
+            $aktif = $this->menuAktif($html);
+
+            $this->assertCount(1, $aktif, "Menu aktif di $rute harus tepat satu: ".implode(', ', $aktif));
+            $this->assertSame($label, $aktif[0], "Menu yang menyala di $rute salah.");
+        }
+    }
+
+    public function test_laman_pemasukan_hanya_log_tanpa_form(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan'))
+            ->assertOk()
+            ->assertDontSee('Simpan Pemasukan')
+            ->assertDontSee(route('stok.pemasukan.simpan'));
+
+        // Pintu lama sudah mati.
+        $this->actingAs($admin)
+            ->post('/keuangan/pemasukan', [
+                'kategori_id' => 1,
+                'tanggal' => now()->toDateString(),
+                'jumlah' => 1000,
+            ])
+            ->assertStatus(405);
+    }
+
+    public function test_laman_pengeluaran_hanya_log_tanpa_form(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertDontSee('Simpan Pengeluaran')
+            ->assertDontSee('Catat Pembelian Barang')
+            ->assertDontSee('No. Pembelian')
+            ->assertDontSee(route('stok.pengeluaran.simpan'));
+
+        $this->actingAs($admin)
+            ->post('/keuangan/pengeluaran', [
+                'kategori_id' => 1,
+                'tanggal' => now()->toDateString(),
+                'jumlah' => 1000,
+            ])
+            ->assertStatus(405);
+    }
+
+    public function test_riwayat_stok_dan_riwayat_pembelian_punya_laman_sendiri(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        StokMutasi::create([
+            'stok_id' => $produk->id,
+            'jenis' => StokMutasi::JENIS_MASUK,
+            'jumlah' => 5,
+            'stok_sesudah' => 15,
+            'keterangan' => 'Barang datang uji',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('stok.riwayat'))
+            ->assertOk()
+            ->assertSee('Riwayat Stok')
+            ->assertSee('Barang datang uji');
+
+        $this->actingAs($admin)
+            ->get(route('pembelian.index'))
+            ->assertOk()
+            ->assertSee('Riwayat Pembelian');
+
+        // Gudang juga berhak melihat keduanya.
+        $gudang = $this->gudang();
+        $this->actingAs($gudang)->get(route('stok.riwayat'))->assertOk();
+        $this->actingAs($gudang)->get(route('pembelian.index'))->assertOk();
+    }
+
+    public function test_inventaris_menampilkan_semua_form_input(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->assertSee('Pembelian Barang')
+            ->assertSee('Simpan Pengeluaran')
+            ->assertSee('Simpan Pemasukan')
+            ->assertSee(route('pembelian.store'))
+            ->assertSee(route('stok.pengeluaran.simpan'))
+            ->assertSee(route('stok.pemasukan.simpan'))
+            ->assertSee(route('pembelian.index'))
+            ->assertSee(route('stok.riwayat'));
+
+        // Pemasukan tetap khusus admin.
+        $this->actingAs($this->gudang())
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->assertSee(route('pembelian.store'))
+            ->assertSee(route('stok.pengeluaran.simpan'))
+            ->assertDontSee('Simpan Pemasukan')
+            ->assertDontSee(route('stok.pemasukan.simpan'));
+    }
+
+    public function test_form_di_inventaris_menyimpan_lewat_pintu_baru(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+        $kategoriKeluar = $this->buatKategoriPengeluaran('Listrik');
+        $kategoriMasuk = $this->buatKategoriPemasukan('Titipan');
+
+        $this->actingAs($admin)->post(route('stok.pengeluaran.simpan'), [
+            'kategori_id' => $kategoriKeluar->id,
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 25000,
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('stok.pemasukan.simpan'), [
+            'kategori_id' => $kategoriMasuk->id,
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 50000,
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('pembelian.store'), [
+            'tanggal' => now()->toDateString(),
+            'items' => [
+                ['id' => $produk->id, 'qty' => 2, 'harga_beli' => 2100],
+            ],
+        ])->assertRedirect(route('stok.index'));
+
+        $this->assertSame(1, Pengeluaran::count());
+        $this->assertSame(1, Pemasukan::count());
+        $this->assertSame(1, Pembelian::count());
+        $this->assertSame(12, $produk->refresh()->stok);
+    }
+
+    public function test_crud_metode_bayar_dan_dropdown_kasir_dari_database(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('master.metode-bayar.simpan'), [
+            'nama' => 'kartu kredit',
+            'kode' => 'kredit',
+        ])->assertRedirect(route('master.metode-bayar'));
+
+        $metode = MetodeBayar::where('kode', 'kredit')->firstOrFail();
+        $this->assertSame('Kartu Kredit', $metode->nama);
+
+        $this->actingAs($admin)
+            ->get(route('master.metode-bayar'))
+            ->assertOk()
+            ->assertSee('Kartu Kredit')
+            ->assertSee('kredit');
+
+        // Kode tidak berubah walau nama diubah.
+        $this->actingAs($admin)->put(route('master.metode-bayar.ubah', $metode), [
+            'nama' => 'Kartu Kredit Bank',
+            'kode' => 'diubah',
+        ])->assertRedirect(route('master.metode-bayar'));
+
+        $metode->refresh();
+        $this->assertSame('Kartu Kredit Bank', $metode->nama);
+        $this->assertSame('kredit', $metode->kode);
+
+        // Dropdown kasir membaca tabel, bukan array statis.
+        $this->actingAs($admin)
+            ->get(route('transaksi.index'))
+            ->assertOk()
+            ->assertSee('value="kredit"', false)
+            ->assertSee('Kartu Kredit Bank');
+
+        $this->actingAs($admin)
+            ->delete(route('master.metode-bayar.hapus', $metode))
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertDatabaseMissing('metode_bayars', ['kode' => 'kredit']);
+    }
+
+    public function test_prive_dipaksa_dari_nama_kategori(): void
+    {
+        $admin = $this->admin();
+
+        // Checkbox lama tidak boleh bisa membuat kategori biasa jadi prive.
+        $this->actingAs($admin)->post(route('master.kategori-pengeluaran.simpan'), [
+            'nama' => 'Bukan Prive',
+            'adalah_prive' => '1',
+        ])->assertRedirect(route('master.kategori-pengeluaran'));
+
+        $this->assertDatabaseHas('kategori_pengeluarans', [
+            'nama' => 'Bukan Prive',
+            'adalah_prive' => false,
+        ]);
+
+        $this->actingAs($admin)->post(route('master.kategori-pengeluaran.simpan'), [
+            'nama' => 'prive',
+        ])->assertRedirect(route('master.kategori-pengeluaran'));
+
+        $this->assertDatabaseHas('kategori_pengeluarans', [
+            'nama' => 'Prive',
+            'adalah_prive' => true,
+        ]);
+
+        // Mengubah nama Prive menjadi nama lain otomatis mencabut flag-nya.
+        $prive = \App\Models\KategoriPengeluaran::where('nama', 'Prive')->firstOrFail();
+        $this->actingAs($admin)->put(route('master.kategori-pengeluaran.ubah', $prive), [
+            'nama' => 'Bukan Prive Lagi',
+        ])->assertRedirect(route('master.kategori-pengeluaran'));
+
+        $this->assertFalse($prive->refresh()->adalah_prive);
+    }
+}

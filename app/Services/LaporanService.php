@@ -85,7 +85,7 @@ class LaporanService
      *   Omzet bersih      = penjualan - retur
      *   Harga pokok       = harga beli barang yang terjual
      *   Laba kotor        = omzet bersih - harga pokok
-     *   Biaya operasional = pengeluaran jenis operasional (TANPA prive)
+     *   Biaya operasional = pengeluaran non-prive
      *   Laba bersih       = laba kotor - biaya operasional
      *
      * Prive sengaja tidak masuk biaya: itu pengambilan uang pribadi pemilik,
@@ -115,16 +115,18 @@ class LaporanService
 
         $labaKotor = $omzetBersih - $hpp;
 
-        $pengeluaran = Pengeluaran::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])->get();
+        $pengeluaran = Pengeluaran::with('kategoriPengeluaran')
+            ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            ->get();
 
-        $biayaOperasional = (int) $pengeluaran->where('jenis', '!=', Pengeluaran::JENIS_PRIVE)->sum('jumlah');
-        $prive = (int) $pengeluaran->where('jenis', Pengeluaran::JENIS_PRIVE)->sum('jumlah');
+        $biayaOperasional = (int) $pengeluaran->filter(fn ($row) => ! $row->adalah_prive)->sum('jumlah');
+        $prive = (int) $pengeluaran->filter(fn ($row) => $row->adalah_prive)->sum('jumlah');
 
         $labaBersih = $labaKotor - $biayaOperasional;
 
         // Rincian biaya per kategori untuk ditampilkan di laporan.
         $perKategori = $pengeluaran
-            ->where('jenis', '!=', Pengeluaran::JENIS_PRIVE)
+            ->filter(fn ($row) => ! $row->adalah_prive)
             ->groupBy('kategori')
             ->map(fn (Collection $rows) => (int) $rows->sum('jumlah'))
             ->sortDesc();
@@ -187,13 +189,17 @@ class LaporanService
             ]);
         }
 
-        foreach (Pengeluaran::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])->get() as $keluar) {
+        foreach (Pengeluaran::with('kategoriPengeluaran')
+            ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            ->get() as $keluar) {
+            $prive = (bool) $keluar->kategoriPengeluaran?->adalah_prive;
+
             $baris->push([
                 'tanggal' => $keluar->tanggal->toDateTimeString(),
-                'keterangan' => $keluar->kategori.' - '.$keluar->label_jenis,
+                'keterangan' => $keluar->kategori.($prive ? ' - Prive' : ''),
                 'masuk' => 0,
                 'keluar' => (int) $keluar->jumlah,
-                'jenis' => $keluar->jenis,
+                'jenis' => $prive ? 'prive' : 'pengeluaran',
             ]);
         }
 

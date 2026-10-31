@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kategori;
+use App\Models\KategoriPemasukan;
+use App\Models\KategoriPengeluaran;
+use App\Models\Pemasukan;
+use App\Models\Pengeluaran;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
 use App\Models\Stok;
@@ -45,23 +49,88 @@ class StokController extends Controller
             ->paginate(20, ['*'], 'pageProduk')
             ->appends($filter);
 
-        // Riwayat stok: seluruh mutasi masuk dan keluar, terbaru lebih dulu.
-        // Paginasi dipisah dari daftar produk (pageProduk / pageMutasi)
-        // supaya menggulir riwayat tidak menggeser halaman daftar produk.
-        $mutasis = StokMutasi::query()
-            ->with(['produk', 'user'])
-            ->latest('id')
-            ->paginate(25, ['*'], 'pageMutasi')
-            ->appends($filter);
-
         return view('stok.index', [
             'produk' => $produk,
-            'mutasis' => $mutasis,
+            'produks' => Stok::with('supplier')->orderBy('nama_produk')->get(),
+            'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
+            'kategoriPemasukan' => KategoriPemasukan::orderBy('nama')->get(),
             'keyword' => $keyword,
             'status' => $status,
             'totalHabis' => Stok::where('stok', '<=', 0)->count(),
             'totalMenipis' => Stok::whereColumn('stok', '<=', 'stok_minimal')->where('stok', '>', 0)->count(),
         ]);
+    }
+
+    /**
+     * Riwayat seluruh mutasi stok masuk dan keluar, terbaru lebih dulu.
+     */
+    public function riwayat()
+    {
+        $mutasis = StokMutasi::query()
+            ->with(['produk', 'user'])
+            ->latest('id')
+            ->paginate(25, ['*'], 'pageMutasi');
+
+        return view('stok.riwayat', ['mutasis' => $mutasis]);
+    }
+
+    /**
+     * Pengeluaran biasa dicatat dari Inventaris. Pembelian punya pintunya
+     * sendiri (`PembelianController::store`), bukan lewat aksi ini lagi.
+     */
+    public function simpanPengeluaran(Request $request)
+    {
+        $data = $request->validate([
+            'kategori_id' => ['required', 'integer', 'exists:kategori_pengeluarans,id'],
+            'tanggal' => ['required', 'date'],
+            'jumlah' => ['required', 'integer', 'min:1'],
+            'keterangan' => ['nullable', 'string', 'max:500'],
+        ], [
+            'jumlah.min' => 'Jumlah pengeluaran harus lebih dari nol.',
+            'kategori_id.required' => 'Pilih kategori pengeluaran.',
+        ]);
+
+        $kategori = KategoriPengeluaran::findOrFail($data['kategori_id']);
+
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => $kategori->nama,
+            'tanggal' => $data['tanggal'],
+            'jumlah' => $data['jumlah'],
+            'keterangan' => $data['keterangan'] ?? null,
+            'user_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Pengeluaran dicatat.');
+    }
+
+    /**
+     * Pemasukan hanya mencatat uang masuk di luar penjualan. Khusus admin.
+     */
+    public function simpanPemasukan(Request $request)
+    {
+        $data = $request->validate([
+            'kategori_id' => ['required', 'integer', 'exists:kategori_pemasukans,id'],
+            'tanggal' => ['required', 'date'],
+            'jumlah' => ['required', 'integer', 'min:1'],
+            'keterangan' => ['nullable', 'string', 'max:500'],
+        ], [
+            'jumlah.min' => 'Jumlah pemasukan harus lebih dari nol.',
+            'kategori_id.required' => 'Pilih kategori pemasukan.',
+        ]);
+
+        $kategori = KategoriPemasukan::findOrFail($data['kategori_id']);
+
+        Pemasukan::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => $kategori->nama,
+            'tanggal' => $data['tanggal'],
+            'jumlah' => $data['jumlah'],
+            'keterangan' => $data['keterangan'] ?? null,
+            'user_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Pemasukan dicatat.');
     }
 
     public function show(Stok $stok)

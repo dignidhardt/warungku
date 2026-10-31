@@ -40,7 +40,7 @@
             </select>
             <div class="bantuan">
                 <strong>Kasir</strong>: Beranda, Kasir, Riwayat Transaksi, Laporan, Tutup Buku.<br>
-                <strong>Gudang</strong>: Beranda, Produk &amp; Stok, Pembelian, Supplier.<br>
+                <strong>Gudang</strong>: Beranda, Inventaris, Riwayat Stok, Riwayat Pembelian, Pengeluaran, Pemasok.<br>
                 <strong>Admin</strong>: semua halaman.
             </div>
         </div>

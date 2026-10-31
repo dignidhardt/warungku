@@ -187,15 +187,18 @@ a:hover { text-decoration: underline; }
     min-width: 0;
 }
 
-/* ---------- Lebar konten ---------- */
-/* Semua halaman utama dibungkus .lebar-tetap supaya lebarnya seragam di
-   desktop dan ponsel: tidak melar mengikuti ukuran layar, dan tidak
-   menyempit jadi kolom pendek di layar besar. */
-.lebar-tetap {
-    width: 100%;
-    max-width: 1200px;
-    margin-left: auto;
-    margin-right: auto;
+/* ---------- Grid dua kolom ---------- */
+/* Dipakai laman yang menggabungkan dua daftar setara (mis. Satuan Dasar
+   dan Satuan Kemasan). Di layar sempit kolom ditumpuk. */
+.grid-dua {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+@media (max-width: 720px) {
+    .grid-dua { grid-template-columns: 1fr; }
 }
 
 /* ---------- Komponen ---------- */

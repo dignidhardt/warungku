@@ -38,7 +38,14 @@ class MasterDataTest extends TestCase
     {
         $kasir = $this->kasir();
 
-        foreach (['master.kategori', 'master.satuan', 'master.satuan-kemasan', 'master.supplier'] as $rute) {
+        foreach ([
+            'master.kategori',
+            'master.satuan',
+            'master.satuan-kemasan',
+            'master.supplier',
+            'master.kategori-pengeluaran',
+            'master.kategori-pemasukan',
+        ] as $rute) {
             $this->actingAs($kasir)
                 ->get(route($rute))
                 ->assertRedirect(route('home'));
@@ -49,9 +56,21 @@ class MasterDataTest extends TestCase
     {
         $admin = $this->admin();
 
-        foreach (['master.kategori', 'master.satuan', 'master.satuan-kemasan', 'master.supplier'] as $rute) {
+        foreach ([
+            'master.kategori',
+            'master.satuan',
+            'master.supplier',
+            'master.kategori-pengeluaran',
+            'master.kategori-pemasukan',
+        ] as $rute) {
             $this->actingAs($admin)->get(route($rute))->assertOk();
         }
+
+        // Rute lama satuan kemasan tetap hidup sebagai redirect 302.
+        $this->actingAs($admin)
+            ->get(route('master.satuan-kemasan'))
+            ->assertStatus(302)
+            ->assertRedirect(route('master.satuan'));
     }
 
     /* ---------------- Kategori ---------------- */
@@ -118,8 +137,10 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->post(route('master.satuan.simpan'), ['nama' => 'karton'])
             ->assertRedirect(route('master.satuan'));
 
-        $this->actingAs($admin)->post(route('master.satuan-kemasan.simpan'), ['nama' => 'palet'])
-            ->assertRedirect(route('master.satuan-kemasan'));
+        $this->actingAs($admin)->post(route('master.satuan.simpan'), [
+            'nama' => 'palet',
+            'tipe' => 'kemasan',
+        ])->assertRedirect(route('master.satuan'));
 
         $this->assertDatabaseHas('satuans', ['nama' => 'karton']);
         $this->assertDatabaseHas('satuan_kemisans', ['nama' => 'palet']);
@@ -131,6 +152,58 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($this->admin())->post(route('master.satuan.simpan'), ['nama' => 'pcs'])
             ->assertSessionHasErrors('nama');
+    }
+
+    /* ---------------- Kategori keuangan ---------------- */
+
+    public function test_admin_bisa_mengelola_kategori_pengeluaran_dan_flag_prive(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('master.kategori-pengeluaran.simpan'), [
+            'nama' => 'prive',
+            'adalah_prive' => '1',
+        ])->assertRedirect(route('master.kategori-pengeluaran'));
+
+        $this->assertDatabaseHas('kategori_pengeluarans', [
+            'nama' => 'Prive',
+            'adalah_prive' => true,
+        ]);
+    }
+
+    public function test_admin_bisa_mengelola_kategori_pemasukan(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('master.kategori-pemasukan.simpan'), [
+            'nama' => 'penjualan',
+        ])->assertRedirect(route('master.kategori-pemasukan'));
+
+        $this->assertDatabaseHas('kategori_pemasukans', ['nama' => 'Penjualan']);
+    }
+
+    public function test_menghapus_kategori_pengeluaran_tidak_menghapus_pengeluaran(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Transportasi');
+
+        $pengeluaran = \App\Models\Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Transportasi',
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 10000,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('master.kategori-pengeluaran.hapus', $kategori))
+            ->assertRedirect(route('master.kategori-pengeluaran'));
+
+        $this->assertDatabaseHas('pengeluarans', [
+            'id' => $pengeluaran->id,
+            'kategori' => 'Transportasi',
+        ]);
+        $this->assertNull($pengeluaran->refresh()->kategori_id);
     }
 
     /* ---------------- Supplier ---------------- */

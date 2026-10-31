@@ -6,7 +6,10 @@ use App\Models\Stok;
 use App\Models\Transaksi;
 use App\Services\ReturService;
 use App\Services\TransaksiService;
+use App\Services\TutupBukuService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 
 class TransaksiController extends Controller
@@ -14,9 +17,15 @@ class TransaksiController extends Controller
     /**
      * Halaman kasir.
      */
-    public function index()
+    public function index(TutupBukuService $tutupBuku)
     {
+        $tanggal = Carbon::today();
+        $rincian = $tutupBuku->rincianKas($tanggal);
+
         return view('transaksi.index', [
+            'tanggal' => $tanggal,
+            'kasSeharusnya' => array_sum($rincian['total']),
+            'rincian' => $rincian,
             'produk' => Stok::where('stok', '>', 0)
                 ->orderBy('nama_produk')
                 ->get(['id', 'barcode', 'nama_produk', 'satuan', 'harga_jual', 'stok', 'satuan_kemasan', 'isi_kemasan']),
@@ -52,7 +61,7 @@ class TransaksiController extends Controller
             'keranjang' => ['required', 'string'],
             'bayar' => ['required', 'integer', 'min:0'],
             'diskon' => ['nullable', 'integer', 'min:0'],
-            'metode_bayar' => ['nullable', 'in:tunai,qris,transfer,debit'],
+            'metode_bayar' => ['nullable', Rule::in(array_keys(Transaksi::daftarMetode()))],
         ]);
 
         $items = json_decode($request->input('keranjang'), true);

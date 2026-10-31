@@ -130,9 +130,10 @@ class PatchFixTest extends TestCase
             'nama' => 'botol',
         ])->assertRedirect(route('master.satuan'));
 
-        $this->actingAs($admin)->post(route('master.satuan-kemasan.simpan'), [
+        $this->actingAs($admin)->post(route('master.satuan.simpan'), [
             'nama' => 'dus',
-        ])->assertRedirect(route('master.satuan-kemasan'));
+            'tipe' => 'kemasan',
+        ])->assertRedirect(route('master.satuan'));
 
         $this->actingAs($admin)->post(route('master.supplier.store'), [
             'nama' => 'toko adi',
@@ -159,15 +160,14 @@ class PatchFixTest extends TestCase
 
     /* ---------------- Hak akses Gudang ---------------- */
 
-    public function test_gudang_bisa_membuka_stok_pembelian_dan_supplier(): void
+    public function test_gudang_bisa_membuka_stok_pengeluaran_dan_supplier(): void
     {
         $gudang = $this->gudang();
 
         foreach ([
             'stok.index',
             'stok.create',
-            'pembelian.index',
-            'pembelian.create',
+            'keuangan.pengeluaran',
             'master.supplier',
             'master.supplier.create',
             'home',
@@ -184,11 +184,13 @@ class PatchFixTest extends TestCase
             'keuangan.index',
             'keuangan.laba-rugi',
             'keuangan.buku-kas',
-            'keuangan.pengeluaran',
+            'keuangan.pemasukan',
             'users.index',
             'master.kategori',
             'master.satuan',
             'master.satuan-kemasan',
+            'master.kategori-pengeluaran',
+            'master.kategori-pemasukan',
         ] as $rute) {
             $this->actingAs($gudang)
                 ->get(route($rute))
@@ -269,10 +271,10 @@ class PatchFixTest extends TestCase
         $this->assertStringContainsString('Gudang', $html);
     }
 
-    public function test_sidebar_gudang_hanya_4_menu(): void
+    public function test_sidebar_gudang_sesuai_hak_akses(): void
     {
-        // Gudang: Beranda, Produk & Stok, Pembelian, Supplier. Tidak ada
-        // Kasir / Riwayat / Laporan / Tutup Buku.
+        // Gudang: Beranda, Inventaris, Riwayat Stok, Riwayat Pembelian,
+        // Pengeluaran, Pemasok. Tidak ada Kasir / Laporan / Tutup Buku.
         $gudang = $this->gudang();
 
         $html = $this->actingAs($gudang)->get(route('home'))->assertOk()->getContent();
@@ -284,18 +286,23 @@ class PatchFixTest extends TestCase
 
         // Label menu berada di baris sendiri setelah tag <a>, jadi
         // diambil dulu supaya tidak ada whitespace di sekitarnya.
-        // `&amp;` di-decode supaya "Produk & Stok" bisa dibandingkan.
+        // `&amp;` di-decode supaya label bisa dibandingkan.
         preg_match_all('/<a[^>]*>\s*([^<]+?)\s*<\/a>/s', $sidebar, $m2);
         $menuTersedia = array_map(
             fn ($m) => html_entity_decode(trim($m), ENT_QUOTES, 'UTF-8'),
             $m2[1]
         );
 
-        foreach (['Beranda', 'Produk & Stok', 'Pembelian', 'Supplier'] as $menu) {
+        foreach (['Beranda', 'Inventaris', 'Riwayat Stok', 'Riwayat Pembelian', 'Pengeluaran', 'Pemasok'] as $menu) {
             $this->assertContains($menu, $menuTersedia, "Menu {$menu} harus ada untuk Gudang.");
         }
 
-        foreach (['Kasir', 'Riwayat Transaksi', 'Laporan', 'Tutup Buku', 'Keuangan', 'Manajemen Karyawan'] as $menu) {
+        foreach ([
+            'Kasir', 'Riwayat Transaksi', 'Laporan', 'Tutup Buku', 'Keuangan',
+            'Manajemen Karyawan', 'Pembelian', 'Supplier', 'Pemasukan',
+            'Kategori Pengeluaran', 'Kategori Pemasukan', 'Kategori Produk', 'Satuan',
+            'Metode Bayar', 'Produk & Stok',
+        ] as $menu) {
             $this->assertNotContains($menu, $menuTersedia, "Menu {$menu} tidak boleh ada untuk Gudang.");
         }
     }

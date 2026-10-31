@@ -86,8 +86,24 @@ class Transaksi extends Model
         return $this->dibatalkan_pada !== null;
     }
 
+    /**
+     * Daftar metode bayar (kode => nama) dari master data.
+     *
+     * Fallback ke array statis kalau tabel belum ada atau belum di-seed,
+     * supaya halaman kasir tidak mati di instalasi lama.
+     */
     public static function daftarMetode(): array
     {
+        try {
+            $daftar = MetodeBayar::orderBy('nama')->pluck('nama', 'kode')->all();
+        } catch (\Throwable $e) {
+            $daftar = [];
+        }
+
+        if ($daftar !== []) {
+            return $daftar;
+        }
+
         return [
             self::METODE_TUNAI => 'Tunai',
             self::METODE_QRIS => 'QRIS',

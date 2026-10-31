@@ -28,8 +28,9 @@ use Illuminate\Support\Facades\Route;
 |
 | PEMISAHAN HAK AKSES:
 | - Kasir: kasir, riwayat, stok (lihat), laporan penjualan, tutup buku.
-| - Admin: pembelian, retur, pengeluaran, laba rugi, buku kas, kelola
-|   karyawan & produk, pembatalan transaksi.
+| - Gudang: stok (kelola), pengeluaran, pembelian, supplier.
+| - Admin: retur, pemasukan, laba rugi, buku kas, master data, karyawan,
+|   pembatalan transaksi.
 | Alasan tutup buku boleh kasir: itu pekerjaan akhir shift, bukan wewenang
 | pemilik. Tapi melihat laba rugi dan buku kas tetap admin, karena di situ
 | terlihat seluruh kondisi keuangan usaha.
@@ -66,26 +67,33 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
 
     // ---------- Tutup buku: pekerjaan akhir shift, boleh kasir ----------
-    Route::get('/tutup-buku', [KeuanganController::class, 'tutupBuku'])->name('keuangan.tutup-buku');
+    // Form tutup buku kini tinggal di laman Kasir; rute GET terpisah dihapus.
     Route::post('/tutup-buku', [KeuanganController::class, 'simpanTutupBuku'])->name('keuangan.tutup-buku.simpan');
 
-    // ---------- Stok: daftar boleh semua peran ----------
+    // ---------- Stok: daftar & riwayat boleh semua peran ----------
     Route::get('/stok', [StokController::class, 'index'])->name('stok.index');
+    Route::get('/stok/riwayat', [StokController::class, 'riwayat'])->name('stok.riwayat');
 
-    // ---------- Stok & Pembelian: admin + gudang ----------
+    // ---------- Stok, Pembelian, Pengeluaran: admin + gudang ----------
     //
-    // Hak akses "Gudang": read/write Produk & Stok, Pembelian, dan
-    // Supplier — sama seperti admin untuk menu-menu itu. Yang tetap khusus
-    // admin saja: master data, keuangan, retur, dan karyawan.
+    // Hak akses "Gudang": read/write Produk & Stok, Pembelian, Pengeluaran,
+    // dan Supplier — sama seperti admin untuk menu-menu itu. Yang tetap
+    // khusus admin saja: pemasukan, master data, retur, dan karyawan.
     Route::middleware(IsAdminOrGudang::class)->group(function () {
 
-        // ---------- Pembelian ----------
+        // ---------- Pembelian: riwayat + input dari Inventaris ----------
         Route::get('/pembelian', [PembelianController::class, 'index'])->name('pembelian.index');
-        Route::get('/pembelian/create', [PembelianController::class, 'create'])->name('pembelian.create');
         Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
         Route::get('/pembelian/{pembelian}', [PembelianController::class, 'show'])->name('pembelian.show');
         Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])
             ->name('pembelian.batal');
+
+        // ---------- Pengeluaran (log + input dari Inventaris) ----------
+        Route::get('/keuangan/pengeluaran', [KeuanganController::class, 'pengeluaran'])->name('keuangan.pengeluaran');
+        Route::post('/stok/pengeluaran', [StokController::class, 'simpanPengeluaran'])
+            ->name('stok.pengeluaran.simpan');
+        Route::delete('/keuangan/pengeluaran/{pengeluaran}', [KeuanganController::class, 'hapusPengeluaran'])
+            ->name('keuangan.pengeluaran.hapus');
 
         // ---------- Supplier ----------
         Route::get('/supplier', [SupplierController::class, 'index'])->name('master.supplier');
@@ -121,11 +129,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/keuangan', [KeuanganController::class, 'index'])->name('keuangan.index');
         Route::get('/keuangan/laba-rugi', [KeuanganController::class, 'labaRugi'])->name('keuangan.laba-rugi');
         Route::get('/keuangan/buku-kas', [KeuanganController::class, 'bukuKas'])->name('keuangan.buku-kas');
-        Route::get('/keuangan/pengeluaran', [KeuanganController::class, 'pengeluaran'])->name('keuangan.pengeluaran');
-        Route::post('/keuangan/pengeluaran', [KeuanganController::class, 'simpanPengeluaran'])
-            ->name('keuangan.pengeluaran.simpan');
-        Route::delete('/keuangan/pengeluaran/{pengeluaran}', [KeuanganController::class, 'hapusPengeluaran'])
-            ->name('keuangan.pengeluaran.hapus');
+        // ---------- Pemasukan (khusus admin) ----------
+        Route::get('/keuangan/pemasukan', [KeuanganController::class, 'pemasukan'])->name('keuangan.pemasukan');
+        Route::post('/stok/pemasukan', [StokController::class, 'simpanPemasukan'])
+            ->name('stok.pemasukan.simpan');
+        Route::delete('/keuangan/pemasukan/{pemasukan}', [KeuanganController::class, 'hapusPemasukan'])
+            ->name('keuangan.pemasukan.hapus');
 
         // Manajemen karyawan
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
@@ -135,7 +144,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
-        // ---------- Master data: kategori, satuan, satuan kemasan ----------
+        // ---------- Master data: kategori, satuan, kategori keuangan ----------
         Route::get('/master/kategori', [MasterDataController::class, 'kategori'])->name('master.kategori');
         Route::post('/master/kategori', [MasterDataController::class, 'simpanKategori'])->name('master.kategori.simpan');
         Route::put('/master/kategori/{kategori}', [MasterDataController::class, 'ubahKategori'])->name('master.kategori.ubah');
@@ -143,13 +152,27 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/master/satuan', [MasterDataController::class, 'satuan'])->name('master.satuan');
         Route::post('/master/satuan', [MasterDataController::class, 'simpanSatuan'])->name('master.satuan.simpan');
-        Route::put('/master/satuan/{satuan}', [MasterDataController::class, 'ubahSatuan'])->name('master.satuan.ubah');
-        Route::delete('/master/satuan/{satuan}', [MasterDataController::class, 'hapusSatuan'])->name('master.satuan.hapus');
+        Route::put('/master/satuan/{id}', [MasterDataController::class, 'ubahSatuan'])->name('master.satuan.ubah');
+        Route::delete('/master/satuan/{id}', [MasterDataController::class, 'hapusSatuan'])->name('master.satuan.hapus');
 
-        Route::get('/master/satuan-kemasan', [MasterDataController::class, 'satuanKemasan'])->name('master.satuan-kemasan');
-        Route::post('/master/satuan-kemasan', [MasterDataController::class, 'simpanSatuanKemasan'])->name('master.satuan-kemasan.simpan');
-        Route::put('/master/satuan-kemasan/{satuanKemasan}', [MasterDataController::class, 'ubahSatuanKemasan'])->name('master.satuan-kemasan.ubah');
-        Route::delete('/master/satuan-kemasan/{satuanKemasan}', [MasterDataController::class, 'hapusSatuanKemasan'])->name('master.satuan-kemasan.hapus');
+        // Satuan kemasan sudah digabung ke laman Satuan; rute lama tetap
+        // hidup sebagai redirect 302 supaya tautan lama tidak mati.
+        Route::get('/master/satuan-kemasan', fn () => redirect()->route('master.satuan'))->name('master.satuan-kemasan');
+
+        Route::get('/master/kategori-pengeluaran', [MasterDataController::class, 'kategoriPengeluaran'])->name('master.kategori-pengeluaran');
+        Route::post('/master/kategori-pengeluaran', [MasterDataController::class, 'simpanKategoriPengeluaran'])->name('master.kategori-pengeluaran.simpan');
+        Route::put('/master/kategori-pengeluaran/{kategoriPengeluaran}', [MasterDataController::class, 'ubahKategoriPengeluaran'])->name('master.kategori-pengeluaran.ubah');
+        Route::delete('/master/kategori-pengeluaran/{kategoriPengeluaran}', [MasterDataController::class, 'hapusKategoriPengeluaran'])->name('master.kategori-pengeluaran.hapus');
+
+        Route::get('/master/kategori-pemasukan', [MasterDataController::class, 'kategoriPemasukan'])->name('master.kategori-pemasukan');
+        Route::post('/master/kategori-pemasukan', [MasterDataController::class, 'simpanKategoriPemasukan'])->name('master.kategori-pemasukan.simpan');
+        Route::put('/master/kategori-pemasukan/{kategoriPemasukan}', [MasterDataController::class, 'ubahKategoriPemasukan'])->name('master.kategori-pemasukan.ubah');
+        Route::delete('/master/kategori-pemasukan/{kategoriPemasukan}', [MasterDataController::class, 'hapusKategoriPemasukan'])->name('master.kategori-pemasukan.hapus');
+
+        Route::get('/master/metode-bayar', [MasterDataController::class, 'metodeBayar'])->name('master.metode-bayar');
+        Route::post('/master/metode-bayar', [MasterDataController::class, 'simpanMetodeBayar'])->name('master.metode-bayar.simpan');
+        Route::put('/master/metode-bayar/{metodeBayar}', [MasterDataController::class, 'ubahMetodeBayar'])->name('master.metode-bayar.ubah');
+        Route::delete('/master/metode-bayar/{metodeBayar}', [MasterDataController::class, 'hapusMetodeBayar'])->name('master.metode-bayar.hapus');
 
         // Penyesuaian & penambahan stok (stok opname, barang datang)
         Route::post('/stok/{stok}/sesuaikan', [StokController::class, 'sesuaikan'])->name('stok.sesuaikan');

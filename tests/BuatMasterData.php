@@ -3,6 +3,8 @@
 namespace Tests;
 
 use App\Models\Kategori;
+use App\Models\KategoriPemasukan;
+use App\Models\KategoriPengeluaran;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
 use App\Models\Supplier;
@@ -41,5 +43,18 @@ trait BuatMasterData
             ['nama' => $nama],
             ['kode' => Supplier::kodeBerikutnya()]
         );
+    }
+
+    protected function buatKategoriPengeluaran(string $nama = 'Transportasi', bool $prive = false): KategoriPengeluaran
+    {
+        return KategoriPengeluaran::firstOrCreate(
+            ['nama' => $nama],
+            ['adalah_prive' => $prive]
+        );
+    }
+
+    protected function buatKategoriPemasukan(string $nama = 'Penjualan'): KategoriPemasukan
+    {
+        return KategoriPemasukan::firstOrCreate(['nama' => $nama]);
     }
 }

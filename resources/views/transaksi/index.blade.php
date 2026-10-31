@@ -108,6 +108,29 @@
     .saran-item .saran-nama { font-size: 14px; }
     .saran-item .saran-meta { font-size: 12px; color: var(--abu); }
     .saran-item .saran-harga { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+    /* Kasir 70% di kiri, tutup buku 30% di kanan. Di layar sempit
+       kolom ditumpuk supaya keranjang tetap bisa dipakai. */
+    .kasir-grid {
+        display: grid;
+        grid-template-columns: 7fr 3fr;
+        gap: 20px;
+        align-items: stretch;
+    }
+
+    /* Kartu tutup buku ikut setinggi kolom kiri supaya kedua kolom rata. */
+    .kasir-kanan {
+        position: sticky;
+        top: 20px;
+        height: 100%;
+    }
+    .kasir-kanan > .kartu { height: 100%; margin-bottom: 0; }
+
+    @media (max-width: 900px) {
+        .kasir-grid { grid-template-columns: 1fr; }
+        .kasir-kanan { position: static; height: auto; }
+        .kasir-kanan > .kartu { height: auto; }
+    }
 </style>
 @endpush
 
@@ -123,6 +146,8 @@
     {{-- Tempat pesan dari JS: satu wadah, bukan alert() yang memblokir. --}}
     <div id="pesan-kasir"></div>
 
+    <div class="kasir-grid">
+        <div class="kasir-kiri">
     {{-- ---------- Pilih produk: di ATAS keranjang ---------- --}}
     <div class="kartu">
         <h3>Pilih Produk</h3>
@@ -145,7 +170,7 @@
 
         @if ($produk->isEmpty())
             <div class="pesan galat" style="margin-top:16px; margin-bottom:0;">
-                Belum ada produk yang stoknya tersedia. Tambahkan produk di menu Produk &amp; Stok.
+                Belum ada produk yang stoknya tersedia. Tambahkan produk di menu Inventaris.
             </div>
         @endif
     </div>
@@ -217,6 +242,12 @@
                 Simpan &amp; Cetak Struk
             </button>
         </form>
+    </div>
+        </div>
+
+        <aside class="kasir-kanan">
+            @include('keuangan._tutup-buku')
+        </aside>
     </div>
 @endsection
 

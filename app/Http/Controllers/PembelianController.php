@@ -3,39 +3,39 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pembelian;
-use App\Models\Stok;
+use App\Services\LaporanService;
 use App\Services\PembelianService;
 use Illuminate\Http\Request;
 use RuntimeException;
 
+/**
+ * Riwayat, detail, pencatatan, dan pembatalan pembelian.
+ *
+ * Pintu input pembelian ada di laman Inventaris; laman /pembelian hanya
+ * menampilkan riwayat per bulan.
+ */
 class PembelianController extends Controller
 {
-    public function __construct(private readonly PembelianService $service) {}
+    public function __construct(
+        private readonly PembelianService $service,
+        private readonly LaporanService $laporan,
+    ) {}
 
     public function index(Request $request)
     {
-        $cari = $request->input('cari');
-
-        $pembelians = Pembelian::with('user')
-            ->when($cari, fn ($q) => $q->where('nomor_pembelian', 'like', "%{$cari}%")
-                ->orWhere('supplier', 'like', "%{$cari}%"))
-            ->latest('tanggal')
-            ->paginate(20)
-            ->withQueryString();
+        $bulan = (int) $request->input('bulan', now()->month);
+        $tahun = (int) $request->input('tahun', now()->year);
+        [$mulai, $selesai] = $this->laporan->rentangBulan($bulan, $tahun);
 
         return view('pembelian.index', [
-            'pembelians' => $pembelians,
-            'cari' => $cari,
-            // Sama seperti create: butuh untuk form pembelian baru yang
-            // dirender di dalam modal dialog pada laman ini.
-            'produks' => Stok::with('supplier')->orderBy('nama_produk')->get(),
-        ]);
-    }
-
-    public function create()
-    {
-        return view('pembelian.create', [
-            'produks' => Stok::with('supplier')->orderBy('nama_produk')->get(),
+            'bulan' => $bulan,
+            'tahun' => $tahun,
+            'pembelians' => Pembelian::with('user')
+                ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+                ->latest('tanggal')
+                ->paginate(25)
+                ->withQueryString(),
+            'daftarTahun' => $this->laporan->daftarTahun(),
         ]);
     }
 
@@ -64,7 +64,7 @@ class PembelianController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('pembelian.show', $pembelian)
+        return redirect()->route('stok.index')
             ->with('success', 'Pembelian '.$pembelian->nomor_pembelian.' tersimpan, stok sudah bertambah.');
     }
 
@@ -83,7 +83,7 @@ class PembelianController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('pembelian.index')
+        return redirect()->route('stok.index')
             ->with('success', 'Pembelian dibatalkan, stok ditarik kembali.');
     }
 }

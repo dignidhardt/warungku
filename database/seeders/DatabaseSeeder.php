@@ -3,6 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\Kategori;
+use App\Models\KategoriPemasukan;
+use App\Models\KategoriPengeluaran;
+use App\Models\MetodeBayar;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
 use App\Models\Stok;
@@ -50,11 +53,11 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Master data dasar: satuan & satuan kemasan.
+     * Master data dasar: satuan, satuan kemasan, kategori keuangan.
      *
-     * Kategori dan supplier sengaja TIDAK diisi di sini: keduanya butuh
-     * keputusan pemilik (kode barang per kategori, daftar supplier aslinya).
-     * Admin bisa menambahkannya lewat halaman master data.
+     * Kategori produk dan supplier sengaja TIDAK diisi di sini: keduanya
+     * butuh keputusan pemilik (kode barang per kategori, daftar supplier
+     * aslinya). Admin bisa menambahkannya lewat halaman master data.
      */
     private function seedMasterData(): void
     {
@@ -67,6 +70,37 @@ class DatabaseSeeder extends Seeder
 
         foreach (['karung', 'dus', 'renceng', 'paket', 'sak'] as $nama) {
             SatuanKemasan::firstOrCreate(['nama' => huruf_awal_besar($nama)]);
+        }
+
+        // Kategori keuangan wajib ada sebelum form pengeluaran/pemasukan
+        // bisa dipakai. "Prive" ditandai supaya tidak mengurangi laba.
+        foreach (['Transportasi', 'Gaji Karyawan', 'Sewa Tempat', 'Perawatan', 'Perlengkapan Toko', 'Lainnya'] as $nama) {
+            KategoriPengeluaran::updateOrCreate(
+                ['nama' => $nama],
+                ['adalah_prive' => false]
+            );
+        }
+
+        KategoriPengeluaran::updateOrCreate(
+            ['nama' => 'Prive'],
+            ['adalah_prive' => true]
+        );
+
+        foreach (['Penjualan', 'Lainnya', 'Prive'] as $nama) {
+            KategoriPemasukan::firstOrCreate(['nama' => $nama]);
+        }
+
+        // Kode lama dipertahankan supaya transaksi yang sudah ada tetap
+        // terbaca saat metode bayar dipindah dari array statis ke tabel.
+        $metode = [
+            ['nama' => 'Tunai', 'kode' => 'tunai'],
+            ['nama' => 'QRIS', 'kode' => 'qris'],
+            ['nama' => 'Transfer', 'kode' => 'transfer'],
+            ['nama' => 'Kartu debit', 'kode' => 'debit'],
+        ];
+
+        foreach ($metode as $item) {
+            MetodeBayar::updateOrCreate(['kode' => $item['kode']], ['nama' => $item['nama']]);
         }
     }
 

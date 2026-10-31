@@ -43,7 +43,7 @@
         <div class="judul-panel">
             <h3>Pengeluaran Terbaru</h3>
             <div class="kecil">
-                <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Catat</a>
+                <a href="{{ route('stok.index') }}" class="tautan">Catat</a>
                 ·
                 <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Kelola</a>
             </div>
@@ -53,7 +53,10 @@
             <div class="baris-data">
                 <div>
                     <strong>{{ $item->kategori }}</strong>
-                    <div class="kecil">{{ $item->tanggal->translatedFormat('d M Y') }} — {{ $item->label_jenis }}</div>
+                    <div class="kecil">
+                        {{ $item->tanggal->translatedFormat('d M Y') }}
+                        @if ($item->adalah_prive) — Prive @endif
+                    </div>
                 </div>
                 <div class="angka">{{ uang($item->jumlah) }}</div>
             </div>
@@ -66,9 +69,9 @@
         <div class="judul-panel">
             <h3>Pembelian Terbaru</h3>
             <div class="kecil">
-                <a href="{{ route('pembelian.create') }}" class="tautan">Catat</a>
+                <a href="{{ route('stok.index') }}" class="tautan">Catat</a>
                 ·
-                <a href="{{ route('pembelian.index') }}" class="tautan">Kelola</a>
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Kelola</a>
             </div>
         </div>
 
@@ -87,5 +90,5 @@
 </div>
 
 <div class="kecil" style="margin-top: 12px;">
-    <a href="{{ route('keuangan.tutup-buku') }}" class="tautan">Tutup Buku Hari Ini</a> — catat kas fisik dan simpan laporan kas harian.
+    <a href="{{ route('transaksi.index') }}" class="tautan">Tutup Buku Hari Ini</a> — catat kas fisik dan simpan laporan kas harian.
 </div>

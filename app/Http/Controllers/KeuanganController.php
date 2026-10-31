@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pemasukan;
 use App\Models\Pembelian;
 use App\Models\Pengeluaran;
-use App\Models\TutupBuku;
 use App\Services\LaporanService;
-use App\Services\PembelianService;
-use App\Services\TransaksiService;
 use App\Services\TutupBukuService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,9 +15,7 @@ class KeuanganController extends Controller
 {
     public function __construct(
         private readonly LaporanService $laporan,
-        private readonly PembelianService $pembelian,
         private readonly TutupBukuService $tutupBuku,
-        private readonly TransaksiService $transaksi,
     ) {}
 
     /**
@@ -46,7 +42,10 @@ class KeuanganController extends Controller
             $data['totalKeluar'] = (int) $baris->sum('keluar');
         } else {
             $data['labaRugi'] = $this->laporan->labaRugi($bulan, $tahun);
-            $data['pengeluaranTerbaru'] = Pengeluaran::latest('tanggal')->limit(5)->get();
+            $data['pengeluaranTerbaru'] = Pengeluaran::with('kategoriPengeluaran')
+                ->latest('tanggal')
+                ->limit(5)
+                ->get();
             $data['pembelianTerbaru'] = Pembelian::latest('tanggal')->limit(5)->get();
         }
 
@@ -75,6 +74,10 @@ class KeuanganController extends Controller
         return redirect()->route('keuangan.index', array_merge($request->query(), ['tab' => 'buku-kas']));
     }
 
+    /**
+     * Log pengeluaran. Pencatatan dilakukan dari menu Inventaris; laman ini
+     * hanya menampilkan riwayat per bulan.
+     */
     public function pengeluaran(Request $request)
     {
         $bulan = (int) $request->input('bulan', now()->month);
@@ -84,32 +87,13 @@ class KeuanganController extends Controller
         return view('keuangan.pengeluaran', [
             'bulan' => $bulan,
             'tahun' => $tahun,
-            'pengeluarans' => Pengeluaran::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            'pengeluarans' => Pengeluaran::with('kategoriPengeluaran')
+                ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
                 ->latest('tanggal')
                 ->paginate(25)
                 ->withQueryString(),
-            'kategori' => Pengeluaran::daftarKategori(),
             'daftarTahun' => $this->laporan->daftarTahun(),
         ]);
-    }
-
-    public function simpanPengeluaran(Request $request)
-    {
-        $data = $request->validate([
-            'jenis' => ['required', 'in:operasional,prive,lain'],
-            'kategori' => ['required', 'string', 'max:60'],
-            'tanggal' => ['required', 'date'],
-            'jumlah' => ['required', 'integer', 'min:1'],
-            'keterangan' => ['nullable', 'string', 'max:500'],
-        ], [
-            'jumlah.min' => 'Jumlah pengeluaran harus lebih dari nol.',
-        ]);
-
-        $data['user_id'] = $request->user()->id;
-
-        Pengeluaran::create($data);
-
-        return back()->with('success', 'Pengeluaran dicatat.');
     }
 
     public function hapusPengeluaran(Pengeluaran $pengeluaran)
@@ -119,20 +103,32 @@ class KeuanganController extends Controller
         return back()->with('success', 'Pengeluaran dihapus.');
     }
 
-    public function tutupBuku(Request $request)
+    /**
+     * Pemasukan hanya mencatat uang masuk di luar penjualan. Sengaja tidak
+     * diintegrasikan ke laba rugi/buku kas pada tahap ini.
+     */
+    public function pemasukan(Request $request)
     {
-        $tanggal = $request->filled('tanggal')
-            ? Carbon::parse($request->input('tanggal'))
-            : Carbon::today();
+        $bulan = (int) $request->input('bulan', now()->month);
+        $tahun = (int) $request->input('tahun', now()->year);
+        [$mulai, $selesai] = $this->laporan->rentangBulan($bulan, $tahun);
 
-        $rincian = $this->tutupBuku->rincianKas($tanggal);
-
-        return view('keuangan.tutup-buku', [
-            'tanggal' => $tanggal,
-            'kasSeharusnya' => array_sum($rincian['total']),
-            'rincian' => $rincian,
-            'riwayat' => TutupBuku::latest('tanggal')->limit(14)->get(),
+        return view('keuangan.pemasukan', [
+            'bulan' => $bulan,
+            'tahun' => $tahun,
+            'pemasukans' => Pemasukan::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+                ->latest('tanggal')
+                ->paginate(25)
+                ->withQueryString(),
+            'daftarTahun' => $this->laporan->daftarTahun(),
         ]);
+    }
+
+    public function hapusPemasukan(Pemasukan $pemasukan)
+    {
+        $pemasukan->delete();
+
+        return back()->with('success', 'Pemasukan dihapus.');
     }
 
     public function simpanTutupBuku(Request $request)
@@ -154,7 +150,7 @@ class KeuanganController extends Controller
             return back()->withInput()->with(
                 'error',
                 'Uang fisik tidak sama dengan seharusnya ('
-                    .uang(abs($seharusnya - (int) $data['kas_fisik'])).'). '
+                .uang(abs($seharusnya - (int) $data['kas_fisik'])).'). '
                 .'Tulis alasan selisihnya.'
             );
         }
@@ -174,7 +170,6 @@ class KeuanganController extends Controller
             ? 'Tutup buku tersimpan. Kas cocok.'
             : 'Tutup buku tersimpan. Selisih '.uang(abs($hasil->selisih)).' ('.($hasil->selisih > 0 ? 'lebih' : 'kurang').').';
 
-        return redirect()->route('keuangan.tutup-buku', ['tanggal' => $data['tanggal']])
-            ->with('success', $pesan);
+        return redirect()->route('transaksi.index')->with('success', $pesan);
     }
 }

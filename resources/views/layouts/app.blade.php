@@ -32,18 +32,14 @@
     <nav class="sidebar" id="sidebar">
         @php
             // Menu utama berbeda per peran:
-            // - Admin & Kasir: semua menu umum.
-            // - Gudang: hanya Beranda + Produk & Stok (menu di bawah),
-            //   ditambah Pembelian & Supplier di sesi "Gudang".
+            // - Admin & Kasir: Beranda, Kasir, Laporan.
+            // - Gudang: hanya Beranda di menu umum, sisanya di blok Gudang.
             $menuUmum = auth()->user()->isGudang()
                 ? [['route' => 'home', 'label' => 'Beranda']]
                 : [
                     ['route' => 'home', 'label' => 'Beranda'],
                     ['route' => 'transaksi.index', 'label' => 'Kasir'],
-                    ['route' => 'stok.index', 'label' => 'Produk & Stok'],
-                    ['route' => 'transaksi.riwayat', 'label' => 'Riwayat Transaksi'],
                     ['route' => 'laporan.index', 'label' => 'Laporan'],
-                    ['route' => 'keuangan.tutup-buku', 'label' => 'Tutup Buku'],
                 ];
         @endphp
 
@@ -55,27 +51,38 @@
         @endforeach
 
         {{-- Menu "Keuangan" & "Administrasi" hanya untuk admin. Gudang punya
-             menu sendiri di bawah (Produk & Stok, Pembelian, Supplier). --}}
+             menu sendiri di bawah (Inventaris, Pengeluaran, Pemasok).
+
+             Pencocokan rute dibuat seketat mungkin: wildcard di satu entri
+             bisa menelan entri lain (mis. `master.kategori*` menangkap
+             `master.kategori-pengeluaran`), sehingga dua menu menyala. --}}
         @if (auth()->user()->isAdmin())
             <div class="pemisah"></div>
             <div class="label">Keuangan</div>
             <a href="{{ route('keuangan.index') }}" class="{{ request()->routeIs('keuangan.index') ? 'aktif' : '' }}">Keuangan</a>
-            <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Pembelian</a>
+            <a href="{{ route('keuangan.pemasukan') }}" class="{{ request()->routeIs('keuangan.pemasukan*') ? 'aktif' : '' }}">Pemasukan</a>
             <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
 
             <div class="pemisah"></div>
             <div class="label">Administrasi</div>
             <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'aktif' : '' }}">Manajemen Karyawan</a>
-            <a href="{{ route('master.kategori') }}" class="{{ request()->routeIs('master.kategori*') ? 'aktif' : '' }}">Kategori</a>
-            <a href="{{ route('master.satuan') }}" class="{{ request()->routeIs('master.satuan') ? 'aktif' : '' }}">Satuan</a>
-            <a href="{{ route('master.satuan-kemasan') }}" class="{{ request()->routeIs('master.satuan-kemasan*') ? 'aktif' : '' }}">Satuan Kemasan</a>
-            <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Supplier</a>
+            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') ? 'aktif' : '' }}">Inventaris</a>
+            <a href="{{ route('stok.riwayat') }}" class="{{ request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Riwayat Stok</a>
+            <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
+            <a href="{{ route('master.kategori') }}" class="{{ request()->routeIs('master.kategori') ? 'aktif' : '' }}">Kategori Produk</a>
+            <a href="{{ route('master.kategori-pengeluaran') }}" class="{{ request()->routeIs('master.kategori-pengeluaran*') ? 'aktif' : '' }}">Kategori Pengeluaran</a>
+            <a href="{{ route('master.kategori-pemasukan') }}" class="{{ request()->routeIs('master.kategori-pemasukan*') ? 'aktif' : '' }}">Kategori Pemasukan</a>
+            <a href="{{ route('master.satuan') }}" class="{{ request()->routeIs('master.satuan*') ? 'aktif' : '' }}">Satuan</a>
+            <a href="{{ route('master.metode-bayar') }}" class="{{ request()->routeIs('master.metode-bayar*') ? 'aktif' : '' }}">Metode Bayar</a>
+            <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
         @elseif (auth()->user()->isGudang())
             <div class="pemisah"></div>
             <div class="label">Gudang</div>
-            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') ? 'aktif' : '' }}">Produk &amp; Stok</a>
-            <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Pembelian</a>
-            <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Supplier</a>
+            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') ? 'aktif' : '' }}">Inventaris</a>
+            <a href="{{ route('stok.riwayat') }}" class="{{ request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Riwayat Stok</a>
+            <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
+            <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
+            <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
         @endif
 
         <div class="pemisah"></div>
@@ -87,40 +94,35 @@
     </nav>
 
     {{-- Tirai gelap di belakang menu pada layar kecil. Hanya muncul
-         saat menu dibuka;内容量 bisa diklik untuk menutupnya. --}}
+         saat menu dibuka; tirai bisa diklik untuk menutupnya. --}}
     <div class="tirai-sidebar" id="tirai-sidebar" hidden></div>
 
     <main class="isi">
-        {{-- Semua isi halaman dibungkus satu wadah lebar tetap supaya
-             tiap menu punya lebar yang sama: tidak melar mengikuti ukuran
-             layar, dan tidak jadi kolom pendek di layar besar. --}}
-        <div class="lebar-tetap">
-            {{-- Notifikasi global: sukses, error, dan kesalahan validasi ringkas. --}}
-            @if (session('success'))
-                <div class="pesan sukses">{{ session('success') }}</div>
-            @endif
+        {{-- Notifikasi global: sukses, error, dan kesalahan validasi ringkas. --}}
+        @if (session('success'))
+            <div class="pesan sukses">{{ session('success') }}</div>
+        @endif
 
-            @if (session('error'))
-                <div class="pesan galat">{{ session('error') }}</div>
-            @endif
+        @if (session('error'))
+            <div class="pesan galat">{{ session('error') }}</div>
+        @endif
 
-            @if (session('info'))
-                <div class="pesan info">{{ session('info') }}</div>
-            @endif
+        @if (session('info'))
+            <div class="pesan info">{{ session('info') }}</div>
+        @endif
 
-            @if ($errors->any())
-                <div class="pesan galat">
-                    <strong>Periksa kembali isian berikut:</strong>
-                    <ul style="margin:8px 0 0 18px;">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
+        @if ($errors->any())
+            <div class="pesan galat">
+                <strong>Periksa kembali isian berikut:</strong>
+                <ul style="margin:8px 0 0 18px;">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
-            @yield('konten')
-        </div>
+        @yield('konten')
     </main>
 </div>
 

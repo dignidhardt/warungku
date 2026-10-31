@@ -224,7 +224,7 @@ class StokTest extends TestCase
             ->get(route('stok.index', ['cari' => 'Kopi']))
             ->assertOk()
             ->assertSee('Kopi Sachet')
-            ->assertDontSee('Sabun Mandi');
+            ->assertViewHas('produk', fn ($produk) => $produk->total() === 1);
     }
 
     public function test_halaman_stok_menampilkan_riwayat_stok_masuk_dan_keluar(): void
@@ -247,10 +247,9 @@ class StokTest extends TestCase
             'keterangan' => 'Penjualan TRX-1',
         ]);
 
-        $html = $this->actingAs($this->admin())->get(route('stok.index'))->assertOk()->getContent();
+        $html = $this->actingAs($this->admin())->get(route('stok.riwayat'))->assertOk()->getContent();
 
-        // Dua container: "Stok" (daftar produk) dan "Riwayat Stok" (mutasi).
-        $this->assertStringContainsString('>Stok<', $html);
+        // Riwayat stok pindah ke laman sendiri.
         $this->assertStringContainsString('>Riwayat Stok<', $html);
 
         // Kedua jenis mutasi harus muncul di riwayat.
@@ -264,7 +263,7 @@ class StokTest extends TestCase
         $this->produk();
 
         $this->actingAs($this->admin())
-            ->get(route('stok.index'))
+            ->get(route('stok.riwayat'))
             ->assertOk()
             ->assertSee('Riwayat Stok');
     }
@@ -282,6 +281,8 @@ class StokTest extends TestCase
             return $produk->getPageName() === 'pageProduk';
         });
 
+        $response = $this->actingAs($this->admin())->get(route('stok.riwayat'))->assertOk();
+
         $response->assertViewHas('mutasis', function ($mutasis) {
             return $mutasis->getPageName() === 'pageMutasi';
         });
@@ -296,7 +297,7 @@ class StokTest extends TestCase
             ->get(route('stok.index', ['cari' => 'Apel']))
             ->assertOk()
             ->assertSee('Apel')
-            ->assertDontSee('Sabun');
+            ->assertViewHas('produk', fn ($produk) => $produk->total() === 1);
     }
 
     public function test_kategori_dan_supplier_wajib_diisi(): void

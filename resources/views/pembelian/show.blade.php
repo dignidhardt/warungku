@@ -13,7 +13,7 @@
         </div>
 
         <div class="flex">
-            <a href="{{ route('pembelian.index') }}" class="tombol abu">Kembali</a>
+            <a href="{{ route('pembelian.index') }}" class="tombol abu">Kembali ke Riwayat Pembelian</a>
         </div>
     </div>
 

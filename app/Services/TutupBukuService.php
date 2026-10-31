@@ -55,10 +55,12 @@ class TutupBukuService
             ->whereBetween('created_at', [$mulai, $selesai])
             ->sum('dikembalikan');
 
-        $pengeluarans = Pengeluaran::whereBetween('tanggal', [$dari, $sampai])->get();
+        $pengeluarans = Pengeluaran::with('kategoriPengeluaran')
+            ->whereBetween('tanggal', [$dari, $sampai])
+            ->get();
 
-        $operasional = (int) $pengeluarans->where('jenis', '!=', Pengeluaran::JENIS_PRIVE)->sum('jumlah');
-        $prive = (int) $pengeluarans->where('jenis', Pengeluaran::JENIS_PRIVE)->sum('jumlah');
+        $operasional = (int) $pengeluarans->filter(fn ($row) => ! $row->adalah_prive)->sum('jumlah');
+        $prive = (int) $pengeluarans->filter(fn ($row) => $row->adalah_prive)->sum('jumlah');
 
         return [
             'penjualan' => $penjualanTunai,

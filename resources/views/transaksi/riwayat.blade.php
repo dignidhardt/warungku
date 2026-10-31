@@ -5,10 +5,12 @@
 @section('konten')
     <div class="judul-halaman">
         <div>
-            <h2>Riwayat Transaksi</h2>
+            <h2>
+                <a href="{{ route('transaksi.index') }}" class="tautan" aria-label="Kembali ke Kasir">←</a>
+                Riwayat Transaksi
+            </h2>
             <p>Semua nota yang tercatat, termasuk yang sudah dibatalkan.</p>
         </div>
-        <a href="{{ route('transaksi.index') }}" class="tombol hijau">Transaksi Baru</a>
     </div>
 
     <div class="kartu">

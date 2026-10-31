@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kategori;
+use App\Models\KategoriPemasukan;
+use App\Models\KategoriPengeluaran;
+use App\Models\MetodeBayar;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
 use Illuminate\Http\Request;
@@ -10,7 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * Master data sederhana: kategori, satuan, satuan kemasan.
+ * Master data sederhana: kategori, satuan (+ kemasan), kategori keuangan.
  *
  * Tiga tabel ini struktur dan perawatannya sama persis (nama unik,
  * tambah/ubah/hapus), jadi satu controller suffice. Yang membedakan
@@ -128,16 +131,43 @@ class MasterDataController extends Controller
 
     public function satuan(Request $request)
     {
-        $daftar = Satuan::orderBy('nama')->paginate(25)->withQueryString();
+        // Dua daftar di satu laman: satuan dasar dan satuan kemasan. Nama
+        // halaman paginasi dibedakan supaya menggulir satu daftar tidak
+        // menggeser daftar lainnya.
+        $daftar = Satuan::orderBy('nama')->paginate(25, ['*'], 'pageSatuan')->withQueryString();
+        $daftarKemasan = SatuanKemasan::orderBy('nama')->paginate(25, ['*'], 'pageKemasan')->withQueryString();
 
         return view('master.satuan', [
             'daftar' => $daftar,
+            'daftarKemasan' => $daftarKemasan,
             'cari' => trim((string) $request->get('cari', '')),
         ]);
     }
 
+    /**
+     * Satu pasang aksi untuk satuan dasar dan satuan kemasan.
+     *
+     * Keduanya sudah digabung di satu laman, jadi form kemasan mengirim
+     * `tipe=kemasan` dan aksi ini memilih tabel yang tepat. Rute
+     * satuan-kemasan tersendiri dihapus supaya tidak ada dua pintu untuk
+     * data yang sama.
+     */
     public function simpanSatuan(Request $request)
     {
+        if ($request->input('tipe') === 'kemasan') {
+            $data = $request->validate([
+                'nama' => ['required', 'string', 'max:50', Rule::unique('satuan_kemisans', 'nama')],
+            ], [
+                'nama.unique' => 'Satuan kemasan ini sudah ada.',
+            ]);
+
+            SatuanKemasan::create(['nama' => huruf_awal_besar($data['nama'])]);
+
+            return redirect()
+                ->route('master.satuan')
+                ->with('success', "Satuan kemasan '{$data['nama']}' berhasil ditambahkan.");
+        }
+
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:50', Rule::unique('satuans', 'nama')],
         ], [
@@ -151,8 +181,27 @@ class MasterDataController extends Controller
             ->with('success', "Satuan '{$data['nama']}' berhasil ditambahkan.");
     }
 
-    public function ubahSatuan(Request $request, Satuan $satuan)
+    public function ubahSatuan(Request $request, int $id)
     {
+        if ($request->input('tipe') === 'kemasan') {
+            $satuanKemasan = SatuanKemasan::findOrFail($id);
+            $data = $request->validate([
+                'nama' => [
+                    'required', 'string', 'max:50',
+                    Rule::unique('satuan_kemisans', 'nama')->ignore($satuanKemasan->id),
+                ],
+            ], [
+                'nama.unique' => 'Satuan kemasan ini sudah ada.',
+            ]);
+
+            $satuanKemasan->update(['nama' => huruf_awal_besar($data['nama'])]);
+
+            return redirect()
+                ->route('master.satuan')
+                ->with('success', "Satuan kemasan '{$satuanKemasan->nama}' berhasil diperbarui.");
+        }
+
+        $satuan = Satuan::findOrFail($id);
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:50',
@@ -169,8 +218,19 @@ class MasterDataController extends Controller
             ->with('success', "Satuan '{$satuan->nama}' berhasil diperbarui.");
     }
 
-    public function hapusSatuan(Satuan $satuan)
+    public function hapusSatuan(Request $request, int $id)
     {
+        if ($request->input('tipe') === 'kemasan') {
+            $satuanKemasan = SatuanKemasan::findOrFail($id);
+            $nama = $satuanKemasan->nama;
+            $satuanKemasan->delete();
+
+            return redirect()
+                ->route('master.satuan')
+                ->with('success', "Satuan kemasan '{$nama}' berhasil dihapus.");
+        }
+
+        $satuan = Satuan::findOrFail($id);
         $nama = $satuan->nama;
 
         // Produk yang memakainya tidak ikut terhapus; kolom satuan di
@@ -183,57 +243,189 @@ class MasterDataController extends Controller
             ->with('success', "Satuan '{$nama}' berhasil dihapus.");
     }
 
-    public function satuanKemasan(Request $request)
+    public function kategoriPengeluaran(Request $request)
     {
-        $daftar = SatuanKemasan::orderBy('nama')->paginate(25)->withQueryString();
+        return view('master.kategori-keuangan', [
+            'daftar' => KategoriPengeluaran::withCount('pengeluaran')
+                ->orderBy('nama')
+                ->paginate(25)
+                ->withQueryString(),
+            'cari' => trim((string) $request->get('cari', '')),
+            'judul' => 'Kategori Pengeluaran',
+            'prefix' => 'master.kategori-pengeluaran',
+            'pakaiPrive' => true,
+        ]);
+    }
 
-        return view('master.satuan-kemasan', [
-            'daftar' => $daftar,
+    public function simpanKategoriPengeluaran(Request $request)
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pengeluarans', 'nama')],
+        ], [
+            'nama.unique' => 'Kategori pengeluaran ini sudah ada.',
+        ]);
+
+        KategoriPengeluaran::create([
+            'nama' => huruf_awal_besar($data['nama']),
+            // Prive bukan pilihan bebas: hanya kategori bernama "prive".
+            'adalah_prive' => strtolower($data['nama']) === 'prive',
+        ]);
+
+        return redirect()
+            ->route('master.kategori-pengeluaran')
+            ->with('success', "Kategori pengeluaran '{$data['nama']}' berhasil ditambahkan.");
+    }
+
+    public function ubahKategoriPengeluaran(Request $request, KategoriPengeluaran $kategoriPengeluaran)
+    {
+        $data = $request->validate([
+            'nama' => [
+                'required', 'string', 'max:60',
+                Rule::unique('kategori_pengeluarans', 'nama')->ignore($kategoriPengeluaran->id),
+            ],
+        ], [
+            'nama.unique' => 'Kategori pengeluaran ini sudah ada.',
+        ]);
+
+        $kategoriPengeluaran->update([
+            'nama' => huruf_awal_besar($data['nama']),
+            'adalah_prive' => strtolower($data['nama']) === 'prive',
+        ]);
+
+        return redirect()
+            ->route('master.kategori-pengeluaran')
+            ->with('success', "Kategori pengeluaran '{$kategoriPengeluaran->nama}' berhasil diperbarui.");
+    }
+
+    public function hapusKategoriPengeluaran(KategoriPengeluaran $kategoriPengeluaran)
+    {
+        $nama = $kategoriPengeluaran->nama;
+
+        // Pengeluaran lama tetap ada; kategori_id jadi kosong dan kolom
+        // teks `kategori` tetap menyimpan nama lamanya sebagai tampilan.
+        $kategoriPengeluaran->delete();
+
+        return redirect()
+            ->route('master.kategori-pengeluaran')
+            ->with('success', "Kategori pengeluaran '{$nama}' berhasil dihapus.");
+    }
+
+    public function kategoriPemasukan(Request $request)
+    {
+        return view('master.kategori-keuangan', [
+            'daftar' => KategoriPemasukan::withCount('pemasukan')
+                ->orderBy('nama')
+                ->paginate(25)
+                ->withQueryString(),
+            'cari' => trim((string) $request->get('cari', '')),
+            'judul' => 'Kategori Pemasukan',
+            'prefix' => 'master.kategori-pemasukan',
+            'pakaiPrive' => false,
+        ]);
+    }
+
+    public function simpanKategoriPemasukan(Request $request)
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pemasukans', 'nama')],
+        ], [
+            'nama.unique' => 'Kategori pemasukan ini sudah ada.',
+        ]);
+
+        KategoriPemasukan::create(['nama' => huruf_awal_besar($data['nama'])]);
+
+        return redirect()
+            ->route('master.kategori-pemasukan')
+            ->with('success', "Kategori pemasukan '{$data['nama']}' berhasil ditambahkan.");
+    }
+
+    public function ubahKategoriPemasukan(Request $request, KategoriPemasukan $kategoriPemasukan)
+    {
+        $data = $request->validate([
+            'nama' => [
+                'required', 'string', 'max:60',
+                Rule::unique('kategori_pemasukans', 'nama')->ignore($kategoriPemasukan->id),
+            ],
+        ], [
+            'nama.unique' => 'Kategori pemasukan ini sudah ada.',
+        ]);
+
+        $kategoriPemasukan->update(['nama' => huruf_awal_besar($data['nama'])]);
+
+        return redirect()
+            ->route('master.kategori-pemasukan')
+            ->with('success', "Kategori pemasukan '{$kategoriPemasukan->nama}' berhasil diperbarui.");
+    }
+
+    public function hapusKategoriPemasukan(KategoriPemasukan $kategoriPemasukan)
+    {
+        $nama = $kategoriPemasukan->nama;
+        $kategoriPemasukan->delete();
+
+        return redirect()
+            ->route('master.kategori-pemasukan')
+            ->with('success', "Kategori pemasukan '{$nama}' berhasil dihapus.");
+    }
+
+    public function metodeBayar(Request $request)
+    {
+        return view('master.metode-bayar', [
+            'daftar' => MetodeBayar::orderBy('nama')->paginate(25)->withQueryString(),
             'cari' => trim((string) $request->get('cari', '')),
         ]);
     }
 
-    public function simpanSatuanKemasan(Request $request)
+    public function simpanMetodeBayar(Request $request)
     {
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:50', Rule::unique('satuan_kemisans', 'nama')],
+            'nama' => ['required', 'string', 'max:50', Rule::unique('metode_bayars', 'nama')],
+            'kode' => [
+                'required', 'string', 'max:20', 'regex:/^[a-z0-9_-]+$/',
+                Rule::unique('metode_bayars', 'kode'),
+            ],
         ], [
-            'nama.unique' => 'Satuan kemasan ini sudah ada.',
+            'nama.unique' => 'Metode bayar dengan nama ini sudah ada.',
+            'kode.unique' => 'Kode metode ini sudah dipakai.',
+            'kode.regex' => 'Kode hanya boleh huruf kecil, angka, garis bawah, atau tanda hubung.',
         ]);
 
-        SatuanKemasan::create(['nama' => huruf_awal_besar($data['nama'])]);
+        MetodeBayar::create([
+            'nama' => huruf_awal_besar($data['nama']),
+            'kode' => Str::lower(trim($data['kode'])),
+        ]);
 
         return redirect()
-            ->route('master.satuan-kemasan')
-            ->with('success', "Satuan kemasan '{$data['nama']}' berhasil ditambahkan.");
+            ->route('master.metode-bayar')
+            ->with('success', "Metode bayar '{$data['nama']}' berhasil ditambahkan.");
     }
 
-    public function ubahSatuanKemasan(Request $request, SatuanKemasan $satuanKemasan)
+    public function ubahMetodeBayar(Request $request, MetodeBayar $metodeBayar)
     {
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:50',
-                Rule::unique('satuan_kemisans', 'nama')->ignore($satuanKemasan->id),
+                Rule::unique('metode_bayars', 'nama')->ignore($metodeBayar->id),
             ],
         ], [
-            'nama.unique' => 'Satuan kemasan ini sudah ada.',
+            'nama.unique' => 'Metode bayar dengan nama ini sudah ada.',
         ]);
 
-        $satuanKemasan->update(['nama' => huruf_awal_besar($data['nama'])]);
+        // Kode sengaja tidak diubah: transaksi lama menyimpan kode ini.
+        $metodeBayar->update(['nama' => huruf_awal_besar($data['nama'])]);
 
         return redirect()
-            ->route('master.satuan-kemasan')
-            ->with('success', "Satuan kemasan '{$satuanKemasan->nama}' berhasil diperbarui.");
+            ->route('master.metode-bayar')
+            ->with('success', "Metode bayar '{$metodeBayar->nama}' berhasil diperbarui.");
     }
 
-    public function hapusSatuanKemasan(SatuanKemasan $satuanKemasan)
+    public function hapusMetodeBayar(MetodeBayar $metodeBayar)
     {
-        $nama = $satuanKemasan->nama;
-        $satuanKemasan->delete();
+        $nama = $metodeBayar->nama;
+        $metodeBayar->delete();
 
         return redirect()
-            ->route('master.satuan-kemasan')
-            ->with('success', "Satuan kemasan '{$nama}' berhasil dihapus.");
+            ->route('master.metode-bayar')
+            ->with('success', "Metode bayar '{$nama}' berhasil dihapus. Transaksi lama tetap terbaca.");
     }
 
     /**

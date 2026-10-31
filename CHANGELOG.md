@@ -9,6 +9,22 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Patch UI simpel v3** — master **Metode Bayar** (`/master/metode-bayar`,
+  admin) dengan tabel `metode_bayars` (nama + kode unik) dan seeder Tunai,
+  QRIS, Transfer, Kartu debit. Dropdown kasir dan validasi transaksi kini
+  membaca tabel; kode lama dipertahankan supaya transaksi lama tetap
+  terbaca. Kode tidak bisa diubah setelah dibuat.
+- **Laman Riwayat Stok** (`/stok/riwayat`) dan **Riwayat Pembelian**
+  (`/pembelian`) dengan entri sidebar, filter bulan/tahun, dan pagination.
+- **Pintu input di Inventaris**: container Pembelian Barang (form + tombol
+  Riwayat Pembelian), Simpan Pengeluaran, dan Simpan Pemasukan (admin).
+- **Laman Pemasukan** (`/keuangan/pemasukan`) untuk mencatat uang masuk
+  di luar penjualan kasir, dengan kategori dari master data.
+- **Master Kategori Pengeluaran & Kategori Pemasukan**: kategori pengeluaran
+  punya penanda "Prive" yang membuat pengeluaran tidak mengurangi laba.
+  Kategori bawaan ikut di-seed (Transportasi, Gaji Karyawan, Sewa Tempat,
+  Perawatan, Perlengkapan Toko, Lainnya, Prive; serta Penjualan, Lainnya,
+  Prive untuk pemasukan).
 - **Hak akses "Gudang"** (khusus admin yang membuat akunnya): read/write
   Produk & Stok, Pembelian, dan Supplier — sama seperti admin untuk
   menu-menu itu. Aksesnya: Beranda (read), Produk & Stok (read/write),
@@ -56,6 +72,44 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Keuangan jadi log murni.** Laman Pemasukan dan Pengeluaran hanya
+  menampilkan riwayat per bulan; form pencatatan pindah ke Inventaris.
+  Rute POST lama dihapus, rute hapus log tetap.
+- **Produk & Stok berganti nama menjadi Inventaris** di sidebar (admin &
+  gudang), judul laman, pesan Kasir, dan deskripsi peran karyawan. Laman
+  `/stok` kini grid 50–50: daftar stok di kiri, form pembelian/pengeluaran/
+  pemasukan di kanan.
+- **Sidebar dirapikan**: Kategori Pengeluaran dan Kategori Pemasukan pindah
+  ke blok Administrasi; Riwayat Stok dan Riwayat Pembelian ditambahkan di
+  bawah Inventaris (flat, bukan dropdown). Highlight diperbaiki agar tepat
+  satu menu menyala per laman.
+- **Prive di Kategori Pengeluaran** tidak lagi berupa checkbox: flag
+  `adalah_prive` dipaksa dari nama kategori (`prive`), dan lencana hanya
+  tampil di baris itu.
+- **Kasir**: kolom Tutup Buku mengikuti tinggi kolom kiri (grid stretch),
+  kolom kanan tetap sticky.
+- **Riwayat Stok** pindah dari bawah `/stok` ke laman sendiri; tombol
+  "Riwayat Stok" ada di judul Inventaris.
+- **Alur harian disederhanakan (P0+P1).** Konten mengisi penuh ruang di
+  samping sidebar (batas 1200px dihapus). Sidebar ditata ulang: menu umum
+  Beranda/Kasir/Laporan; blok Keuangan berisi Keuangan, Pemasukan,
+  Pengeluaran, Kategori Pengeluaran, Kategori Pemasukan; blok Administrasi
+  berisi Manajemen Karyawan, Produk & Stok, Kategori Produk, Satuan, Pemasok;
+  blok Gudang berisi Produk & Stok, Pengeluaran, Pemasok.
+- **Tutup buku pindah ke laman Kasir** sebagai kolom kanan (70%–30%).
+  Laman `/tutup-buku` dan entri sidebar-nya dihapus; riwayat tutup buku tidak
+  lagi ditampilkan. Laman Riwayat Transaksi kini hanya punya tombol panah
+  kembali ke Kasir.
+- **Pembelian digabung ke laman Pengeluaran**: form pembelian, riwayat
+  pembelian, detail, dan pembatalan tetap tersedia tanpa membuat baris
+  `pengeluarans` ganda. Rute `/pembelian` (index/create/store) dihapus;
+  `pembelian.show` dan `pembelian.batal` dipertahankan. Pengeluaran dan
+  pembelian bisa dicatat admin maupun gudang.
+- **Field "Jenis" pengeluaran dihapus** dan diganti kategori master data.
+  Prive sekarang ditentukan oleh flag kategori (`adalah_prive`), sehingga
+  laporan tetap memisahkan prive dari biaya usaha.
+- **Satuan Kemasan digabung ke laman Satuan** dalam grid dua kolom. Rute
+  lama `/master/satuan-kemasan` menjadi redirect 302 ke `/master/satuan`.
 - **Struktur keuangan disederhanakan: 5 → 3 laman.** Laman Keuangan kini
   memuat tiga tab (Ringkasan, Laba Rugi, Buku Kas) di satu rute
   `/keuangan?tab=…` dengan satu filter periode bersama; rute lama
@@ -132,6 +186,16 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
   Pengeluaran, Pembelian) dan Tutup Buku.
 - Tutup buku boleh dibuka kasir karena itu pekerjaan akhir shift, bukan
   wewenang pemilik. Laba rugi dan buku kas tetap khusus admin.
+
+### Dihapus
+
+- Rute POST `/keuangan/pengeluaran` dan `/keuangan/pemasukan`, beserta
+  `KeuanganController::simpanPengeluaran`, `simpanPembelian`, dan
+  `simpanPemasukan`.
+- Container form "Simpan Pengeluaran" dan "Simpan Pemasukan" dari laman
+  keuangan; container "Catat Pembelian Barang" dan "Riwayat Pembelian" dari
+  laman Pengeluaran.
+- Checkbox dan kolom "Prive" di laman Kategori Pengeluaran.
 
 ### Diperbaiki
 

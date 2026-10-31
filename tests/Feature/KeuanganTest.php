@@ -165,8 +165,16 @@ class KeuanganTest extends TestCase
     public function test_kasir_tidak_bisa_mencatat_pembelian(): void
     {
         $kasir = $this->kasir();
+        $produk = $this->produk();
 
-        $this->actingAs($kasir)->get(route('pembelian.index'))->assertRedirect(route('home'));
+        $this->actingAs($kasir)->post(route('pembelian.store'), [
+            'tanggal' => now()->toDateString(),
+            'items' => [
+                ['id' => $produk->id, 'qty' => 1, 'harga_beli' => 2000],
+            ],
+        ])->assertRedirect(route('home'));
+
+        $this->assertDatabaseCount('pembelians', 0);
     }
 
     /* ---------------- Pengeluaran & prive ---------------- */
@@ -174,18 +182,72 @@ class KeuanganTest extends TestCase
     public function test_prive_tercatat_sebagai_prive_bukan_biaya_operasional(): void
     {
         $admin = $this->admin();
+        $prive = $this->buatKategoriPengeluaran('Prive', true);
 
-        $this->actingAs($admin)->post(route('keuangan.pengeluaran.simpan'), [
-            'jenis' => Pengeluaran::JENIS_PRIVE,
-            'kategori' => 'Ambil uang pribadi',
+        $this->actingAs($admin)->post(route('stok.pengeluaran.simpan'), [
+            'kategori_id' => $prive->id,
             'tanggal' => now()->toDateString(),
             'jumlah' => 100000,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('pengeluarans', [
-            'jenis' => Pengeluaran::JENIS_PRIVE,
+            'kategori_id' => $prive->id,
+            'kategori' => 'Prive',
             'jumlah' => 100000,
         ]);
+    }
+
+    public function test_pengeluaran_memakai_kategori_dari_master_data(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Listrik & Air');
+
+        $this->actingAs($admin)->post(route('stok.pengeluaran.simpan'), [
+            'kategori_id' => $kategori->id,
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 25000,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('pengeluarans', [
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik & Air',
+        ]);
+    }
+
+    public function test_pemasukan_memakai_kategori_dari_master_data(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPemasukan('Penjualan');
+
+        $this->actingAs($admin)->post(route('stok.pemasukan.simpan'), [
+            'kategori_id' => $kategori->id,
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 75000,
+            'keterangan' => 'Titipan',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('pemasukans', [
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Penjualan',
+            'jumlah' => 75000,
+        ]);
+    }
+
+    public function test_gudang_bisa_mencatat_pengeluaran_tapi_tidak_bisa_pemasukan(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+        $kategori = $this->buatKategoriPengeluaran('Transportasi');
+
+        $this->actingAs($gudang)->post(route('stok.pengeluaran.simpan'), [
+            'kategori_id' => $kategori->id,
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 10000,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('pengeluarans', ['kategori_id' => $kategori->id]);
+
+        $this->actingAs($gudang)->get(route('keuangan.pemasukan'))
+            ->assertRedirect(route('home'));
     }
 
     public function test_prive_tidak_mengurangi_laba_bersih(): void
@@ -199,8 +261,9 @@ class KeuanganTest extends TestCase
         );
 
         // Pengeluaran operasional 1000 -> laba bersih 2000.
+        $operasional = $this->buatKategoriPengeluaran('Listrik');
         Pengeluaran::create([
-            'jenis' => Pengeluaran::JENIS_OPERASIONAL,
+            'kategori_id' => $operasional->id,
             'kategori' => 'Listrik',
             'tanggal' => now()->toDateString(),
             'jumlah' => 1000,
@@ -211,9 +274,10 @@ class KeuanganTest extends TestCase
         $this->assertSame(2000, $sebelumPrive['laba_bersih']);
 
         // Prive 500000: uang keluar, tapi TIDAK boleh jadi biaya usaha.
+        $prive = $this->buatKategoriPengeluaran('Prive', true);
         Pengeluaran::create([
-            'jenis' => Pengeluaran::JENIS_PRIVE,
-            'kategori' => 'Ambil uang pribadi',
+            'kategori_id' => $prive->id,
+            'kategori' => 'Prive',
             'tanggal' => now()->toDateString(),
             'jumlah' => 500000,
             'user_id' => $admin->id,
@@ -369,7 +433,7 @@ class KeuanganTest extends TestCase
             'tanggal' => now()->toDateString(),
             'kas_fisik' => 2500,
             'catatan' => 'Ada kembalian yang salah hitung',
-        ])->assertRedirect();
+        ])->assertRedirect(route('transaksi.index'));
 
         $this->assertDatabaseHas('tutup_bukus', [
             'tanggal' => now()->toDateString(),
@@ -401,8 +465,9 @@ class KeuanganTest extends TestCase
     {
         $admin = $this->admin();
 
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
         Pengeluaran::create([
-            'jenis' => Pengeluaran::JENIS_OPERASIONAL,
+            'kategori_id' => $kategori->id,
             'kategori' => 'Listrik',
             'tanggal' => now()->toDateString(),
             'jumlah' => 500000,
@@ -465,8 +530,9 @@ class KeuanganTest extends TestCase
             [['id' => $produk->id, 'qty' => 1]], 3000, $admin
         );
 
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
         Pengeluaran::create([
-            'jenis' => Pengeluaran::JENIS_OPERASIONAL,
+            'kategori_id' => $kategori->id,
             'kategori' => 'Listrik',
             'tanggal' => now()->toDateString(),
             'jumlah' => 1000,

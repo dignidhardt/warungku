@@ -165,7 +165,6 @@ class PatchFixTest extends TestCase
 
         foreach ([
             'stok.index',
-            'stok.create',
             'keuangan.pengeluaran',
             'master.supplier',
             'master.supplier.create',
@@ -175,10 +174,38 @@ class PatchFixTest extends TestCase
         }
     }
 
+    public function test_tombol_mulai_transaksi_hanya_untuk_admin_dan_kasir(): void
+    {
+        // Gudang tidak menjual, jadi tombol pintas ke Kasir tidak ditampilkan.
+        // Dicocokkan dengan href lengkap karena URL struk juga berawalan
+        // `/transaksi/{id}/struk` (substring `/transaksi` akan menyesatkan).
+        $htmlGudang = $this->actingAs($this->gudang())->get(route('home'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Mulai Transaksi', $htmlGudang);
+        $this->assertStringNotContainsString('href="'.route('transaksi.index').'"', $htmlGudang);
+
+        foreach ([$this->admin(), $this->kasir()] as $pengguna) {
+            $html = $this->actingAs($pengguna)->get(route('home'))->assertOk()->getContent();
+            $this->assertStringContainsString('Mulai Transaksi', $html);
+            $this->assertStringContainsString('href="'.route('transaksi.index').'"', $html);
+        }
+    }
+
+    public function test_halaman_login_tidak_memuat_kredensial_akun_contoh(): void
+    {
+        $html = $this->get('/login')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('admin12345', $html);
+        $this->assertStringNotContainsString('kasir12345', $html);
+        $this->assertStringNotContainsString('Akun contoh', $html);
+    }
+
     public function test_gudang_tidak_bisa_membuka_halaman_admin(): void
     {
         $gudang = $this->gudang();
 
+        // Sejak fix QA final, CRUD produk (create/store/edit/update/destroy)
+        // khusus admin, dan Laporan juga admin-only. Gudang tetap boleh
+        // Inventaris (baca) serta tambah/sesuaikan stok.
         foreach ([
             'keuangan.index',
             'keuangan.laba-rugi',
@@ -191,6 +218,8 @@ class PatchFixTest extends TestCase
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
             'master.data-warung',
+            'stok.create',
+            'laporan.index',
         ] as $rute) {
             $this->actingAs($gudang)
                 ->get(route($rute))
@@ -198,21 +227,27 @@ class PatchFixTest extends TestCase
         }
     }
 
-    public function test_gudang_tidak_bisa_membuat_produk_tanpa_master_data(): void
+    public function test_gudang_tidak_bisa_mengelola_produk(): void
     {
-        // Gudang boleh tambah produk, tapi tetap harus pilih kategori &
-        // supplier dari master data.
+        // Gudang boleh menambah stok, tapi tidak boleh membuat produk baru
+        // lewat request langsung.
         $gudang = $this->gudang();
-        $this->buatSatuan('pcs');
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $satuan = $this->buatSatuan('pcs');
 
         $this->actingAs($gudang)->post(route('stok.store'), [
             'barcode' => 'GUD-1',
-            'nama_produk' => 'Tanpa Kategori',
-            'satuan' => $this->buatSatuan('pcs')->id,
+            'nama_produk' => 'Tidak Boleh',
+            'satuan' => $satuan->id,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
             'harga_beli' => 1000,
             'harga_jual' => 2000,
             'stok' => 1,
-        ])->assertSessionHasErrors(['kategori_id', 'supplier_id']);
+        ])->assertRedirect(route('home'));
+
+        $this->assertDatabaseMissing('stok', ['barcode' => 'GUD-1']);
     }
 
     public function test_gudang_tidak_bisa_membatalkan_transaksi(): void

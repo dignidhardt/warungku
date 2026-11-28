@@ -611,6 +611,145 @@ class StokTest extends TestCase
         $this->assertStringContainsString('btn-restok', $html);
         $this->assertStringContainsString(route('stok.tambah', Stok::first()), $html);
         $this->assertStringContainsString(route('stok.sesuaikan', Stok::first()), $html);
+
+        // Gudang tidak boleh melihat/menjalankan CRUD produk (admin-only).
+        $this->assertStringNotContainsString(route('stok.create'), $html);
+        $this->assertStringNotContainsString(route('stok.edit', Stok::first()), $html);
+    }
+
+    public function test_gudang_tidak_bisa_membuat_mengubah_atau_menghapus_produk(): void
+    {
+        $produk = $this->produk();
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $this->actingAs($gudang)
+            ->get(route('stok.create'))
+            ->assertRedirect(route('home'));
+
+        $this->actingAs($gudang)
+            ->get(route('stok.edit', $produk))
+            ->assertRedirect(route('home'));
+
+        $this->actingAs($gudang)
+            ->put(route('stok.update', $produk), [
+                'barcode' => $produk->barcode,
+                'nama_produk' => 'Diubah Gudang',
+                'satuan' => $produk->satuan_id,
+                'kategori_id' => $produk->kategori_id,
+                'supplier_id' => $produk->supplier_id,
+                'harga_beli' => 2000,
+                'harga_jual' => 3500,
+            ])->assertRedirect(route('home'));
+
+        $this->actingAs($gudang)
+            ->delete(route('stok.destroy', $produk))
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseHas('stok', [
+            'id' => $produk->id,
+            'nama_produk' => 'Kopi Sachet',
+        ]);
+    }
+
+    public function test_inventaris_menautkan_ke_laman_pengeluaran_dan_pemasukan(): void
+    {
+        $this->produk();
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->getContent();
+
+        // Jejak navigasi (tombol) ke form yang dipindah dari Inventaris.
+        $this->assertStringContainsString('href="'.route('keuangan.pengeluaran').'"', $html);
+        $this->assertStringContainsString('href="'.route('keuangan.pemasukan').'"', $html);
+        $this->assertStringContainsString('>Pengeluaran</a>', $html);
+        $this->assertStringContainsString('>Pemasukan</a>', $html);
+    }
+
+    public function test_gudang_hanya_mendapat_tautan_pengeluaran_di_inventaris(): void
+    {
+        $this->produk();
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $html = $this->actingAs($gudang)
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->getContent();
+
+        // Pemasukan khusus admin: gudang tidak boleh diberi tautan.
+        $this->assertStringContainsString('href="'.route('keuangan.pengeluaran').'"', $html);
+        $this->assertStringNotContainsString('href="'.route('keuangan.pemasukan').'"', $html);
+    }
+
+    public function test_popup_restok_menyediakan_pilihan_satuan_jual(): void
+    {
+        // Produk berkemasan: popup restok harus menawarkan satuan jual
+        // (karung) supaya konversi "2 karung" bisa dipakai dari UI.
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $pcs = $this->buatSatuan('pcs');
+        $karung = $this->buatSatuanKemasan('Karung');
+
+        $produk = Stok::create([
+            'barcode' => 'KRM-1',
+            'nama_produk' => 'Beras',
+            'satuan' => 'pcs',
+            'satuan_id' => $pcs->id,
+            'satuan_kemasan' => 'Karung',
+            'satuan_kemisan_id' => $karung->id,
+            'isi_kemasan' => 25,
+            'kategori' => 'Minuman',
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 10000,
+            'harga_jual' => 12000,
+            'stok' => 5,
+            'stok_minimal' => 1,
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->assertSee('name="satuan"', false)
+            ->assertViewHas('pilihanSatuan', function (array $peta) use ($produk) {
+                $daftar = $peta[$produk->id] ?? [];
+
+                return collect($daftar)->pluck('nama')->all() === ['pcs', 'Karung'];
+            });
+    }
+
+    public function test_konversi_satuan_jual_dari_restok_menambah_stok_dasar(): void
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $pcs = $this->buatSatuan('pcs');
+        $karung = $this->buatSatuanKemasan('Karung');
+
+        $produk = Stok::create([
+            'barcode' => 'KRM-2',
+            'nama_produk' => 'Beras',
+            'satuan' => 'pcs',
+            'satuan_id' => $pcs->id,
+            'satuan_kemasan' => 'Karung',
+            'satuan_kemisan_id' => $karung->id,
+            'isi_kemasan' => 25,
+            'kategori' => 'Minuman',
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 10000,
+            'harga_jual' => 12000,
+            'stok' => 5,
+            'stok_minimal' => 1,
+        ]);
+
+        // "2 Karung" = 50 satuan dasar.
+        $this->actingAs($this->admin())->post(route('stok.tambah', $produk), [
+            'jumlah' => 2,
+            'satuan' => 'Karung',
+        ])->assertRedirect();
+
+        $this->assertSame(55, $produk->refresh()->stok);
     }
 
     public function test_form_pengeluaran_dan_pemasukan_pindah_ke_lamannya(): void

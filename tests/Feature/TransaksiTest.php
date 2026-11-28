@@ -342,6 +342,112 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    /**
+     * BLOCKER fix QA final: gudang tidak boleh menjual. Guard ditegakkan di
+     * rute (EnsureUserIsAdminOrKasir), bukan hanya di UI.
+     */
+    public function test_gudang_tidak_bisa_membuka_kasir(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $this->actingAs($gudang)
+            ->get(route('transaksi.index'))
+            ->assertRedirect(route('home'));
+    }
+
+    public function test_gudang_tidak_bisa_menyimpan_transaksi(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+        $produk = $this->produk(['stok' => 10]);
+
+        $this->actingAs($gudang)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 2]]),
+            'bayar' => 10000,
+        ])->assertStatus(403)->assertJson(['success' => false]);
+
+        $this->assertSame(0, Transaksi::count());
+        $this->assertSame(10, $produk->refresh()->stok, 'Stok tidak boleh berubah.');
+    }
+
+    public function test_gudang_tidak_bisa_membuat_draft_qris(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+        $produk = $this->produk(['stok' => 10]);
+
+        $this->actingAs($gudang)->postJson(route('transaksi.qris'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 1]]),
+        ])->assertStatus(403);
+    }
+
+    public function test_kasir_tetap_boleh_membuka_kasir_dan_menjual(): void
+    {
+        $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
+        $produk = $this->produk(['stok' => 10]);
+
+        $this->actingAs($kasir)
+            ->get(route('transaksi.index'))
+            ->assertOk();
+
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 1]]),
+            'bayar' => 5000,
+        ])->assertOk()->assertJson(['success' => true]);
+    }
+
+    /**
+     * Kembalian hanya untuk metode berkode 'tunai'. Transfer bertipe 'tunai'
+     * di master data, tetapi uangnya dianggap pas: server memaksa
+     * bayar = grand total dan kembali = 0 (layar ikut menyesuaikan).
+     */
+    public function test_metode_transfer_memaksa_bayar_pas_dan_tanpa_kembalian(): void
+    {
+        $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        // Fixture mandiri: transfer harus ADA & aktif di DB test (sisa state
+        // antar-run bisa membuat baris ini absen). Tanpa ini validasi 422.
+        MetodeBayar::updateOrCreate(
+            ['kode' => Transaksi::METODE_TRANSFER],
+            ['nama' => 'Transfer', 'tipe' => MetodeBayar::TIPE_TUNAI, 'aktif' => true]
+        );
+
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 1]]),
+            'bayar' => 20000,
+            'metode_bayar' => Transaksi::METODE_TRANSFER,
+        ])->assertOk()->assertJson([
+            'success' => true,
+            'grand_total' => 5000,
+            'kembali' => 0,
+        ]);
+
+        $trx = Transaksi::firstOrFail();
+        $this->assertSame(5000, $trx->bayar, 'Non-tunai dipaksa bayar = grand total.');
+        $this->assertSame(0, $trx->kembali);
+    }
+
+    public function test_struk_menampilkan_diskon_per_item(): void
+    {
+        $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
+        $produk = $this->produk(['nama_produk' => 'Kopi Diskon', 'harga_jual' => 5000, 'stok' => 10]);
+
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 2, 'diskon' => 1000]]),
+            'bayar' => 20000,
+        ])->assertOk();
+
+        $trx = Transaksi::firstOrFail();
+
+        // Baris diskon item tampil, dan grand total tetap = subtotal - diskon.
+        $this->actingAs($kasir)
+            ->get(route('transaksi.struk', $trx))
+            ->assertOk()
+            ->assertSee('Kopi Diskon')
+            ->assertSee('Diskon')
+            ->assertSee('1.000,00')
+            ->assertSee('9.000,00');
+    }
+
     public function test_kasir_tidak_bisa_membatalkan_transaksi(): void
     {
         $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);

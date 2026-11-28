@@ -121,7 +121,7 @@
                             // sudah benar (tidak berkedip).
                             $kodeAwalan = null;
                             foreach ($metode as $m) {
-                                if ($m['tipe'] === 'tunai') { $kodeAwalan = $m['kode']; break; }
+                                if ($m['kode'] === 'tunai') { $kodeAwalan = $m['kode']; break; }
                             }
                             if ($kodeAwalan === null && $metode !== []) {
                                 $kodeAwalan = $metode[0]['kode'];
@@ -777,8 +777,11 @@
     // Metode awal = Tunai (pembayaran paling sering, dan Uang Diterima bisa
     // langsung diketik). Dipakai juga setelah transaksi selesai, supaya kasir
     // tidak harus memilih ulang Tunai tiap kali.
+    // Dicocokkan lewat KODE 'tunai', bukan tipe: Transfer & Kartu debit
+    // bertipe 'tunai' di master data (uang tunai-non-kembalian), tetapi
+    // hanya metode berkode 'tunai' yang punya kembalian.
     const metodeAwal = function () {
-        return daftarMetode.find(function (m) { return m.tipe === 'tunai'; })
+        return daftarMetode.find(function (m) { return m.kode === 'tunai'; })
             || (daftarMetode.length ? daftarMetode[0] : null);
     };
     let metodeAktif = metodeAwal();
@@ -871,8 +874,11 @@
         return subtotal() - totalDiskon();
     };
 
+    // Kembalian hanya untuk metode berkode 'tunai'. Transfer/Kartu debit
+    // bertipe 'tunai' di master data tetapi uangnya dianggap pas (server
+    // memaksa bayar = total, kembali = 0), jadi layar harus sama.
     const metodeTunai = function () {
-        return !!metodeAktif && metodeAktif.tipe === 'tunai';
+        return !!metodeAktif && metodeAktif.kode === 'tunai';
     };
 
     function tampilkanPesan(teks, jenis) {
@@ -1143,9 +1149,18 @@
         const nilaiTotal = grandTotal();
         elMetodeHidden.value = metodeAktif ? metodeAktif.kode : '';
 
-        // Kembalian hanya untuk tunai. Barisnya ikut disembunyikan untuk
-        // metode lain, bukan sekadar menampilkan nilai nol.
-        elBarisKembalian.hidden = !metodeTunai();
+        // Kembalian hanya untuk tunai. Baris kembalian disembunyikan untuk
+        // metode lain: Transfer/Kartu debit tidak punya kembalian, dan hanya
+        // menampilkan "Rp 0,00" akan membingungkan.
+        //
+        // Disembunyikan lewat `style.display`, bukan atribut `hidden`:
+        // `.baris-bayar` punya `display: flex` di CSS yang MENANG atas
+        // `[hidden]` bawaan browser, jadi atribut itu tidak berefek.
+        //
+        // Baris "Uang Diterima" TETAP tampil (dinonaktifkan, berisi total):
+        // itu menunjukkan jumlah yang memang ditagihkan untuk metode non-tunai.
+        const tampilTunai = metodeTunai();
+        elBarisKembalian.style.display = tampilTunai ? '' : 'none';
 
         // Untuk QRIS/transfer/debit tidak ada kembalian: uang yang diterima
         // dianggap pas, jadi kolom uang diterima dinonaktifkan.

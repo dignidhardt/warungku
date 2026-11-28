@@ -115,10 +115,14 @@
             </div>
 
             <form class="tutup-buku-form" action="{{ route('keuangan.tutup-buku.simpan') }}" method="POST"
-                  id="form-tutup-buku" style="margin-top:20px;">
+                  id="form-tutup-buku" style="margin-top:20px;"
+                  data-kas-seharusnya="{{ $kasSeharusnya }}">
                 @csrf
                 <input type="hidden" name="tanggal" value="{{ $tanggal->toDateString() }}">
-                <input type="hidden" value="{{ $kasSeharusnya }}" id="kas-seharusnya">
+                {{-- "Nominal seharusnya" hanya dipakai JavaScript untuk menghitung
+                     selisih di layar (atribut data di atas). Server menghitung
+                     ulang sendiri lewat TutupBukuService, jadi nilainya bukan
+                     field form dan tidak ikut terkirim. --}}
 
                 <div class="bidang">
                     <label for="kas_fisik">Uang Fisik (Rp)</label>
@@ -186,14 +190,13 @@
     const inputAlasan = document.getElementById('alasan_selisih');
     const teksSelisih = document.getElementById('teks-selisih');
     const bantuanAlasan = document.getElementById('bantuan-alasan');
-    const elSeharusnya = document.getElementById('kas-seharusnya');
     const form = document.getElementById('form-tutup-buku');
 
     if (!inputFisik || !teksSelisih) {
         return;
     }
 
-    const seharusnya = parseInt(elSeharusnya.value, 10) || 0;
+    const seharusnya = parseInt(form.dataset.kasSeharusnya, 10) || 0;
 
     const rupiah = function (angka) {
         const n = Math.round((Number(angka) || 0) * 100) / 100;

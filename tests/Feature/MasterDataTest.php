@@ -803,6 +803,55 @@ class MasterDataTest extends TestCase
         $this->assertStringNotContainsString('>Riwayat Stok<', $sidebar);
     }
 
+    public function test_sidebar_data_warung_tidak_menyala_di_halaman_pemasok(): void
+    {
+        $admin = $this->admin();
+
+        // Label menu yang menyala di sidebar sebuah halaman.
+        $menuAktif = function (string $html): array {
+            preg_match('/<nav class="sidebar".*?<\/nav>/s', $html, $cocok);
+            preg_match_all('/<a[^>]*class="aktif"[^>]*>\s*([^<]+?)\s*<\/a>/s', $cocok[0] ?? '', $m);
+
+            return array_map(
+                fn ($label) => html_entity_decode(trim($label), ENT_QUOTES, 'UTF-8'),
+                $m[1]
+            );
+        };
+
+        // Pemasok dikelompokkan dengan Data Warung di sidebar admin lama,
+        // tetapi highlight "Data Warung" tidak boleh ikut menyala di sana.
+        foreach (['master.supplier', 'master.data-warung', 'master.kategori'] as $rute) {
+            $html = $this->actingAs($admin)->get(route($rute))->assertOk()->getContent();
+            $aktif = $menuAktif($html);
+
+            if ($rute === 'master.supplier') {
+                $this->assertNotContains('Data Warung', $aktif, 'Pemasok tidak boleh menyalakan Data Warung.');
+            } else {
+                $this->assertContains('Data Warung', $aktif, "Laman $rute harus menyalakan Data Warung.");
+            }
+        }
+    }
+
+    public function test_form_pemasok_memakai_kontainer_patokan_dan_telepon_terformat(): void
+    {
+        $admin = $this->admin();
+        $supplier = $this->buatSupplier('Toko Besar');
+        $supplier->update(['telepon' => '081234567890']);
+
+        // Form tambah memakai kontainer patokan.
+        $this->actingAs($admin)
+            ->get(route('master.supplier.create'))
+            ->assertOk()
+            ->assertSee('kontainer-patokan', false);
+
+        // Form ubah menampilkan telepon ternormalisasi.
+        $this->actingAs($admin)
+            ->get(route('master.supplier.edit', $supplier))
+            ->assertOk()
+            ->assertSee('0812-3456-7890')
+            ->assertSee('kontainer-patokan', false);
+    }
+
     public function test_semua_laman_master_memakai_kontainer_patokan(): void
     {
         $admin = $this->admin();

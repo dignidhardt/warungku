@@ -11,6 +11,7 @@ use App\Http\Controllers\StokController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
+use App\Http\Middleware\EnsureUserIsAdminOrKasir;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\IsAdminOrGudang;
 use Illuminate\Support\Facades\Route;
@@ -24,18 +25,19 @@ use Illuminate\Support\Facades\Route;
 | 7 aksi; kalau controller tidak punya method-nya, halaman 500.
 |
 | URUTAN PENTING: rute statis harus didaftarkan SEBELUM rute berparameter
-| dengan prefiks sama. `/stok/create` wajib di atas `/stok/{stok}`, kalau tidak
-| "create" akan dianggap id produk dan halaman jadi 404.
+| dengan prefiks sama. `/stok/create` wajib didaftarkan sebelum `/stok/{stok}`
+| (detail produk di akhir file), kalau tidak "create" akan dianggap id produk
+| dan halaman jadi 404.
 |
 | PEMISAHAN HAK AKSES:
-| - Kasir: kasir, riwayat, stok (lihat), laporan penjualan, tutup buku.
-| - Gudang: stok (kelola + tambah/sesuaikan barang masuk), pengeluaran,
-|   pembelian, supplier.
-| - Admin: retur, pemasukan, laba rugi, buku kas, master data, karyawan,
-|   pembatalan transaksi.
+| - Kasir: kasir (jual), struk, riwayat, stok (lihat), tutup buku.
+| - Gudang: stok (lihat + tambah/sesuaikan barang masuk), pengeluaran,
+|   pembelian, supplier. TIDAK menjual (kasir/QRIS) dan TIDAK membuat produk.
+| - Admin: semua di atas, ditambah laporan penjualan, retur, pemasukan,
+|   laba rugi, buku kas, master data, karyawan, dan pembatalan transaksi.
 | Alasan tutup buku boleh kasir: itu pekerjaan akhir shift, bukan wewenang
-| pemilik. Tapi melihat laba rugi dan buku kas tetap admin, karena di situ
-| terlihat seluruh kondisi keuangan usaha.
+| pemilik. Tapi melihat laporan penjualan, laba rugi, dan buku kas tetap
+| admin, karena di situ terlihat seluruh kondisi keuangan usaha.
 */
 
 Route::redirect('/', '/login');
@@ -56,27 +58,38 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class);
 
     // ---------- Kasir / transaksi (admin & kasir) ----------
-    Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
-    Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
-    Route::get('/transaksi/{transaksi}/struk', [TransaksiController::class, 'struk'])->name('transaksi.struk');
+    // Gudang tidak menjual: guard-nya ditegakkan di rute, bukan hanya di UI.
+    // Route `struk` & `riwayat` dibiarkan terbuka untuk semua peran (gudang
+    // boleh mencetak/melihat arsip), tetapi Kasir & QRIS khusus admin/kasir.
+    Route::middleware(EnsureUserIsAdminOrKasir::class)->group(function () {
+        Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
+        Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
 
-    // QRIS Default (iPaymu): buat draft lalu polling status sampai lunas.
-    Route::post('/transaksi/qris', [QrisController::class, 'store'])->name('transaksi.qris');
-    Route::get('/transaksi/qris/{draft}/status', [QrisController::class, 'status'])->name('transaksi.qris.status');
+        // QRIS Default (iPaymu): buat draft lalu polling status sampai lunas.
+        Route::post('/transaksi/qris', [QrisController::class, 'store'])->name('transaksi.qris');
+        Route::get('/transaksi/qris/{draft}/status', [QrisController::class, 'status'])->name('transaksi.qris.status');
+    });
+
+    Route::get('/transaksi/{transaksi}/struk', [TransaksiController::class, 'struk'])->name('transaksi.struk');
 
     // Riwayat: semua peran boleh melihat, hanya admin yang boleh mengoreksi.
     Route::get('/riwayat', [TransaksiController::class, 'riwayat'])->name('transaksi.riwayat');
 
-    // ---------- Laporan penjualan (admin & kasir) ----------
-    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
-    Route::get('/laporan/export-excel', [LaporanController::class, 'exportExcel'])->name('laporan.excel');
-    Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
+    // ---------- Laporan penjualan (khusus admin) ----------
+    // Berisi data penjualan seluruh usaha; gudang & kasir tidak boleh.
+    Route::middleware(IsAdmin::class)->group(function () {
+        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+        Route::get('/laporan/export-excel', [LaporanController::class, 'exportExcel'])->name('laporan.excel');
+        Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
+    });
 
-    // ---------- Tutup buku: pekerjaan akhir shift, boleh kasir ----------
+    // ---------- Tutup buku: pekerjaan akhir shift, admin & kasir ----------
     // Laman sendiri (di atas grup admin) supaya kasir bisa membukanya tanpa
     // hak admin; tombol gerbangnya ada di laman Kasir.
-    Route::get('/tutup-buku', [KeuanganController::class, 'tutupBuku'])->name('keuangan.tutup-buku');
-    Route::post('/tutup-buku', [KeuanganController::class, 'simpanTutupBuku'])->name('keuangan.tutup-buku.simpan');
+    Route::middleware(EnsureUserIsAdminOrKasir::class)->group(function () {
+        Route::get('/tutup-buku', [KeuanganController::class, 'tutupBuku'])->name('keuangan.tutup-buku');
+        Route::post('/tutup-buku', [KeuanganController::class, 'simpanTutupBuku'])->name('keuangan.tutup-buku.simpan');
+    });
 
     // ---------- Stok: daftar & riwayat boleh semua peran ----------
     Route::get('/stok', [StokController::class, 'index'])->name('stok.index');
@@ -84,10 +97,10 @@ Route::middleware('auth')->group(function () {
 
     // ---------- Stok, Pembelian, Pengeluaran: admin + gudang ----------
     //
-    // Hak akses "Gudang": read/write Produk & Stok (termasuk tambah dan
-    // sesuaikan stok sebagai jalur barang masuk), Pembelian, Pengeluaran,
-    // dan Supplier — sama seperti admin untuk menu-menu itu. Yang tetap
-    // khusus admin saja: pemasukan, master data, retur, dan karyawan.
+    // Hak akses "Gudang": baca Inventaris (stok), tambah/sesuaikan stok
+    // sebagai jalur barang masuk, Pembelian, Pengeluaran, dan Supplier.
+    // Yang tetap khusus admin saja: CRUD produk, pemasukan, laporan
+    // penjualan, master data, retur, dan karyawan.
     Route::middleware(IsAdminOrGudang::class)->group(function () {
 
         // ---------- Pembelian: riwayat (input lewat controller ini) ----------
@@ -115,12 +128,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/supplier/{supplier}', [SupplierController::class, 'update'])->name('master.supplier.update');
         Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])->name('master.supplier.hapus');
 
-        // Produk: rute statis dulu, baru yang berparameter.
-        Route::get('/stok/create', [StokController::class, 'create'])->name('stok.create');
-        Route::post('/stok', [StokController::class, 'store'])->name('stok.store');
-        Route::get('/stok/{stok}/edit', [StokController::class, 'edit'])->name('stok.edit');
-        Route::put('/stok/{stok}', [StokController::class, 'update'])->name('stok.update');
-        Route::delete('/stok/{stok}', [StokController::class, 'destroy'])->name('stok.destroy');
+        // Produk: CRUD khusus admin (lihat grup IsAdmin di bawah). Gudang
+        // hanya lewat jalur tambah/sesuaikan stok di sini.
 
         // Penyesuaian & penambahan stok (stok opname, barang datang). Jalur
         // barang masuk untuk gudang sejak form Pembelian dihapus dari
@@ -153,6 +162,17 @@ Route::middleware('auth')->group(function () {
             ->name('stok.pemasukan.simpan');
         Route::delete('/keuangan/pemasukan/{pemasukan}', [KeuanganController::class, 'hapusPemasukan'])
             ->name('keuangan.pemasukan.hapus');
+
+        // ---------- Produk: CRUD khusus admin ----------
+        // Gudang boleh menambah/menyesuaikan stok (barang masuk), tetapi
+        // tidak boleh membuat/mengubah/menghapus produk — itu keputusan
+        // pemilik, sama seperti UI yang menyembunyikan tombolnya.
+        // Rute statis didaftarkan sebelum yang berparameter.
+        Route::get('/stok/create', [StokController::class, 'create'])->name('stok.create');
+        Route::post('/stok', [StokController::class, 'store'])->name('stok.store');
+        Route::get('/stok/{stok}/edit', [StokController::class, 'edit'])->name('stok.edit');
+        Route::put('/stok/{stok}', [StokController::class, 'update'])->name('stok.update');
+        Route::delete('/stok/{stok}', [StokController::class, 'destroy'])->name('stok.destroy');
 
         // Manajemen karyawan
         Route::get('/users', [UserController::class, 'index'])->name('users.index');

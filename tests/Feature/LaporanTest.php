@@ -133,4 +133,22 @@ class LaporanTest extends TestCase
             ->assertViewHas('bulanSelected', (int) date('n'))
             ->assertViewHas('tahunSelected', (int) date('Y'));
     }
+
+    /**
+     * Laporan berisi data penjualan seluruh usaha: khusus admin. Gudang dan
+     * kasir yang membukanya (atau mengekspor) harus ditolak.
+     */
+    public function test_laporan_dan_export_hanya_untuk_admin(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+        $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
+
+        foreach ([$gudang, $kasir] as $pengguna) {
+            foreach (['laporan.index', 'laporan.excel', 'laporan.pdf'] as $rute) {
+                $this->actingAs($pengguna)
+                    ->get(route($rute))
+                    ->assertRedirect(route('home'), "Peran {$pengguna->role} tidak boleh membuka $rute");
+            }
+        }
+    }
 }

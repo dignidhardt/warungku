@@ -447,6 +447,40 @@ class KeuanganTest extends TestCase
             ->assertSee(Transaksi::firstOrFail()->nomor_transaksi);
     }
 
+    public function test_halaman_tutup_buku_tidak_mengirim_nominal_seharusnya_sebagai_field(): void
+    {
+        $admin = $this->admin();
+
+        $html = $this->actingAs($admin)
+            ->get(route('keuangan.tutup-buku'))
+            ->assertOk()
+            ->getContent();
+
+        // Nilai "seharusnya" hanya untuk hitung selisih di layar, bukan field
+        // form yang ikut terkirim; server menghitung ulang sendiri.
+        $this->assertStringNotContainsString('name="kas_seharusnya"', $html);
+        $this->assertStringContainsString('data-kas-seharusnya=', $html);
+    }
+
+    /**
+     * Tutup buku = pekerjaan akhir shift: admin & kasir boleh, gudang tidak.
+     */
+    public function test_gudang_tidak_bisa_membuka_atau_menyimpan_tutup_buku(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $this->actingAs($gudang)
+            ->get(route('keuangan.tutup-buku'))
+            ->assertRedirect(route('home'));
+
+        $this->actingAs($gudang)->post(route('keuangan.tutup-buku.simpan'), [
+            'tanggal' => now()->toDateString(),
+            'kas_fisik' => 0,
+        ])->assertRedirect(route('home'));
+
+        $this->assertDatabaseCount('tutup_bukus', 0);
+    }
+
     public function test_tutup_buku_menyimpan_selisih_dengan_alasan_dan_snapshot(): void
     {
         $admin = $this->admin();

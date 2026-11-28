@@ -48,20 +48,6 @@
             color: #475569;
         }
         .ingat input { width: 16px; height: 16px; }
-        .info-akun {
-            margin-top: 22px;
-            padding-top: 16px;
-            border-top: 1px solid var(--garis);
-            font-size: 12px;
-            color: var(--abu);
-            line-height: 1.7;
-        }
-        .info-akun code {
-            background: #f1f5f9;
-            padding: 1px 5px;
-            border-radius: 4px;
-            font-size: 11.5px;
-        }
     </style>
 </head>
 <body>
@@ -108,14 +94,6 @@
 
             <button type="submit" class="tombol blok masuk">Masuk</button>
         </form>
-
-        @if (app()->environment('local'))
-            <div class="info-akun">
-                Akun contoh (development):<br>
-                Admin: <code>admin</code> / <code>admin12345</code><br>
-                Kasir: <code>kasir</code> / <code>kasir12345</code>
-            </div>
-        @endif
     </div>
 </body>
 </html>

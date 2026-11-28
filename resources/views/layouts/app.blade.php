@@ -32,15 +32,23 @@
     <nav class="sidebar" id="sidebar">
         @php
             // Menu utama berbeda per peran:
-            // - Admin & Kasir: Beranda, Kasir, Laporan.
+            // - Admin: Beranda, Kasir, Laporan (Laporan khusus admin).
+            // - Kasir: Beranda, Kasir.
             // - Gudang: hanya Beranda di menu umum, sisanya di blok Gudang.
-            $menuUmum = auth()->user()->isGudang()
-                ? [['route' => 'home', 'label' => 'Beranda']]
-                : [
+            if (auth()->user()->isGudang()) {
+                $menuUmum = [['route' => 'home', 'label' => 'Beranda']];
+            } elseif (auth()->user()->isAdmin()) {
+                $menuUmum = [
                     ['route' => 'home', 'label' => 'Beranda'],
                     ['route' => 'transaksi.index', 'label' => 'Kasir'],
                     ['route' => 'laporan.index', 'label' => 'Laporan'],
                 ];
+            } else {
+                $menuUmum = [
+                    ['route' => 'home', 'label' => 'Beranda'],
+                    ['route' => 'transaksi.index', 'label' => 'Kasir'],
+                ];
+            }
         @endphp
 
         @foreach ($menuUmum as $item)
@@ -68,7 +76,7 @@
             <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'aktif' : '' }}">Manajemen Karyawan</a>
             <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Inventaris</a>
             <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
-            <a href="{{ route('master.data-warung') }}" class="{{ request()->routeIs('master.*') ? 'aktif' : '' }}">Data Warung</a>
+            <a href="{{ route('master.data-warung') }}" class="{{ request()->routeIs('master.*') && ! request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Data Warung</a>
         @elseif (auth()->user()->isGudang())
             <div class="pemisah"></div>
             <div class="label">Gudang</div>

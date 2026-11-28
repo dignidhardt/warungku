@@ -123,6 +123,12 @@
 
     <table>
         @foreach ($transaksi->items as $item)
+            @php
+                $qtyItem = (int) ($item['qty'] ?? 0);
+                $hargaItem = (int) ($item['harga'] ?? 0);
+                $subtotalItem = (int) ($item['subtotal'] ?? ($hargaItem * $qtyItem));
+                $diskonItem = (int) ($item['diskon'] ?? 0);
+            @endphp
             <tr>
                 <td colspan="2">
                     <span class="nama-item">{{ $item['nama'] ?? 'Produk' }}</span>
@@ -130,29 +136,49 @@
             </tr>
             <tr>
                 <td>
-                    {{ (int) ($item['qty'] ?? 0) }} {{ $item['satuan'] ?? 'pcs' }} x
-                    {{ uang((int) ($item['harga'] ?? 0)) }}
+                    {{ $qtyItem }} {{ $item['satuan'] ?? 'pcs' }} x
+                    {{ uang($hargaItem) }}
                 </td>
                 <td class="kanan">
-                    {{ uang((int) ($item['subtotal'] ?? (($item['harga'] ?? 0) * ($item['qty'] ?? 0)))) }}
+                    {{ uang($subtotalItem) }}
                 </td>
             </tr>
+            @if ($diskonItem > 0)
+                {{-- Diskon per item tampil di barisnya sendiri supaya
+                     subtotal tiap barang + diskon kumulatif = grand total. --}}
+                <tr class="diskon-item">
+                    <td>Diskon</td>
+                    <td class="kanan">&minus; {{ uang($diskonItem) }}</td>
+                </tr>
+            @endif
         @endforeach
     </table>
 
     <hr>
 
     <table>
-        <tr class="baris-total">
-            <td>TOTAL</td>
-            <td class="kanan">{{ uang($transaksi->grand_total) }}</td>
+        @php
+            // Subtotal = jumlah subtotal tiap item (sebelum diskon). Total
+            // diskon nota bisa juga memuat diskon tambahan lama, jadi baris
+            // Diskon diambil dari kolom nota, bukan penjumlahan tampilan.
+            $subtotalNota = collect($transaksi->items)->sum(function ($item) {
+                return (int) ($item['subtotal'] ?? ((int) ($item['harga'] ?? 0) * (int) ($item['qty'] ?? 0)));
+            });
+        @endphp
+        <tr>
+            <td>Subtotal</td>
+            <td class="kanan">{{ uang($subtotalNota) }}</td>
         </tr>
         @if ($transaksi->diskon > 0)
             <tr>
                 <td>Diskon</td>
-                <td class="kanan">{{ uang($transaksi->diskon) }}</td>
+                <td class="kanan">&minus; {{ uang($transaksi->diskon) }}</td>
             </tr>
         @endif
+        <tr class="baris-total">
+            <td>TOTAL</td>
+            <td class="kanan">{{ uang($transaksi->grand_total) }}</td>
+        </tr>
         <tr>
             <td>Bayar ({{ $transaksi->label_metode }})</td>
             <td class="kanan">{{ uang($transaksi->bayar) }}</td>

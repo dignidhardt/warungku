@@ -49,7 +49,7 @@
             <div class="nilai kecil">{{ $produk->nama_supplier }}</div>
         </div>
         <div class="statistik">
-            <div class="label">Satuan Kemasan</div>
+            <div class="label">Satuan Jual</div>
             <div class="nilai kecil">
                 @if ($produk->punya_kemasan)
                     1 {{ $produk->nama_satuan_kemasan }} = {{ $produk->isi_kemasan }} {{ $produk->nama_satuan }}

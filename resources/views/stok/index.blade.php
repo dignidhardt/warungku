@@ -10,6 +10,14 @@
         </div>
 
         <div class="flex">
+            @if (auth()->user()->isAdmin())
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tombol kecil abu">Pengeluaran</a>
+                <a href="{{ route('keuangan.pemasukan') }}" class="tombol kecil abu">Pemasukan</a>
+            @elseif (auth()->user()->isGudang())
+                {{-- Gudang hanya berhak atas pengeluaran; pemasukan khusus admin. --}}
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tombol kecil abu">Pengeluaran</a>
+            @endif
+
             <a href="{{ route('stok.riwayat') }}" class="tombol abu">Riwayat Stok</a>
 
             @if (auth()->user()->isAdmin())
@@ -98,7 +106,8 @@
                                         <button type="button" class="tombol kecil btn-restok"
                                                 data-mode="tambah"
                                                 data-url="{{ route('stok.tambah', $item) }}"
-                                                data-nama="{{ $item->nama_produk }}">
+                                                data-nama="{{ $item->nama_produk }}"
+                                                data-produk="{{ $item->id }}">
                                             + Stok
                                         </button>
 
@@ -163,6 +172,19 @@
                         <input type="number" id="restok-jumlah" name="jumlah" min="1">
                     </div>
 
+                    <div class="bidang" id="bidang-satuan">
+                        <label for="restok-satuan">Satuan</label>
+                        <select id="restok-satuan" name="satuan">
+                            {{-- Opsi diisi JavaScript sesuai produk yang dipilih:
+                                 satuan dasar selalu ada, satuan jual (kemasan)
+                                 ditambahkan bila produk punya isi kemasan. --}}
+                        </select>
+                        <div class="bantuan" id="restok-satuan-bantuan">
+                            Pilih satuan jual untuk memasukkan jumlah dalam kemasan
+                            (mis. 2 karung) — sistem mengubahnya ke satuan dasar.
+                        </div>
+                    </div>
+
                     <div class="bidang" id="bidang-stok-baru">
                         <label for="restok-stok-baru">Stok Baru</label>
                         <input type="number" id="restok-stok-baru" name="stok_baru" min="0">
@@ -196,25 +218,49 @@
         return;
     }
 
+    const pilihanSatuan = @json($pilihanSatuan ?? []);
+
     const judul = document.getElementById('judul-modal-restok');
     const teksNama = document.getElementById('restok-nama');
     const bidangJumlah = document.getElementById('bidang-jumlah');
+    const bidangSatuan = document.getElementById('bidang-satuan');
     const bidangStokBaru = document.getElementById('bidang-stok-baru');
     const inputJumlah = document.getElementById('restok-jumlah');
+    const pilihSatuan = document.getElementById('restok-satuan');
     const inputStokBaru = document.getElementById('restok-stok-baru');
     const inputKeterangan = document.getElementById('restok-keterangan');
+
+    // Isi pilihan satuan sesuai produk: satuan dasar, lalu satuan jual bila
+    // produk punya kemasan. Hanya mengisi <option>; tampil/tidaknya field
+    // diatur `aturMode()` supaya mode "sesuaikan" tidak ikut menampilkannya.
+    function isiSatuan(idProduk) {
+        pilihSatuan.innerHTML = '';
+
+        const daftar = pilihanSatuan[idProduk] || [];
+
+        daftar.forEach(function (satuan) {
+            const opsi = document.createElement('option');
+            opsi.value = satuan.nama;
+            opsi.textContent = satuan.nama + (satuan.keterangan ? ' (' + satuan.keterangan + ')' : '');
+            pilihSatuan.appendChild(opsi);
+        });
+    }
 
     function aturMode(mode) {
         const tambah = mode === 'tambah';
 
         judul.textContent = tambah ? 'Tambah Stok' : 'Sesuaikan Stok';
         bidangJumlah.hidden = !tambah;
+        // Satuan hanya relevan saat menambah (konversi kemasan -> dasar);
+        // penyesuaian memakai angka akhir satuan dasar.
+        bidangSatuan.hidden = !tambah;
         bidangStokBaru.hidden = tambah;
 
         inputJumlah.disabled = !tambah;
         inputJumlah.required = tambah;
         inputStokBaru.disabled = tambah;
         inputStokBaru.required = !tambah;
+        pilihSatuan.disabled = !tambah;
 
         // Tambah: keterangan opsional. Sesuaikan: keterangan wajib (alasan).
         inputKeterangan.required = !tambah;
@@ -232,7 +278,11 @@
         inputStokBaru.value = '';
         inputKeterangan.value = '';
 
+        // Isi dulu pilihannya, baru tentukan mode: `aturMode()` yang terakhir
+        // memutuskan field satuan tampil atau tidak.
+        isiSatuan(tombol.dataset.produk);
         aturMode(mode);
+
         modal.hidden = false;
         (mode === 'tambah' ? inputJumlah : inputStokBaru).focus();
     }

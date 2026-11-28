@@ -55,7 +55,44 @@ class StokController extends Controller
             'status' => $status,
             'totalHabis' => Stok::where('stok', '<=', 0)->count(),
             'totalMenipis' => Stok::whereColumn('stok', '<=', 'stok_minimal')->where('stok', '>', 0)->count(),
+            // Pilihan satuan untuk popup restok: satuan dasar tiap produk plus
+            // satuan jual (kemasan) bila ada, supaya konversi "2 karung" bisa
+            // dipakai dari UI. Dikelompokkan per id produk untuk JavaScript.
+            'pilihanSatuan' => $this->pilihanSatuanUntukRestok($produk->getCollection()),
         ]);
+    }
+
+    /**
+     * Peta "produk id -> daftar satuan" untuk popup restok.
+     *
+     * Satuan dasar selalu ada; satuan jual (kemasan) ditambahkan bila produk
+     * punya `isi_kemasan`, sehingga kasir bisa memasukkan jumlah dalam
+     * kemasan dan server mengubahnya ke satuan dasar lewat `keSatuanDasar()`.
+     *
+     * @param  \Illuminate\Support\Collection<int, Stok>  $produk
+     * @return array<int, array<int, array{nama: string, keterangan: string}>>
+     */
+    private function pilihanSatuanUntukRestok($produk): array
+    {
+        $peta = [];
+
+        foreach ($produk as $item) {
+            $daftar = [[
+                'nama' => $item->nama_satuan,
+                'keterangan' => 'Satuan dasar',
+            ]];
+
+            if ($item->punya_kemasan) {
+                $daftar[] = [
+                    'nama' => $item->nama_satuan_kemasan,
+                    'keterangan' => '1 '.$item->nama_satuan_kemasan.' = '.$item->isi_kemasan.' '.$item->nama_satuan,
+                ];
+            }
+
+            $peta[$item->id] = $daftar;
+        }
+
+        return $peta;
     }
 
     /**
@@ -286,7 +323,7 @@ class StokController extends Controller
             $service->tambahStok(
                 $stok,
                 $jumlah,
-                $data['keterangan'] ?: 'Penambahan stok',
+                ($data['keterangan'] ?? null) ?: 'Penambahan stok',
                 $request->user()
             );
         } catch (RuntimeException $e) {
@@ -331,7 +368,7 @@ class StokController extends Controller
             'barcode.unique' => 'Kode Barang ini sudah dipakai produk lain.',
             'satuan.required' => 'Satuan wajib diisi (pcs, kg, liter, dll).',
             'satuan.exists' => 'Satuan ini belum terdaftar di master data Satuan.',
-            'satuan_kemasan.exists' => 'Satuan kemasan ini belum terdaftar di master data Satuan Kemasan.',
+            'satuan_kemasan.exists' => 'Satuan jual ini belum terdaftar di master data Satuan Jual.',
             'satuan_kemasan.required_with' => 'Isi kemasan wajib diisi kalau nama kemasan diisi.',
             'isi_kemasan.required_with' => 'Nama kemasan wajib diisi kalau isi kemasan diisi.',
             'kategori_id.required' => 'Kategori wajib dipilih.',

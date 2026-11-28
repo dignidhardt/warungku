@@ -9,6 +9,7 @@ use App\Models\MetodeBayar;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -370,28 +371,28 @@ class MasterDataController extends Controller
     public function metodeBayar(Request $request)
     {
         return view('master.metode-bayar', [
-            'daftar' => MetodeBayar::orderBy('nama')->paginate(25)->withQueryString(),
+            // Default (QRIS) tampil paling depan, lalu Tunai, baru metode
+            // custom. Hanya metode terkunci yang tidak punya aksi.
+            'daftar' => MetodeBayar::orderByDesc('is_default')
+                ->orderBy('id')
+                ->paginate(25)
+                ->withQueryString(),
             'cari' => trim((string) $request->get('cari', '')),
         ]);
     }
 
     public function simpanMetodeBayar(Request $request)
     {
-        $data = $request->validate([
-            'nama' => ['required', 'string', 'max:50', Rule::unique('metode_bayars', 'nama')],
-            'kode' => [
-                'required', 'string', 'max:20', 'regex:/^[a-z0-9_-]+$/',
-                Rule::unique('metode_bayars', 'kode'),
-            ],
-        ], [
-            'nama.unique' => 'Metode bayar dengan nama ini sudah ada.',
-            'kode.unique' => 'Kode metode ini sudah dipakai.',
-            'kode.regex' => 'Kode hanya boleh huruf kecil, angka, garis bawah, atau tanda hubung.',
-        ]);
+        $data = $this->validasiMetodeBayar($request);
 
         MetodeBayar::create([
             'nama' => huruf_awal_besar($data['nama']),
-            'kode' => Str::lower(trim($data['kode'])),
+            'kode' => $this->kodeMetodeUnik($data['kode'] ?? null, $data['nama']),
+            'tipe' => $data['tipe'] ?? MetodeBayar::TIPE_TUNAI,
+            'deskripsi' => $data['deskripsi'] ?? null,
+            'gambar' => $this->simpanGambar($request),
+            'aktif' => true,
+            'is_default' => false,
         ]);
 
         return redirect()
@@ -401,31 +402,152 @@ class MasterDataController extends Controller
 
     public function ubahMetodeBayar(Request $request, MetodeBayar $metodeBayar)
     {
-        $data = $request->validate([
-            'nama' => [
-                'required', 'string', 'max:50',
-                Rule::unique('metode_bayars', 'nama')->ignore($metodeBayar->id),
-            ],
-        ], [
-            'nama.unique' => 'Metode bayar dengan nama ini sudah ada.',
-        ]);
+        if ($metodeBayar->terkunci) {
+            return redirect()
+                ->route('master.metode-bayar')
+                ->with('error', 'Metode pembayaran default terkunci dan tidak bisa diubah.');
+        }
+
+        $data = $this->validasiMetodeBayar($request, $metodeBayar);
 
         // Kode sengaja tidak diubah: transaksi lama menyimpan kode ini.
-        $metodeBayar->update(['nama' => huruf_awal_besar($data['nama'])]);
+        $perubahan = [
+            'nama' => huruf_awal_besar($data['nama']),
+            'tipe' => $data['tipe'] ?? $metodeBayar->tipe,
+            'deskripsi' => $data['deskripsi'] ?? null,
+        ];
+
+        $gambarBaru = $this->simpanGambar($request);
+
+        if ($gambarBaru !== null) {
+            $this->hapusGambar($metodeBayar->gambar);
+            $perubahan['gambar'] = $gambarBaru;
+        }
+
+        $metodeBayar->update($perubahan);
 
         return redirect()
             ->route('master.metode-bayar')
             ->with('success', "Metode bayar '{$metodeBayar->nama}' berhasil diperbarui.");
     }
 
+    public function toggleMetodeBayar(MetodeBayar $metodeBayar)
+    {
+        if ($metodeBayar->terkunci) {
+            return redirect()
+                ->route('master.metode-bayar')
+                ->with('error', 'Metode pembayaran default selalu aktif dan tidak bisa diubah.');
+        }
+
+        $metodeBayar->update(['aktif' => ! $metodeBayar->aktif]);
+
+        $status = $metodeBayar->aktif ? 'diaktifkan' : 'dinonaktifkan';
+
+        return redirect()
+            ->route('master.metode-bayar')
+            ->with('success', "Metode bayar '{$metodeBayar->nama}' {$status}.");
+    }
+
     public function hapusMetodeBayar(MetodeBayar $metodeBayar)
     {
+        if ($metodeBayar->terkunci) {
+            return redirect()
+                ->route('master.metode-bayar')
+                ->with('error', 'Metode pembayaran default tidak bisa dihapus.');
+        }
+
+        // Tunai adalah metode dasar yang selalu harus ada.
+        if ($metodeBayar->kode === 'tunai') {
+            return redirect()
+                ->route('master.metode-bayar')
+                ->with('error', 'Metode Tunai tidak bisa dihapus.');
+        }
+
         $nama = $metodeBayar->nama;
+        $this->hapusGambar($metodeBayar->gambar);
         $metodeBayar->delete();
 
         return redirect()
             ->route('master.metode-bayar')
             ->with('success', "Metode bayar '{$nama}' berhasil dihapus. Transaksi lama tetap terbaca.");
+    }
+
+    /**
+     * Validasi bersama untuk tambah & ubah metode bayar.
+     *
+     * @return array<string, mixed>
+     */
+    private function validasiMetodeBayar(Request $request, ?MetodeBayar $metodeBayar = null): array
+    {
+        $aturan = [
+            'nama' => [
+                'required', 'string', 'max:50',
+                Rule::unique('metode_bayars', 'nama')->ignore($metodeBayar?->id),
+            ],
+            'tipe' => ['nullable', Rule::in([MetodeBayar::TIPE_TUNAI, MetodeBayar::TIPE_QRIS])],
+            'deskripsi' => ['nullable', 'string', 'max:255'],
+            'gambar' => ['nullable', 'image', 'max:2048'],
+        ];
+
+        // Kolom kode tidak tampil di UI. Bila tetap dikirim (mis. klien lama),
+        // nilainya dipakai; kalau tidak, dibuat otomatis dari nama.
+        if ($metodeBayar === null) {
+            $aturan['kode'] = [
+                'nullable', 'string', 'max:20', 'regex:/^[a-z0-9_-]+$/',
+                Rule::unique('metode_bayars', 'kode'),
+            ];
+        }
+
+        return $request->validate($aturan, [
+            'nama.unique' => 'Metode bayar dengan nama ini sudah ada.',
+            'kode.unique' => 'Kode metode ini sudah dipakai.',
+            'kode.regex' => 'Kode hanya boleh huruf kecil, angka, garis bawah, atau tanda hubung.',
+            'gambar.image' => 'Gambar harus berupa file gambar.',
+            'gambar.max' => 'Gambar maksimal 2MB.',
+            'tipe.in' => 'Metode bayar harus Tunai atau QRIS.',
+        ]);
+    }
+
+    /**
+     * Kode metode: pakai kiriman klien bila ada, kalau tidak slug unik dari
+     * nama (mis. "Kartu Debit" -> "kartu-debit", bentrok -> "kartu-debit-2").
+     */
+    private function kodeMetodeUnik(?string $kode, string $nama): string
+    {
+        if ($kode !== null && trim($kode) !== '') {
+            return Str::lower(trim($kode));
+        }
+
+        $dasar = Str::slug($nama) ?: 'metode';
+        $kode = $dasar;
+        $urut = 2;
+
+        while (MetodeBayar::where('kode', $kode)->exists()) {
+            $kode = $dasar.'-'.$urut;
+            $urut++;
+        }
+
+        return $kode;
+    }
+
+    /**
+     * Simpan gambar QRIS ke disk public ("metode-bayar/") dan kembalikan
+     * path relatifnya. Null bila tidak ada file yang diunggah.
+     */
+    private function simpanGambar(Request $request): ?string
+    {
+        if (! $request->hasFile('gambar')) {
+            return null;
+        }
+
+        return $request->file('gambar')->store('metode-bayar', 'public');
+    }
+
+    private function hapusGambar(?string $path): void
+    {
+        if ($path !== null && $path !== '') {
+            Storage::disk('public')->delete($path);
+        }
     }
 
     /**

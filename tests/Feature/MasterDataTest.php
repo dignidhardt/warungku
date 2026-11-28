@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Kategori;
+use App\Models\MetodeBayar;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\BuatMasterData;
 use Tests\TestCase;
 
@@ -296,5 +299,191 @@ class MasterDataTest extends TestCase
 
         $this->assertDatabaseHas('stok', ['id' => $produk->id]);
         $this->assertNull($produk->refresh()->kategori_id);
+    }
+
+    /* ---------------- Metode bayar ---------------- */
+
+    public function test_laman_metode_bayar_menampilkan_kartu_dan_tombol_tambah(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+
+        $this->actingAs($admin)
+            ->get(route('master.metode-bayar'))
+            ->assertOk()
+            ->assertSee('Daftar Metode Bayar')
+            ->assertSee('Tambah Metode Pembayaran')
+            ->assertSee('QRIS (Default)')
+            ->assertSee('Tunai');
+    }
+
+    public function test_admin_bisa_menambah_metode_bayar_dengan_kode_otomatis(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+
+        // Kode tidak dikirim dari UI (field dihapus); dibuat dari nama.
+        $this->actingAs($admin)->post(route('master.metode-bayar.simpan'), [
+            'nama' => 'Kartu Debit BCA',
+            'tipe' => 'qris',
+            'deskripsi' => 'Scan QRIS BCA',
+        ])->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertDatabaseHas('metode_bayars', [
+            'nama' => 'Kartu Debit Bca',
+            'kode' => 'kartu-debit-bca',
+            'tipe' => 'qris',
+            'aktif' => true,
+            'is_default' => false,
+        ]);
+    }
+
+    public function test_tambah_metode_bayar_mengunggah_gambar_ke_disk_public(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+
+        $this->actingAs($admin)->post(route('master.metode-bayar.simpan'), [
+            'nama' => 'Metode Bergambar',
+            'tipe' => 'qris',
+            'gambar' => UploadedFile::fake()->image('qris.png', 200, 200),
+        ])->assertRedirect(route('master.metode-bayar'));
+
+        $metode = MetodeBayar::where('nama', 'Metode Bergambar')->firstOrFail();
+
+        $this->assertNotNull($metode->gambar);
+        $this->assertStringStartsWith('metode-bayar/', $metode->gambar);
+        Storage::disk('public')->assertExists($metode->gambar);
+    }
+
+    public function test_gambar_metode_bayar_harus_gambar_maks_2mb(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+
+        $this->actingAs($admin)->post(route('master.metode-bayar.simpan'), [
+            'nama' => 'QRIS Besar',
+            'tipe' => 'qris',
+            'gambar' => UploadedFile::fake()->image('besar.png')->size(3000),
+        ])->assertSessionHasErrors('gambar');
+
+        $this->actingAs($admin)->post(route('master.metode-bayar.simpan'), [
+            'nama' => 'Bukan Gambar',
+            'tipe' => 'qris',
+            'gambar' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('gambar');
+    }
+
+    public function test_nama_metode_bayar_harus_unik(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+
+        $this->actingAs($admin)->post(route('master.metode-bayar.simpan'), [
+            'nama' => 'Tunai',
+            'tipe' => 'tunai',
+        ])->assertSessionHasErrors('nama');
+    }
+
+    public function test_toggle_metode_bayar_mengubah_status_aktif(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+        $metode = MetodeBayar::create([
+            'nama' => 'Transfer',
+            'kode' => 'transfer',
+            'tipe' => 'tunai',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('master.metode-bayar.toggle', $metode))
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertFalse($metode->refresh()->aktif);
+
+        // Nonaktif -> hilang dari daftar metode Kasir.
+        $this->assertArrayNotHasKey('transfer', \App\Models\Transaksi::daftarMetode());
+    }
+
+    public function test_qris_default_terkunci_tidak_bisa_diubah_dihapus_atau_di_toggle(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+        $qris = MetodeBayar::where('is_default', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put(route('master.metode-bayar.ubah', $qris), ['nama' => 'QRIS Baru'])
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->actingAs($admin)
+            ->post(route('master.metode-bayar.toggle', $qris))
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->actingAs($admin)
+            ->delete(route('master.metode-bayar.hapus', $qris))
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $qris->refresh();
+        $this->assertSame('QRIS (Default)', $qris->nama);
+        $this->assertTrue($qris->aktif);
+    }
+
+    public function test_tunai_tidak_bisa_dihapus_tapi_bisa_diedit(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+        $tunai = MetodeBayar::where('kode', 'tunai')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->delete(route('master.metode-bayar.hapus', $tunai))
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertDatabaseHas('metode_bayars', ['id' => $tunai->id]);
+
+        $this->actingAs($admin)
+            ->put(route('master.metode-bayar.ubah', $tunai), [
+                'nama' => 'Tunai Kasir',
+                'tipe' => 'tunai',
+            ])
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertSame('Tunai Kasir', $tunai->refresh()->nama);
+    }
+
+    public function test_metode_custom_bisa_dihapus(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+        $custom = MetodeBayar::create([
+            'nama' => 'QRIS Toko',
+            'kode' => 'qris-toko',
+            'tipe' => 'qris',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('master.metode-bayar.hapus', $custom))
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertDatabaseMissing('metode_bayars', ['id' => $custom->id]);
+    }
+
+    /**
+     * Baris dasar yang biasanya disediakan migrasi.
+     */
+    private function buatMetodeDasar(): void
+    {
+        MetodeBayar::firstOrCreate(
+            ['kode' => 'tunai'],
+            ['nama' => 'Tunai', 'tipe' => 'tunai', 'aktif' => true, 'is_default' => false]
+        );
+
+        MetodeBayar::firstOrCreate(
+            ['kode' => 'qris'],
+            ['nama' => 'QRIS (Default)', 'tipe' => 'qris', 'aktif' => true, 'is_default' => true]
+        );
     }
 }

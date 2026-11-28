@@ -6,6 +6,7 @@ use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PembelianController;
+use App\Http\Controllers\QrisController;
 use App\Http\Controllers\StokController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransaksiController;
@@ -57,6 +58,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
     Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
     Route::get('/transaksi/{transaksi}/struk', [TransaksiController::class, 'struk'])->name('transaksi.struk');
+
+    // QRIS Default (iPaymu): buat draft lalu polling status sampai lunas.
+    Route::post('/transaksi/qris', [QrisController::class, 'store'])->name('transaksi.qris');
+    Route::get('/transaksi/qris/{draft}/status', [QrisController::class, 'status'])->name('transaksi.qris.status');
 
     // Riwayat: semua peran boleh melihat, hanya admin yang boleh mengoreksi.
     Route::get('/riwayat', [TransaksiController::class, 'riwayat'])->name('transaksi.riwayat');
@@ -172,6 +177,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/master/metode-bayar', [MasterDataController::class, 'metodeBayar'])->name('master.metode-bayar');
         Route::post('/master/metode-bayar', [MasterDataController::class, 'simpanMetodeBayar'])->name('master.metode-bayar.simpan');
         Route::put('/master/metode-bayar/{metodeBayar}', [MasterDataController::class, 'ubahMetodeBayar'])->name('master.metode-bayar.ubah');
+        Route::post('/master/metode-bayar/{metodeBayar}/toggle', [MasterDataController::class, 'toggleMetodeBayar'])->name('master.metode-bayar.toggle');
         Route::delete('/master/metode-bayar/{metodeBayar}', [MasterDataController::class, 'hapusMetodeBayar'])->name('master.metode-bayar.hapus');
 
         // Penyesuaian & penambahan stok (stok opname, barang datang)

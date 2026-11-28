@@ -92,15 +92,25 @@ class DatabaseSeeder extends Seeder
 
         // Kode lama dipertahankan supaya transaksi yang sudah ada tetap
         // terbaca saat metode bayar dipindah dari array statis ke tabel.
+        // Tipe & default disamakan dengan migrasi: Tunai bertipe tunai,
+        // QRIS menjadi metode default terkunci.
         $metode = [
-            ['nama' => 'Tunai', 'kode' => 'tunai'],
-            ['nama' => 'QRIS', 'kode' => 'qris'],
-            ['nama' => 'Transfer', 'kode' => 'transfer'],
-            ['nama' => 'Kartu debit', 'kode' => 'debit'],
+            ['nama' => 'Tunai', 'kode' => 'tunai', 'tipe' => 'tunai', 'is_default' => false],
+            ['nama' => 'QRIS (Default)', 'kode' => 'qris', 'tipe' => 'qris', 'is_default' => true],
+            ['nama' => 'Transfer', 'kode' => 'transfer', 'tipe' => 'tunai', 'is_default' => false],
+            ['nama' => 'Kartu debit', 'kode' => 'debit', 'tipe' => 'tunai', 'is_default' => false],
         ];
 
         foreach ($metode as $item) {
-            MetodeBayar::updateOrCreate(['kode' => $item['kode']], ['nama' => $item['nama']]);
+            MetodeBayar::updateOrCreate(
+                ['kode' => $item['kode']],
+                [
+                    'nama' => $item['nama'],
+                    'tipe' => $item['tipe'],
+                    'aktif' => true,
+                    'is_default' => $item['is_default'],
+                ]
+            );
         }
     }
 

@@ -87,23 +87,43 @@ class Transaksi extends Model
     }
 
     /**
-     * Daftar metode bayar (kode => nama) dari master data.
+     * Daftar metode bayar aktif (kode => nama) dari master data.
      *
-     * Fallback ke array statis kalau tabel belum ada atau belum di-seed,
-     * supaya halaman kasir tidak mati di instalasi lama.
+     * Hanya metode aktif yang boleh muncul di Kasir; metode nonaktif tetap
+     * tersimpan supaya transaksi lamanya masih terbaca. Fallback ke array
+     * statis kalau tabel belum ada atau belum di-seed, supaya halaman kasir
+     * tidak mati di instalasi lama.
      */
     public static function daftarMetode(): array
     {
         try {
-            $daftar = MetodeBayar::orderBy('nama')->pluck('nama', 'kode')->all();
+            $semua = MetodeBayar::query()->orderBy('id')->pluck('nama', 'kode')->all();
+            $aktif = MetodeBayar::query()
+                ->where('aktif', true)
+                ->orderBy('id')
+                ->pluck('nama', 'kode')
+                ->all();
         } catch (\Throwable $e) {
-            $daftar = [];
+            // Tabel/kolom belum ada (instalasi lama): pakai array statis
+            // supaya halaman kasir tidak mati.
+            return self::metodeStatis();
         }
 
-        if ($daftar !== []) {
-            return $daftar;
+        // Tabel kosong total = instalasi baru yang belum di-seed: tetap kasih
+        // pilihan dasar. Kalau tabel ADA tetapi semua metode dinonaktifkan
+        // admin, hasilnya memang kosong (bukan fallback).
+        if ($semua === []) {
+            return self::metodeStatis();
         }
 
+        return $aktif;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function metodeStatis(): array
+    {
         return [
             self::METODE_TUNAI => 'Tunai',
             self::METODE_QRIS => 'QRIS',

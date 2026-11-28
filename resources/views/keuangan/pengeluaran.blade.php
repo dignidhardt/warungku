@@ -6,12 +6,62 @@
     <div class="judul-halaman">
         <div>
             <h2>Pengeluaran</h2>
-            <p>Log biaya operasional dan prive pemilik. Pencatatan dilakukan di menu Inventaris.</p>
+            <p>Log biaya operasional dan prive pemilik. Bisa dicatat langsung dari laman ini.</p>
         </div>
     </div>
 
+    {{-- Form pencatatan pengeluaran (dipindah dari Inventaris). Lebarnya sama
+         dengan container tabel di bawah karena keduanya memakai `.kartu`. --}}
+    @if (auth()->user()->isAdmin() || auth()->user()->isGudang())
+        <div class="kartu">
+            <h3>Simpan Pengeluaran</h3>
+
+            <form action="{{ route('stok.pengeluaran.simpan') }}" method="POST">
+                @csrf
+
+                <div class="baris-filter">
+                    <div class="bidang cari">
+                        <label for="kategori_id">Kategori</label>
+                        <select id="kategori_id" name="kategori_id" required>
+                            <option value="">— pilih kategori —</option>
+                            @foreach ($kategori as $k)
+                                <option value="{{ $k->id }}" @selected((int) old('kategori_id') === $k->id)>
+                                    {{ $k->nama }}{{ $k->adalah_prive ? ' (Prive)' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="bidang">
+                        <label for="tanggal-pengeluaran">Tanggal</label>
+                        <input type="date" id="tanggal-pengeluaran" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" required>
+                    </div>
+
+                    <div class="bidang">
+                        <label for="jumlah-pengeluaran">Jumlah (Rp)</label>
+                        <input type="number" id="jumlah-pengeluaran" name="jumlah" min="1" step="100" required>
+                    </div>
+
+                    <div class="bidang cari">
+                        <label for="keterangan-pengeluaran">Keterangan</label>
+                        <input type="text" id="keterangan-pengeluaran" name="keterangan" placeholder="Opsional, mis. listrik bulan ini">
+                    </div>
+
+                    <button type="submit" class="tombol">Simpan Pengeluaran</button>
+                </div>
+            </form>
+        </div>
+    @endif
+
     <div class="kartu">
-        <h3>Riwayat Pengeluaran — {{ \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y') }}</h3>
+        <h3>
+            Riwayat Pengeluaran
+            @if ($adaFilter)
+                — {{ \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y') }}
+            @else
+                — Semua
+            @endif
+        </h3>
 
         <form action="{{ route('keuangan.pengeluaran') }}" method="GET" class="baris-filter" style="margin-bottom:18px;">
             <div class="bidang">
@@ -35,6 +85,10 @@
             </div>
 
             <button type="submit" class="tombol">Tampilkan</button>
+
+            @if ($adaFilter)
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tombol abu">Semua</a>
+            @endif
         </form>
 
         <div class="tabel-bungkus">
@@ -71,7 +125,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="kosong">Belum ada pengeluaran pada periode ini.</td>
+                            <td colspan="5" class="kosong">Belum ada pengeluaran.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -155,6 +155,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
         // ---------- Master data: kategori, satuan, kategori keuangan ----------
+        // Laman gabungan Data Warung (satu tombol sidebar ke 7 laman master).
+        Route::get('/master/data-warung', [MasterDataController::class, 'dataWarung'])->name('master.data-warung');
+
         Route::get('/master/kategori', [MasterDataController::class, 'kategori'])->name('master.kategori');
         Route::post('/master/kategori', [MasterDataController::class, 'simpanKategori'])->name('master.kategori.simpan');
         Route::put('/master/kategori/{kategori}', [MasterDataController::class, 'ubahKategori'])->name('master.kategori.ubah');

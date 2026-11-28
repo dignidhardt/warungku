@@ -12,11 +12,13 @@
         <a href="{{ route('master.satuan-beli') }}" class="tombol abu">Satuan Beli</a>
     </div>
 
-    @include('master._tabel-inline', [
-        'judul' => 'Satuan Jual',
-        'ruteSimpan' => route('master.satuan-jual.simpan'),
-        'ruteUbah' => route('master.satuan-jual.ubah', ['id' => '__ID__']),
-        'ruteHapus' => route('master.satuan-jual.hapus', ['id' => '__ID__']),
-        'pakaiPrive' => false,
-    ])
+    <div class="kontainer-patokan">
+        @include('master._tabel-inline', [
+            'judul' => 'Satuan Jual',
+            'ruteSimpan' => route('master.satuan-jual.simpan'),
+            'ruteUbah' => route('master.satuan-jual.ubah', ['id' => '__ID__']),
+            'ruteHapus' => route('master.satuan-jual.hapus', ['id' => '__ID__']),
+            'pakaiPrive' => false,
+        ])
+    </div>
 @endsection

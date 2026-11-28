@@ -48,6 +48,7 @@ class MasterDataTest extends TestCase
             'master.supplier',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
+            'master.data-warung',
         ] as $rute) {
             $this->actingAs($kasir)
                 ->get(route($rute))
@@ -66,6 +67,7 @@ class MasterDataTest extends TestCase
             'master.supplier',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
+            'master.data-warung',
         ] as $rute) {
             $this->actingAs($admin)->get(route($rute))->assertOk();
         }
@@ -751,6 +753,135 @@ class MasterDataTest extends TestCase
             ->assertRedirect(route('master.metode-bayar'));
 
         $this->assertDatabaseMissing('metode_bayars', ['id' => $custom->id]);
+    }
+
+    /* ---------------- S4: Data Warung ---------------- */
+
+    public function test_laman_data_warung_menautkan_tujuh_laman_master(): void
+    {
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.data-warung'))
+            ->assertOk()
+            ->assertSee('Data Warung')
+            ->getContent();
+
+        // Satu container berpatokan ukuran + tujuh tombol menuju 7 laman.
+        $this->assertStringContainsString('kontainer-patokan', $html);
+
+        $harapan = [
+            ['label' => 'Kategori Produk', 'rute' => 'master.kategori'],
+            ['label' => 'Kategori Pengeluaran', 'rute' => 'master.kategori-pengeluaran'],
+            ['label' => 'Kategori Pemasukan', 'rute' => 'master.kategori-pemasukan'],
+            ['label' => 'Satuan Jual', 'rute' => 'master.satuan-jual'],
+            ['label' => 'Satuan Beli', 'rute' => 'master.satuan-beli'],
+            ['label' => 'Metode Bayar', 'rute' => 'master.metode-bayar'],
+            ['label' => 'Pemasok', 'rute' => 'master.supplier'],
+        ];
+
+        foreach ($harapan as $item) {
+            $this->assertStringContainsString('>'.$item['label'].'<', $html);
+            $this->assertStringContainsString(route($item['rute']), $html);
+        }
+    }
+
+    public function test_sidebar_admin_memakai_satu_tombol_data_warung(): void
+    {
+        $html = $this->actingAs($this->admin())->get(route('home'))->assertOk()->getContent();
+
+        preg_match('/<nav class="sidebar".*?<\/nav>/s', $html, $cocok);
+        $sidebar = $cocok[0] ?? '';
+
+        $this->assertStringContainsString('Data Warung', $sidebar);
+        $this->assertStringContainsString(route('master.data-warung'), $sidebar);
+
+        // Entri master lama tidak lagi muncul satu per satu di sidebar.
+        foreach (['Kategori Produk', 'Kategori Pengeluaran', 'Kategori Pemasukan', 'Metode Bayar', 'Pemasok'] as $lama) {
+            $this->assertStringNotContainsString($lama, $sidebar, "Entri sidebar '{$lama}' harus digabung ke Data Warung.");
+        }
+
+        // Demikian pula tautan Riwayat Stok keluar dari sidebar.
+        $this->assertStringNotContainsString('>Riwayat Stok<', $sidebar);
+    }
+
+    public function test_semua_laman_master_memakai_kontainer_patokan(): void
+    {
+        $admin = $this->admin();
+
+        foreach ([
+            'master.data-warung',
+            'master.kategori',
+            'master.kategori-pengeluaran',
+            'master.kategori-pemasukan',
+            'master.satuan-jual',
+            'master.satuan-beli',
+            'master.metode-bayar',
+            'master.supplier',
+        ] as $rute) {
+            $html = $this->actingAs($admin)->get(route($rute))->assertOk()->getContent();
+            $this->assertStringContainsString('kontainer-patokan', $html, "Laman $rute harus memakai kontainer-patokan.");
+        }
+    }
+
+    /* ---------------- S4: normalisasi telepon ---------------- */
+
+    public function test_helper_format_telepon_menormalkan_sesuai_pola(): void
+    {
+        // 13 digit berawalan 62 -> +62-XXX-XXXX-XXXX
+        $this->assertSame('+62-812-3456-7890', formatTelepon('6281234567890'));
+        $this->assertSame('+62-812-3456-7890', formatTelepon('+62 812-3456-7890'));
+
+        // 12 digit berawalan 0 -> 0XXX-XXXX-XXXX
+        $this->assertSame('0812-3456-7890', formatTelepon('081234567890'));
+        $this->assertSame('0812-3456-7890', formatTelepon('0812 3456 7890'));
+
+        // Panjang lain: dikembalikan sebagai digit apa adanya.
+        $this->assertSame('0812345', formatTelepon('0812-345'));
+        $this->assertSame('628123456789012', formatTelepon('+62 8123 4567 89012'));
+
+        // Kosong/null -> string kosong.
+        $this->assertSame('', formatTelepon(null));
+        $this->assertSame('', formatTelepon('   '));
+    }
+
+    public function test_supplier_menyimpan_telepon_ternormalisasi(): void
+    {
+        $this->actingAs($this->admin())->post(route('master.supplier.store'), [
+            'nama' => 'Toko Telepon',
+            'telepon' => '0812 3456 7890',
+        ])->assertRedirect(route('master.supplier'));
+
+        $this->assertDatabaseHas('suppliers', [
+            'nama' => 'Toko Telepon',
+            'telepon' => '0812-3456-7890',
+        ]);
+    }
+
+    public function test_edit_field_telepon_supplier_ternormalisasi(): void
+    {
+        $supplier = $this->buatSupplier('Toko Besar');
+
+        $this->actingAs($this->admin())
+            ->putJson(route('master.supplier.field', $supplier), [
+                'field' => 'telepon',
+                'value' => '+62 812-3456-7890',
+            ])
+            ->assertOk()
+            ->assertJsonPath('value', '+62-812-3456-7890');
+
+        $this->assertSame('+62-812-3456-7890', $supplier->refresh()->telepon);
+    }
+
+    public function test_tabel_pemasok_menampilkan_telepon_ternormalisasi(): void
+    {
+        $supplier = $this->buatSupplier('Toko Telepon');
+        $supplier->update(['telepon' => '081234567890']);
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.supplier'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('0812-3456-7890', $html);
     }
 
     /**

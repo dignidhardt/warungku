@@ -51,9 +51,6 @@ class StokController extends Controller
 
         return view('stok.index', [
             'produk' => $produk,
-            'produks' => Stok::with('supplier')->orderBy('nama_produk')->get(),
-            'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
-            'kategoriPemasukan' => KategoriPemasukan::orderBy('nama')->get(),
             'keyword' => $keyword,
             'status' => $status,
             'totalHabis' => Stok::where('stok', '<=', 0)->count(),

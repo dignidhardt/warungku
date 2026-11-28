@@ -6,12 +6,62 @@
     <div class="judul-halaman">
         <div>
             <h2>Pemasukan</h2>
-            <p>Log uang masuk di luar penjualan kasir. Pencatatan dilakukan di menu Inventaris.</p>
+            <p>Log uang masuk di luar penjualan kasir. Bisa dicatat langsung dari laman ini.</p>
         </div>
     </div>
 
+    {{-- Form pencatatan pemasukan (dipindah dari Inventaris, khusus admin).
+         Lebarnya sama dengan container tabel di bawah. --}}
+    @if (auth()->user()->isAdmin())
+        <div class="kartu">
+            <h3>Simpan Pemasukan</h3>
+
+            <form action="{{ route('stok.pemasukan.simpan') }}" method="POST">
+                @csrf
+
+                <div class="baris-filter">
+                    <div class="bidang cari">
+                        <label for="kategori-pemasukan">Kategori</label>
+                        <select id="kategori-pemasukan" name="kategori_id" required>
+                            <option value="">— pilih kategori —</option>
+                            @foreach ($kategori as $k)
+                                <option value="{{ $k->id }}" @selected((int) old('kategori_id') === $k->id)>
+                                    {{ $k->nama }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="bidang">
+                        <label for="tanggal-pemasukan">Tanggal</label>
+                        <input type="date" id="tanggal-pemasukan" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" required>
+                    </div>
+
+                    <div class="bidang">
+                        <label for="jumlah-pemasukan">Jumlah (Rp)</label>
+                        <input type="number" id="jumlah-pemasukan" name="jumlah" min="1" step="100" required>
+                    </div>
+
+                    <div class="bidang cari">
+                        <label for="keterangan-pemasukan">Keterangan</label>
+                        <input type="text" id="keterangan-pemasukan" name="keterangan" placeholder="Opsional">
+                    </div>
+
+                    <button type="submit" class="tombol">Simpan Pemasukan</button>
+                </div>
+            </form>
+        </div>
+    @endif
+
     <div class="kartu">
-        <h3>Riwayat Pemasukan — {{ \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y') }}</h3>
+        <h3>
+            Riwayat Pemasukan
+            @if ($adaFilter)
+                — {{ \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y') }}
+            @else
+                — Semua
+            @endif
+        </h3>
 
         <form action="{{ route('keuangan.pemasukan') }}" method="GET" class="baris-filter" style="margin-bottom:18px;">
             <div class="bidang">
@@ -35,6 +85,10 @@
             </div>
 
             <button type="submit" class="tombol">Tampilkan</button>
+
+            @if ($adaFilter)
+                <a href="{{ route('keuangan.pemasukan') }}" class="tombol abu">Semua</a>
+            @endif
         </form>
 
         <div class="tabel-bungkus">
@@ -66,7 +120,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="kosong">Belum ada pemasukan pada periode ini.</td>
+                            <td colspan="5" class="kosong">Belum ada pemasukan.</td>
                         </tr>
                     @endforelse
                 </tbody>

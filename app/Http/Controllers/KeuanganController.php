@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KategoriPemasukan;
+use App\Models\KategoriPengeluaran;
 use App\Models\Pemasukan;
 use App\Models\Pembelian;
 use App\Models\Pengeluaran;
@@ -76,24 +78,25 @@ class KeuanganController extends Controller
     }
 
     /**
-     * Log pengeluaran. Pencatatan dilakukan dari menu Inventaris; laman ini
-     * hanya menampilkan riwayat per bulan.
+     * Log pengeluaran. Pencatatan dilakukan dari laman ini sendiri; tabel
+     * default menampilkan SEMUA entri, dan filter bulan hanya aktif kalau
+     * pengguna benar-benar memilihnya (query param `bulan`/`tahun`).
      */
     public function pengeluaran(Request $request)
     {
-        $bulan = (int) $request->input('bulan', now()->month);
-        $tahun = (int) $request->input('tahun', now()->year);
-        [$mulai, $selesai] = $this->laporan->rentangBulan($bulan, $tahun);
+        $filter = $this->filterPeriode($request);
 
         return view('keuangan.pengeluaran', [
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'pengeluarans' => Pengeluaran::with('kategoriPengeluaran')
-                ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            'bulan' => $filter['bulan'],
+            'tahun' => $filter['tahun'],
+            'adaFilter' => $filter['aktif'],
+            'pengeluarans' => $this->daftarPeriode(Pengeluaran::with('kategoriPengeluaran'), $filter)
                 ->latest('tanggal')
+                ->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
             'daftarTahun' => $this->laporan->daftarTahun(),
+            'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
         ]);
     }
 
@@ -106,22 +109,24 @@ class KeuanganController extends Controller
 
     /**
      * Pemasukan hanya mencatat uang masuk di luar penjualan. Sengaja tidak
-     * diintegrasikan ke laba rugi/buku kas pada tahap ini.
+     * diintegrasikan ke laba rugi/buku kas pada tahap ini. Sama seperti
+     * pengeluaran: default semua entri, filter bulan opsional.
      */
     public function pemasukan(Request $request)
     {
-        $bulan = (int) $request->input('bulan', now()->month);
-        $tahun = (int) $request->input('tahun', now()->year);
-        [$mulai, $selesai] = $this->laporan->rentangBulan($bulan, $tahun);
+        $filter = $this->filterPeriode($request);
 
         return view('keuangan.pemasukan', [
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'pemasukans' => Pemasukan::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            'bulan' => $filter['bulan'],
+            'tahun' => $filter['tahun'],
+            'adaFilter' => $filter['aktif'],
+            'pemasukans' => $this->daftarPeriode(Pemasukan::query(), $filter)
                 ->latest('tanggal')
+                ->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
             'daftarTahun' => $this->laporan->daftarTahun(),
+            'kategori' => KategoriPemasukan::orderBy('nama')->get(),
         ]);
     }
 
@@ -130,6 +135,49 @@ class KeuanganController extends Controller
         $pemasukan->delete();
 
         return back()->with('success', 'Pemasukan dihapus.');
+    }
+
+    /**
+     * Periode dari query param. Filter hanya dianggap aktif bila `bulan`
+     * atau `tahun` benar-benar dikirim; tanpa keduanya, tabel menampilkan
+     * semua entri dan bulan berjalan hanya dipakai sebagai nilai default
+     * dropdown.
+     *
+     * @return array{bulan: int, tahun: int, aktif: bool, mulai: ?Carbon, selesai: ?Carbon}
+     */
+    private function filterPeriode(Request $request): array
+    {
+        $aktif = $request->filled('bulan') || $request->filled('tahun');
+
+        $bulan = (int) $request->input('bulan', now()->month);
+        $tahun = (int) $request->input('tahun', now()->year);
+
+        [$mulai, $selesai] = $this->laporan->rentangBulan($bulan, $tahun);
+
+        return [
+            'bulan' => $bulan,
+            'tahun' => $tahun,
+            'aktif' => $aktif,
+            'mulai' => $aktif ? $mulai : null,
+            'selesai' => $aktif ? $selesai : null,
+        ];
+    }
+
+    /**
+     * Terapkan filter periode ke query bila aktif; kalau tidak, kembalikan
+     * query apa adanya (semua entri).
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $query
+     * @param  array{aktif: bool, mulai: ?Carbon, selesai: ?Carbon}  $filter
+     * @return \Illuminate\Database\Eloquent\Builder<*>
+     */
+    private function daftarPeriode($query, array $filter)
+    {
+        if (! $filter['aktif']) {
+            return $query;
+        }
+
+        return $query->whereBetween('tanggal', [$filter['mulai']->toDateString(), $filter['selesai']->toDateString()]);
     }
 
     /**

@@ -74,13 +74,15 @@ class PatchV3Test extends TestCase
     {
         $admin = $this->admin();
 
+        // Sejak S4 sidebar master digabung jadi "Data Warung" dan tautan
+        // Riwayat Stok keluar; semua laman master menyala di menu itu.
         $harapan = [
-            'master.kategori' => 'Kategori Produk',
-            'master.kategori-pengeluaran' => 'Kategori Pengeluaran',
-            'master.kategori-pemasukan' => 'Kategori Pemasukan',
-            'master.metode-bayar' => 'Metode Bayar',
+            'master.kategori' => 'Data Warung',
+            'master.kategori-pengeluaran' => 'Data Warung',
+            'master.kategori-pemasukan' => 'Data Warung',
+            'master.metode-bayar' => 'Data Warung',
+            'master.data-warung' => 'Data Warung',
             'stok.index' => 'Inventaris',
-            'stok.riwayat' => 'Riwayat Stok',
             'pembelian.index' => 'Riwayat Pembelian',
             'keuangan.pemasukan' => 'Pemasukan',
             'keuangan.pengeluaran' => 'Pengeluaran',
@@ -95,17 +97,19 @@ class PatchV3Test extends TestCase
         }
     }
 
-    public function test_laman_pemasukan_hanya_log_tanpa_form(): void
+    public function test_laman_pemasukan_memuat_form_simpan_dan_tetap_log(): void
     {
         $admin = $this->admin();
 
+        // Sejak S4 form "Simpan Pemasukan" pindah dari Inventaris ke laman
+        // ini, jadi laman Pemasukan sekarang log + pintu input.
         $this->actingAs($admin)
             ->get(route('keuangan.pemasukan'))
             ->assertOk()
-            ->assertDontSee('Simpan Pemasukan')
-            ->assertDontSee(route('stok.pemasukan.simpan'));
+            ->assertSee('Simpan Pemasukan')
+            ->assertSee(route('stok.pemasukan.simpan'));
 
-        // Pintu lama sudah mati.
+        // Pintu lama (POST ke /keuangan/pemasukan) tetap mati.
         $this->actingAs($admin)
             ->post('/keuangan/pemasukan', [
                 'kategori_id' => 1,
@@ -115,17 +119,18 @@ class PatchV3Test extends TestCase
             ->assertStatus(405);
     }
 
-    public function test_laman_pengeluaran_hanya_log_tanpa_form(): void
+    public function test_laman_pengeluaran_memuat_form_simpan_dan_tetap_log(): void
     {
         $admin = $this->admin();
 
+        // Sejak S4 form "Simpan Pengeluaran" pindah dari Inventaris ke sini.
         $this->actingAs($admin)
             ->get(route('keuangan.pengeluaran'))
             ->assertOk()
-            ->assertDontSee('Simpan Pengeluaran')
+            ->assertSee('Simpan Pengeluaran')
             ->assertDontSee('Catat Pembelian Barang')
             ->assertDontSee('No. Pembelian')
-            ->assertDontSee(route('stok.pengeluaran.simpan'));
+            ->assertSee(route('stok.pengeluaran.simpan'));
 
         $this->actingAs($admin)
             ->post('/keuangan/pengeluaran', [
@@ -166,29 +171,29 @@ class PatchV3Test extends TestCase
         $this->actingAs($gudang)->get(route('pembelian.index'))->assertOk();
     }
 
-    public function test_inventaris_menampilkan_semua_form_input(): void
+    public function test_inventaris_tidak_lagi_memuat_form_pembelian_dan_keuangan(): void
     {
         $admin = $this->admin();
 
+        // Sejak S4: Pembelian Barang dihapus dari Inventaris, dan form
+        // Pengeluaran/Pemasukan pindah ke laman masing-masing. Inventaris
+        // tinggal stok + tambah produk + tombol Riwayat Stok.
         $this->actingAs($admin)
             ->get(route('stok.index'))
             ->assertOk()
-            ->assertSee('Pembelian Barang')
-            ->assertSee('Simpan Pengeluaran')
-            ->assertSee('Simpan Pemasukan')
-            ->assertSee(route('pembelian.store'))
-            ->assertSee(route('stok.pengeluaran.simpan'))
-            ->assertSee(route('stok.pemasukan.simpan'))
-            ->assertSee(route('pembelian.index'))
+            ->assertDontSee('Pembelian Barang')
+            ->assertDontSee('Simpan Pengeluaran')
+            ->assertDontSee('Simpan Pemasukan')
+            ->assertDontSee(route('stok.pengeluaran.simpan'))
+            ->assertDontSee(route('stok.pemasukan.simpan'))
             ->assertSee(route('stok.riwayat'));
 
-        // Pemasukan tetap khusus admin.
+        // Gudang juga tidak melihat form keuangan di Inventaris.
         $this->actingAs($this->gudang())
             ->get(route('stok.index'))
             ->assertOk()
-            ->assertSee(route('pembelian.store'))
-            ->assertSee(route('stok.pengeluaran.simpan'))
-            ->assertDontSee('Simpan Pemasukan')
+            ->assertDontSee('Pembelian Barang')
+            ->assertDontSee(route('stok.pengeluaran.simpan'))
             ->assertDontSee(route('stok.pemasukan.simpan'));
     }
 

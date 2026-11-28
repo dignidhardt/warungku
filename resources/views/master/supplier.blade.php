@@ -12,24 +12,25 @@
         <a href="{{ route('master.supplier.create') }}" class="tombol">+ Tambah Pemasok</a>
     </div>
 
-    <div class="kartu">
-        <form action="{{ route('master.supplier') }}" method="GET" class="baris-filter">
-            <div class="bidang cari">
-                <label for="cari">Cari</label>
-                <input type="text" id="cari" name="cari" value="{{ $cari }}"
-                       placeholder="Nama, kode, email, atau telepon pemasok">
-            </div>
+    <div class="kontainer-patokan">
+        <div class="kartu">
+            <form action="{{ route('master.supplier') }}" method="GET" class="baris-filter">
+                <div class="bidang cari">
+                    <label for="cari">Cari</label>
+                    <input type="text" id="cari" name="cari" value="{{ $cari }}"
+                           placeholder="Nama, kode, email, atau telepon pemasok">
+                </div>
 
-            <button type="submit" class="tombol">Cari</button>
+                <button type="submit" class="tombol">Cari</button>
 
-            @if ($cari !== '')
-                <a href="{{ route('master.supplier') }}" class="tombol abu">Reset</a>
-            @endif
-        </form>
-    </div>
+                @if ($cari !== '')
+                    <a href="{{ route('master.supplier') }}" class="tombol abu">Reset</a>
+                @endif
+            </form>
+        </div>
 
-    <div class="kartu">
-        <h3>Daftar Pemasok</h3>
+        <div class="kartu">
+            <h3>Daftar Pemasok</h3>
 
         <div class="pesan-notif" id="notif-pemasok" role="status" aria-live="polite" hidden></div>
 
@@ -61,7 +62,7 @@
                                 @foreach ([
                                     'nama' => $item->nama,
                                     'email' => $item->email,
-                                    'telepon' => $item->telepon,
+                                    'telepon' => $item->telepon ? formatTelepon($item->telepon) : null,
                                     'alamat' => $item->alamat,
                                 ] as $field => $nilai)
                                     <td class="sel-field" data-field="{{ $field }}">
@@ -101,6 +102,7 @@
                 <div class="tautan">{{ $daftar->links('pagination::warungku') }}</div>
             </div>
         @endif
+        </div>
     </div>
 @endsection
 

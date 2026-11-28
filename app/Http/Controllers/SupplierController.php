@@ -52,6 +52,10 @@ class SupplierController extends Controller
 
     public function store(Request $request)
     {
+        // Normalisasi telepon DULU, sebelum validasi/simpan, supaya nomor
+        // yang diketik dengan spasi/tanda hubung tersimpan dalam bentuk baku.
+        $this->normalisasiTelepon($request);
+
         $data = $this->validasi($request);
 
         $supplier = Supplier::create([
@@ -78,6 +82,8 @@ class SupplierController extends Controller
 
     public function update(Request $request, Supplier $supplier)
     {
+        $this->normalisasiTelepon($request);
+
         $data = $this->validasi($request, $supplier->id);
 
         $supplier->update([
@@ -112,6 +118,12 @@ class SupplierController extends Controller
         // adalah supplier yang sama), bukan 500 dari unique index.
         if ($field === 'nama' && is_string($request->input('value'))) {
             $request->merge(['value' => huruf_awal_besar($request->input('value'))]);
+        }
+
+        // Telepon juga dinormalisasi sebelum validasi/simpan, sama seperti
+        // store/update, supaya edit per-field menghasilkan format yang sama.
+        if ($field === 'telepon') {
+            $this->normalisasiTeleponField($request);
         }
 
         $data = $request->validate([
@@ -170,6 +182,41 @@ class SupplierController extends Controller
         return redirect()
             ->route('master.supplier')
             ->with('success', "Supplier '{$nama}' berhasil dihapus.{$catatan}");
+    }
+
+    /**
+     * Normalisasi input `telepon` (form penuh) ke bentuk baku sebelum
+     * validasi. Nilai kosong dibiarkan kosong agar tersimpan sebagai NULL.
+     */
+    private function normalisasiTelepon(Request $request): void
+    {
+        if (! $request->has('telepon')) {
+            return;
+        }
+
+        $nilai = $request->input('telepon');
+
+        if ($nilai === null || $nilai === '') {
+            $request->merge(['telepon' => null]);
+
+            return;
+        }
+
+        $request->merge(['telepon' => formatTelepon((string) $nilai) ?: null]);
+    }
+
+    /**
+     * Sama untuk payload per-field: `value` adalah nomor telepon yang diketik.
+     */
+    private function normalisasiTeleponField(Request $request): void
+    {
+        $nilai = $request->input('value');
+
+        if ($nilai === null || $nilai === '') {
+            return;
+        }
+
+        $request->merge(['value' => formatTelepon((string) $nilai) ?: null]);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Pemasukan;
 use App\Models\Pembelian;
 use App\Models\Pengeluaran;
 use App\Models\Stok;
@@ -614,5 +615,106 @@ class KeuanganTest extends TestCase
         $kasir = $this->kasir();
 
         $this->actingAs($kasir)->get(route('keuangan.laba-rugi'))->assertRedirect(route('home'));
+    }
+
+    /* ---------------- S4: default semua entri + filter bulan ---------------- */
+
+    public function test_pengeluaran_default_menampilkan_semua_entri(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
+
+        // Dua entri di bulan berbeda; tanpa filter keduanya harus tampil.
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => now()->startOfMonth()->toDateString(),
+            'jumlah' => 1000,
+            'user_id' => $admin->id,
+        ]);
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => now()->subMonths(2)->startOfMonth()->toDateString(),
+            'jumlah' => 2000,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertViewHas('adaFilter', false)
+            ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 2);
+    }
+
+    public function test_pengeluaran_filter_bulan_masih_berjalan(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
+
+        $bulanLalu = now()->subMonthNoOverflow();
+
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => now()->startOfMonth()->toDateString(),
+            'jumlah' => 1000,
+            'user_id' => $admin->id,
+        ]);
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => $bulanLalu->copy()->startOfMonth()->toDateString(),
+            'jumlah' => 2000,
+            'user_id' => $admin->id,
+        ]);
+
+        // Filter bulan/tahun dikirim -> hanya entri bulan itu.
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran', [
+                'bulan' => $bulanLalu->month,
+                'tahun' => $bulanLalu->year,
+            ]))
+            ->assertOk()
+            ->assertViewHas('adaFilter', true)
+            ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 1);
+    }
+
+    public function test_pemasukan_default_menampilkan_semua_entri_dan_filter_bulan(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPemasukan('Titipan');
+
+        Pemasukan::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Titipan',
+            'tanggal' => now()->startOfMonth()->toDateString(),
+            'jumlah' => 5000,
+            'user_id' => $admin->id,
+        ]);
+        Pemasukan::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Titipan',
+            'tanggal' => now()->subMonths(2)->startOfMonth()->toDateString(),
+            'jumlah' => 7000,
+            'user_id' => $admin->id,
+        ]);
+
+        // Default: semua entri.
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan'))
+            ->assertOk()
+            ->assertViewHas('adaFilter', false)
+            ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 2);
+
+        // Filter bulan tetap tersedia.
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan', [
+                'bulan' => now()->month,
+                'tahun' => now()->year,
+            ]))
+            ->assertOk()
+            ->assertViewHas('adaFilter', true)
+            ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 1);
     }
 }

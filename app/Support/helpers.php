@@ -84,6 +84,42 @@ if (! function_exists('rupiah_input')) {
     }
 }
 
+if (! function_exists('formatTelepon')) {
+    /**
+     * Normalisasi nomor telepon ke satu bentuk baku.
+     *
+     * Aturan warung (P2):
+     * - 13 digit berawalan "62" -> "+62-XXX-XXXX-XXXX"
+     * - 12 digit berawalan "0"  -> "0XXX-XXXX-XXXX"
+     * - Panjang lain           -> apa adanya, hanya digitnya saja (tanpa
+     *                             memaksa tanda plus/dash).
+     *
+     * Dipakai saat menyimpan (Pemasok) dan saat menampilkan di tabel, supaya
+     * nomor yang diketik "0812 3456 7890" atau "+62 812-3456-7890" tampil
+     * seragam. Nilai kosong menjadi string kosong.
+     */
+    function formatTelepon(?string $nilai): string
+    {
+        $digit = preg_replace('/\D+/', '', (string) $nilai);
+
+        if ($digit === '') {
+            return '';
+        }
+
+        $panjang = strlen($digit);
+
+        if ($panjang === 13 && str_starts_with($digit, '62')) {
+            return '+62-'.substr($digit, 2, 3).'-'.substr($digit, 5, 4).'-'.substr($digit, 9, 4);
+        }
+
+        if ($panjang === 12 && str_starts_with($digit, '0')) {
+            return substr($digit, 0, 4).'-'.substr($digit, 4, 4).'-'.substr($digit, 8, 4);
+        }
+
+        return $digit;
+    }
+}
+
 if (! function_exists('huruf_awal_besar')) {
     /**
      * "toko adi" -> "Toko Adi", "dus" -> "Dus", "botol" -> "Botol".

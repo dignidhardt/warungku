@@ -67,22 +67,14 @@
             <div class="label">Administrasi</div>
             <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'aktif' : '' }}">Manajemen Karyawan</a>
             <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') ? 'aktif' : '' }}">Inventaris</a>
-            <a href="{{ route('stok.riwayat') }}" class="{{ request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Riwayat Stok</a>
             <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
-            <a href="{{ route('master.kategori') }}" class="{{ request()->routeIs('master.kategori') ? 'aktif' : '' }}">Kategori Produk</a>
-            <a href="{{ route('master.kategori-pengeluaran') }}" class="{{ request()->routeIs('master.kategori-pengeluaran*') ? 'aktif' : '' }}">Kategori Pengeluaran</a>
-            <a href="{{ route('master.kategori-pemasukan') }}" class="{{ request()->routeIs('master.kategori-pemasukan*') ? 'aktif' : '' }}">Kategori Pemasukan</a>
-            <a href="{{ route('master.satuan-jual') }}" class="{{ request()->routeIs('master.satuan-*') ? 'aktif' : '' }}">Satuan</a>
-            <a href="{{ route('master.metode-bayar') }}" class="{{ request()->routeIs('master.metode-bayar*') ? 'aktif' : '' }}">Metode Bayar</a>
-            <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
+            <a href="{{ route('master.data-warung') }}" class="{{ request()->routeIs('master.*') ? 'aktif' : '' }}">Data Warung</a>
         @elseif (auth()->user()->isGudang())
             <div class="pemisah"></div>
             <div class="label">Gudang</div>
             <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') ? 'aktif' : '' }}">Inventaris</a>
-            <a href="{{ route('stok.riwayat') }}" class="{{ request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Riwayat Stok</a>
             <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
             <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
-            <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
         @endif
 
         <div class="pemisah"></div>

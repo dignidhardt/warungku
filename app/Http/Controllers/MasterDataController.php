@@ -35,6 +35,25 @@ use Illuminate\Validation\Rule;
  */
 class MasterDataController extends Controller
 {
+    /**
+     * Laman gabungan "Data Warung": satu container berisi tautan ke tujuh
+     * laman master data. Sidebar hanya menampilkan satu tombol, bukan tujuh.
+     */
+    public function dataWarung()
+    {
+        $daftar = [
+            ['label' => 'Kategori Produk', 'rute' => 'master.kategori', 'ket' => 'Opsi kategori & Kode Barang produk'],
+            ['label' => 'Kategori Pengeluaran', 'rute' => 'master.kategori-pengeluaran', 'ket' => 'Opsi kategori biaya & prive'],
+            ['label' => 'Kategori Pemasukan', 'rute' => 'master.kategori-pemasukan', 'ket' => 'Opsi kategori uang masuk'],
+            ['label' => 'Satuan Jual', 'rute' => 'master.satuan-jual', 'ket' => 'Kemasan saat menjual (dus, karung)'],
+            ['label' => 'Satuan Beli', 'rute' => 'master.satuan-beli', 'ket' => 'Satuan dasar saat membeli (pcs, kg)'],
+            ['label' => 'Metode Bayar', 'rute' => 'master.metode-bayar', 'ket' => 'Tunai, QRIS, dan metode custom'],
+            ['label' => 'Pemasok', 'rute' => 'master.supplier', 'ket' => 'Daftar supplier barang dagangan'],
+        ];
+
+        return view('master.data-warung', ['daftar' => $daftar]);
+    }
+
     public function kategori(Request $request)
     {
         $daftar = Kategori::withCount('produk')

@@ -498,4 +498,83 @@ class StokTest extends TestCase
         $this->assertSame('pcs', $produk->satuan);
         $this->assertSame('pcs', $produk->nama_satuan);
     }
+
+    /* ---------------- S4: Inventaris dibersihkan ---------------- */
+
+    public function test_inventaris_tidak_lagi_memuat_form_pembelian_pengeluaran_pemasukan(): void
+    {
+        $this->produk();
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->getContent();
+
+        // Container Pembelian Barang dihapus total dari Inventaris.
+        // (Tidak memeriksa route('pembelian.index') karena URL-nya sama
+        // dengan sidebar "Riwayat Pembelian".)
+        $this->assertStringNotContainsString('Pembelian Barang', $html);
+        $this->assertStringNotContainsString('Catat Pembelian Barang', $html);
+        $this->assertStringNotContainsString('_form-pembelian', $html);
+        $this->assertStringNotContainsString('id="tambah-item"', $html);
+
+        // Form pengeluaran & pemasukan pindah ke lamannya masing-masing.
+        $this->assertStringNotContainsString('Simpan Pengeluaran', $html);
+        $this->assertStringNotContainsString('Simpan Pemasukan', $html);
+        $this->assertStringNotContainsString(route('stok.pengeluaran.simpan'), $html);
+        $this->assertStringNotContainsString(route('stok.pemasukan.simpan'), $html);
+    }
+
+    public function test_inventaris_tetap_menyediakan_stok_tambah_produk_dan_riwayat_stok(): void
+    {
+        $this->produk();
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->getContent();
+
+        // Stok tetap ada sebagai container utama, tombol tambah produk dan
+        // riwayat stok tetap tersedia.
+        $this->assertStringContainsString('>Stok<', $html);
+        $this->assertStringContainsString('Tambah Produk', $html);
+        $this->assertStringContainsString(route('stok.riwayat'), $html);
+
+        // Restok dari Inventaris: tambah & sesuaikan stok.
+        $this->assertStringContainsString('btn-restok', $html);
+    }
+
+    public function test_form_pengeluaran_dan_pemasukan_pindah_ke_lamannya(): void
+    {
+        $admin = $this->admin();
+        $this->buatKategoriPengeluaran('Listrik');
+        $this->buatKategoriPemasukan('Titipan');
+
+        $pengeluaran = $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertSee('Simpan Pengeluaran')
+            ->getContent();
+
+        $this->assertStringContainsString(route('stok.pengeluaran.simpan'), $pengeluaran);
+
+        $pemasukan = $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan'))
+            ->assertOk()
+            ->assertSee('Simpan Pemasukan')
+            ->getContent();
+
+        $this->assertStringContainsString(route('stok.pemasukan.simpan'), $pemasukan);
+    }
+
+    public function test_riwayat_stok_tidak_lagi_ada_di_sidebar(): void
+    {
+        $html = $this->actingAs($this->admin())->get(route('home'))->assertOk()->getContent();
+
+        preg_match('/<nav class="sidebar".*?<\/nav>/s', $html, $cocok);
+        $sidebar = $cocok[0] ?? '';
+
+        $this->assertStringNotContainsString('>Riwayat Stok<', $sidebar);
+        $this->assertStringNotContainsString(route('stok.riwayat'), $sidebar);
+    }
 }

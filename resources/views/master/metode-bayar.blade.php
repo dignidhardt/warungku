@@ -12,8 +12,9 @@
         <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
     </div>
 
-    <div class="kartu">
-        <h3>Daftar Metode Bayar</h3>
+    <div class="kontainer-patokan">
+        <div class="kartu">
+            <h3>Daftar Metode Bayar</h3>
 
         @if ($daftar->isEmpty())
             <p class="kosong">Belum ada metode bayar. Tambahkan dulu supaya kasir punya pilihan.</p>
@@ -94,6 +95,7 @@
                 <div class="tautan">{{ $daftar->links('pagination::warungku') }}</div>
             </div>
         @endif
+        </div>
     </div>
 
     {{-- Popup Tambah/Edit metode pembayaran. --}}

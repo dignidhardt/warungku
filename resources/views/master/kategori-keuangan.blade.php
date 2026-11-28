@@ -10,11 +10,13 @@
         </div>
     </div>
 
-    @include('master._tabel-inline', [
-        'judul' => $judul,
-        'ruteSimpan' => route($prefix.'.simpan'),
-        'ruteUbah' => route($prefix.'.ubah', ['__ID__']),
-        'ruteHapus' => route($prefix.'.hapus', ['__ID__']),
-        'pakaiPrive' => $pakaiPrive,
-    ])
+    <div class="kontainer-patokan">
+        @include('master._tabel-inline', [
+            'judul' => $judul,
+            'ruteSimpan' => route($prefix.'.simpan'),
+            'ruteUbah' => route($prefix.'.ubah', ['__ID__']),
+            'ruteHapus' => route($prefix.'.hapus', ['__ID__']),
+            'pakaiPrive' => $pakaiPrive,
+        ])
+    </div>
 @endsection

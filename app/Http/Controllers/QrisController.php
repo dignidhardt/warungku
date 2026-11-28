@@ -240,12 +240,19 @@ class QrisController extends Controller
 
                 $baris = collect($terkunci->keranjang['items'] ?? [])->values()->all();
 
+                // Diskon dibawa PER BARIS dari snapshot draft. TransaksiService
+                // menjumlah diskon item sendiri, jadi parameter diskon agregat
+                // harus 0 — mengirim keduanya membuat diskon terhitung dua kali
+                // dan nota gagal konsisten dengan tagihan gateway.
                 $items = array_map(
-                    fn ($b) => ['id' => (int) ($b['id'] ?? 0), 'qty' => (int) ($b['qty'] ?? 0)],
+                    fn ($b) => [
+                        'id' => (int) ($b['id'] ?? 0),
+                        'qty' => (int) ($b['qty'] ?? 0),
+                        'diskon' => (int) ($b['diskon'] ?? 0),
+                    ],
                     $baris
                 );
 
-                $diskon = (int) collect($baris)->sum('diskon');
                 $tagihan = (int) $terkunci->jumlah;
 
                 // Snapshot harga saat order harus konsisten dengan tagihan yang
@@ -293,7 +300,7 @@ class QrisController extends Controller
                     $items,
                     $tagihan,
                     $terkunci->kasir,
-                    $diskon,
+                    0,
                     $terkunci->metode_kode ?: Transaksi::METODE_QRIS
                 );
 

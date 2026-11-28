@@ -234,6 +234,10 @@
                     Minta pembeli memindai QR di atas. Status diperbarui otomatis.
                 </p>
 
+                <p class="qr-teks qr-peringatan" id="qris-peringatan" hidden>
+                    QR masih aktif — menutup popup tidak membatalkan pembayaran.
+                </p>
+
                 <div class="modal-aksi" id="qris-aksi-gateway">
                     <button type="button" class="tombol abu" id="btn-batal-qris">Batal</button>
                 </div>
@@ -803,11 +807,26 @@
     const qrisStatus = document.getElementById('qris-status');
     const qrisStatusTeks = document.getElementById('qris-status-teks');
     const qrisKeterangan = document.getElementById('qris-keterangan');
+    const qrisPeringatan = document.getElementById('qris-peringatan');
     const qrisAksiGateway = document.getElementById('qris-aksi-gateway');
     const qrisAksiCustom = document.getElementById('qris-aksi-custom');
 
     let timerPolling = null;
     let popupTerbuka = false;
+    // Menandai POST transaksi sedang berjalan. Enter ganda di input qty/uang
+    // tetap memicu implicit submission walau tombol Simpan disabled, jadi
+    // handler submit wajib menolak kiriman kedua di sini.
+    let sedangKirim = false;
+    // Draft QRIS Default yang masih dipantau. Selama tidak null, polling tetap
+    // jalan walau popup ditutup — menutup popup TIDAK membatalkan pembayaran.
+    let draftQrisAktif = null;
+    // Payload/gambar QR draft aktif, disimpan supaya popup yang dibuka lagi
+    // menampilkan QR yang sama (bukan kanvas kosong).
+    let payloadQrisAktif = null;
+    let gambarQrisAktif = null;
+    // Cache status terakhir supaya popup yang dibuka lagi menampilkan keadaan
+    // terkini, bukan teks awal.
+    let statusQrisDefault = null;
 
     /* ---------- Format & hitungan ---------- */
 
@@ -1032,6 +1051,13 @@
                     }
 
                     keranjang[indeks].qty = baru;
+                    // Diskon tidak boleh melebihi subtotal baris setelah qty
+                    // turun. Nilai uang tetap aman (server ikut clamp), tetapi
+                    // tanpa clamp di layar total diskon terlihat membingungkan.
+                    keranjang[indeks].diskon = Math.min(
+                        keranjang[indeks].diskon || 0,
+                        item.harga * baru
+                    );
                     gambarKeranjang();
                 });
 
@@ -1204,12 +1230,21 @@
         btnSimpan.disabled = true;
         qrisKanvas.hidden = true;
         qrisGambar.hidden = true;
+        // Peringatan hanya relevan untuk QR gateway yang benar-benar aktif.
+        qrisPeringatan.hidden = true;
     }
 
     function tutupModalQris() {
         modalQris.hidden = true;
         popupTerbuka = false;
-        hentikanPolling();
+
+        // Popup gateway yang draftnya masih aktif: polling DILANJUTKAN di
+        // latar. Menutup popup tidak membatalkan pembayaran, jadi status harus
+        // tetap dipantau supaya uang yang masuk tidak berakhir tanpa nota.
+        if (!draftQrisAktif) {
+            hentikanPolling();
+        }
+
         qrisKanvas.hidden = true;
         qrisGambar.hidden = true;
         btnSimpan.disabled = keranjang.length === 0;
@@ -1223,10 +1258,16 @@
     function tampilkanQrPayload(payload) {
         // Payload EMV dirender di sisi klien memakai encoder inline (MIT).
         // ini menghindari ketergantungan CDN/npm dan tetap bisa dipindai.
+        //
+        // Quiet zone 4 modul digambar DI DALAM kanvas (bukan sekadar padding
+        // CSS): standar QRIS/EMV mewajibkan area putih selebar 4 modul di
+        // sekeliling simbol, kalau tidak banyak pemindai menolak membacanya.
         try {
             const qr = window.QR.encode(payload);
-            const skala = Math.max(1, Math.floor(260 / qr.size));
-            const sisi = qr.size * skala;
+            const QUIET_MODUL = 4;
+            const skala = Math.max(1, Math.floor(260 / (qr.size + QUIET_MODUL * 2)));
+            const sisi = (qr.size + QUIET_MODUL * 2) * skala;
+            const offset = QUIET_MODUL * skala;
 
             qrisKanvas.width = sisi;
             qrisKanvas.height = sisi;
@@ -1239,7 +1280,7 @@
             for (let baris = 0; baris < qr.size; baris++) {
                 for (let kolom = 0; kolom < qr.size; kolom++) {
                     if (qr.data[baris * qr.size + kolom]) {
-                        ctx.fillRect(kolom * skala, baris * skala, skala, skala);
+                        ctx.fillRect(offset + kolom * skala, offset + baris * skala, skala, skala);
                     }
                 }
             }
@@ -1273,6 +1314,9 @@
     function mulaiPolling(draftId) {
         hentikanPolling();
 
+        draftQrisAktif = draftId;
+        statusQrisDefault = 'pending';
+
         const url = urlQrisStatus.replace('__DRAFT__', String(draftId));
 
         const cek = function () {
@@ -1283,7 +1327,18 @@
             }).then(function (data) {
                 if (data.status === 'paid') {
                     hentikanPolling();
-                    tutupModalQris();
+                    draftQrisAktif = null;
+                    payloadQrisAktif = null;
+                    gambarQrisAktif = null;
+                    statusQrisDefault = 'paid';
+
+                    // Nota sudah dibuat server: keranjang tidak boleh dipakai
+                    // lagi walau popup sudah ditutup. Popup ditutup hanya bila
+                    // masih terbuka.
+                    if (!modalQris.hidden) {
+                        tutupModalQris();
+                    }
+
                     resetForm();
                     tampilkanPesan('Pembayaran QRIS diterima. Transaksi tersimpan.', 'sukses');
                     return;
@@ -1291,12 +1346,28 @@
 
                 if (data.status === 'gagal') {
                     hentikanPolling();
+                    draftQrisAktif = null;
+                    payloadQrisAktif = null;
+                    gambarQrisAktif = null;
+                    statusQrisDefault = 'gagal';
+
                     aturStatusQris(data.alasan || 'Pembayaran gagal.', true);
                     qrisKeterangan.textContent = 'Keranjang dipertahankan. Coba lagi atau pilih metode lain.';
+
+                    // Popup mungkin sudah ditutup: beri tahu lewat pesan halaman
+                    // supaya kegagalan tidak hilang diam-diam.
+                    if (modalQris.hidden) {
+                        tampilkanPesan(data.alasan || 'Pembayaran QRIS gagal. Keranjang dipertahankan.');
+                    }
                     return;
                 }
 
-                aturStatusQris('Menunggu pembayaran…', false);
+                // Masih menunggu: perbarui status bila popup terbuka.
+                statusQrisDefault = 'pending';
+
+                if (!modalQris.hidden) {
+                    aturStatusQris('Menunggu pembayaran…', false);
+                }
             }).catch(function () {
                 // Gangguan jaringan sesaat: biarkan polling berikutnya mencoba.
             });
@@ -1307,6 +1378,36 @@
     }
 
     function mulaiQrisDefault() {
+        // Draft sebelumnya masih aktif (popup ditutup lalu dibuka lagi):
+        // tampilkan QR/status yang sudah ada, JANGAN buat draft kedua —
+        // pembeli bisa memindai QR lama dan uang masuk dua kali.
+        if (draftQrisAktif) {
+            bukaModalQris('Pembayaran QRIS');
+            qrisAksiGateway.hidden = false;
+            qrisAksiCustom.hidden = true;
+            qrisJumlah.textContent = rupiah(grandTotal());
+            qrisKeterangan.textContent = 'Minta pembeli memindai QR di atas. Status diperbarui otomatis.';
+            qrisPeringatan.hidden = false;
+
+            // Tampilkan kembali QR yang masih aktif supaya pembeli bisa
+            // memindai ulang.
+            let tampil = false;
+
+            if (payloadQrisAktif) {
+                tampil = tampilkanQrPayload(payloadQrisAktif);
+            }
+
+            if (!tampil && gambarQrisAktif) {
+                tampil = tampilkanGambarQr(gambarQrisAktif);
+            }
+
+            if (statusQrisDefault === 'pending') {
+                aturStatusQris('Menunggu pembayaran…', false);
+            }
+
+            return;
+        }
+
         bukaModalQris('Pembayaran QRIS');
         qrisAksiGateway.hidden = false;
         qrisAksiCustom.hidden = true;
@@ -1340,6 +1441,9 @@
             qrisJumlah.textContent = rupiah(data.jumlah);
             aturStatusQris('Menunggu pembayaran…', false);
 
+            payloadQrisAktif = data.qris_payload || null;
+            gambarQrisAktif = data.qris_image_url || null;
+
             let tampil = false;
 
             if (data.qris_payload) {
@@ -1355,6 +1459,8 @@
             if (!tampil) {
                 aturStatusQris('QR tidak bisa ditampilkan.', true);
             }
+
+            qrisPeringatan.hidden = false;
 
             mulaiPolling(data.draft_id);
         }).catch(function () {
@@ -1537,6 +1643,12 @@
     document.getElementById('form-transaksi').addEventListener('submit', function (event) {
         event.preventDefault();
 
+        // Guard in-flight: Enter ganda (implicit submission) tidak boleh
+        // mengirim POST dobel dan memotong stok dua kali.
+        if (sedangKirim || btnSimpan.disabled) {
+            return;
+        }
+
         if (keranjang.length === 0) {
             tampilkanPesan('Keranjang masih kosong.');
             return;
@@ -1567,10 +1679,12 @@
         }
 
         // Tunai / metode non-qris lain: langsung simpan.
+        sedangKirim = true;
         btnSimpan.disabled = true;
         btnSimpan.textContent = 'Menyimpan...';
 
         kirimTransaksi(metodeAktif ? metodeAktif.kode : 'tunai').then(function (hasil) {
+            sedangKirim = false;
             btnSimpan.textContent = 'Simpan';
 
             if (!hasil.ok || !hasil.data.success) {
@@ -1582,6 +1696,7 @@
             resetForm();
             tampilkanPesan('Transaksi ' + hasil.data.nomor_transaksi + ' tersimpan. Kembali ' + rupiah(hasil.data.kembali) + '.', 'sukses');
         }).catch(function () {
+            sedangKirim = false;
             btnSimpan.disabled = keranjang.length === 0;
             btnSimpan.textContent = 'Simpan';
             tampilkanPesan('Tidak dapat menghubungi server.');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\MetodeBayar;
 use App\Models\Stok;
 use App\Models\StokMutasi;
 use App\Models\Transaksi;
@@ -173,6 +174,51 @@ class TransaksiTest extends TestCase
 
         $this->assertSame(0, Transaksi::count());
         $this->assertSame(10, $produk->refresh()->stok, 'Stok tidak boleh berubah saat ditolak.');
+    }
+
+    /**
+     * Validasi metode bayar memakai SUMBER YANG SAMA dengan kotak Kasir.
+     * Bila tabel ada tetapi SEMUA metode nonaktif, kotak jatuh ke daftar
+     * statis — server harus menerima kode statis itu (bukan 422).
+     */
+    public function test_metode_statis_diterima_saat_semua_metode_nonaktif(): void
+    {
+        // Seed sudah membuat Tunai/QRIS/Transfer/Kartu debit (nama unique) —
+        // cukup dinonaktifkan semua, jangan INSERT duplikat.
+        MetodeBayar::query()->update(['aktif' => false]);
+
+        $kasir = User::factory()->create();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 1]]),
+            'bayar' => 5000,
+            'metode_bayar' => 'tunai',
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertSame(1, Transaksi::count());
+    }
+
+    /**
+     * Metode yang benar-benar dinonaktifkan (sementara ada metode aktif lain)
+     * hilang dari kotak Kasir, jadi server pun menolaknya.
+     */
+    public function test_metode_nonaktif_ditolak_saat_ada_metode_aktif_lain(): void
+    {
+        // Seed: tunai tetap aktif, transfer dinonaktifkan — tanpa INSERT duplikat.
+        MetodeBayar::where('kode', 'tunai')->update(['aktif' => true]);
+        MetodeBayar::where('kode', 'transfer')->update(['aktif' => false]);
+
+        $kasir = User::factory()->create();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 1]]),
+            'bayar' => 5000,
+            'metode_bayar' => 'transfer',
+        ])->assertStatus(422);
+
+        $this->assertSame(0, Transaksi::count());
     }
 
     public function test_stok_tidak_cukup_ditolak_dan_tidak_mengubah_apa_pun(): void

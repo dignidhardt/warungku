@@ -120,6 +120,38 @@ class Transaksi extends Model
     }
 
     /**
+     * Kode metode bayar yang DIIZINKAN server saat menyimpan transaksi.
+     *
+     * Sumbernya harus sama dengan kotak pilihan di Kasir, kalau tidak kasir
+     * bisa memilih metode yang tampil tetapi ditolak 422. Kotak Kasir
+     * menampilkan metode aktif; bila tabel ada tetapi SEMUA metode
+     * dinonaktifkan, kotak jatuh ke daftar statis — jadi validasi pun harus
+     * menerima daftar statis yang sama.
+     *
+     * @return array<int, string>
+     */
+    public static function kodeMetodeDiizinkan(): array
+    {
+        try {
+            $semua = MetodeBayar::query()->pluck('kode')->all();
+            $aktif = MetodeBayar::query()
+                ->where('aktif', true)
+                ->pluck('kode')
+                ->all();
+        } catch (\Throwable $e) {
+            return array_keys(self::metodeStatis());
+        }
+
+        // Tabel kosong total (belum di-seed) atau ada tetapi semua nonaktif:
+        // kotak Kasir memakai fallback statis, validasi ikut menerimanya.
+        if ($semua === [] || $aktif === []) {
+            return array_keys(self::metodeStatis());
+        }
+
+        return $aktif;
+    }
+
+    /**
      * @return array<string, string>
      */
     private static function metodeStatis(): array

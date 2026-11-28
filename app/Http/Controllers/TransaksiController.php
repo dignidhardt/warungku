@@ -75,6 +75,10 @@ class TransaksiController extends Controller
         }
 
         if ($daftar->isEmpty()) {
+            // Fallback HARUS sama dengan `Transaksi::kodeMetodeDiizinkan()`:
+            // kalau kotak menampilkan metode yang tidak diterima validasi,
+            // kasir memilihnya lalu ditolak 422. Empat metode dasar ini juga
+            // yang dipakai validasi saat tabel kosong/semua nonaktif.
             return [
                 [
                     'kode' => Transaksi::METODE_TUNAI,
@@ -93,6 +97,24 @@ class TransaksiController extends Controller
                     'gambar_url' => null,
                     'deskripsi' => null,
                     'is_default' => true,
+                ],
+                [
+                    'kode' => Transaksi::METODE_TRANSFER,
+                    'nama' => 'Transfer',
+                    'tipe' => MetodeBayar::TIPE_TUNAI,
+                    'gambar' => null,
+                    'gambar_url' => null,
+                    'deskripsi' => null,
+                    'is_default' => false,
+                ],
+                [
+                    'kode' => Transaksi::METODE_DEBIT,
+                    'nama' => 'Kartu debit',
+                    'tipe' => MetodeBayar::TIPE_TUNAI,
+                    'gambar' => null,
+                    'gambar_url' => null,
+                    'deskripsi' => null,
+                    'is_default' => false,
                 ],
             ];
         }
@@ -121,7 +143,7 @@ class TransaksiController extends Controller
         $request->validate([
             'keranjang' => ['required', 'string'],
             'bayar' => ['required', 'integer', 'min:0'],
-            'metode_bayar' => ['nullable', Rule::in(array_keys(Transaksi::daftarMetode()))],
+            'metode_bayar' => ['nullable', Rule::in(Transaksi::kodeMetodeDiizinkan())],
         ]);
 
         $items = json_decode($request->input('keranjang'), true);

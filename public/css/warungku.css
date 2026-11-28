@@ -1280,6 +1280,11 @@ table.tabel tfoot td {
     line-height: 1.5;
 }
 
+.qr-peringatan {
+    color: var(--merah);
+    font-weight: 600;
+}
+
 /* ---------- Laman Tutup Buku ---------- */
 
 /* PATOKAN STANDARISASI (P1): ukuran container Tutup Buku dipakai sebagai

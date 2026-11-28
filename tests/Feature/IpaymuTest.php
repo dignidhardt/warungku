@@ -215,6 +215,47 @@ class IpaymuTest extends TestCase
     }
 
     /**
+     * (c2) Nota QRIS Default membawa diskon PER BARIS dari snapshot draft,
+     * bukan diskon agregat. Nota tidak boleh menghitung diskon dua kali:
+     * grand total harus sama dengan tagihan gateway, dan detail_produk
+     * mencatat diskon tiap baris secara konsisten.
+     */
+    public function test_polling_paid_menyimpan_diskon_per_item_dari_snapshot(): void
+    {
+        $this->konfigurasiGateway();
+
+        Http::fake([
+            self::BASE.'/api/v2/transaction' => Http::response($this->responsStatus('berhasil'), 200),
+        ]);
+
+        $admin = $this->admin();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        // Snapshot: 2 x 5000 - 1500 = 8500 dibayar gateway.
+        $draft = $this->buatDraft($admin, $produk, 2, 1500);
+
+        $this->actingAs($admin)
+            ->getJson(route('transaksi.qris.status', $draft))
+            ->assertOk()
+            ->assertJson(['status' => 'paid']);
+
+        $trx = Transaksi::firstOrFail();
+
+        $this->assertSame(8500, $trx->grand_total, 'Grand total harus sama dengan tagihan gateway.');
+        $this->assertSame(1500, (int) $trx->diskon, 'Diskon nota = diskon item, tidak dobel.');
+        $this->assertSame(
+            1500,
+            (int) ($trx->items[0]['diskon'] ?? 0),
+            'Diskon per baris tersimpan di detail_produk.'
+        );
+        $this->assertSame(
+            8500,
+            (int) ($trx->items[0]['total'] ?? 0),
+            'Total per baris = subtotal - diskon.'
+        );
+    }
+
+    /**
      * (d) Polling paid dua kali tetap hanya satu transaksi (idempoten).
      */
     public function test_polling_paid_dua_kali_tetap_satu_transaksi(): void
@@ -495,9 +536,11 @@ class IpaymuTest extends TestCase
     /**
      * Draft manual: keranjang + jumlah hasil hitung server.
      */
-    private function buatDraft(User $admin, Stok $produk, int $qty): QrisOrder
+    private function buatDraft(User $admin, Stok $produk, int $qty, int $diskon = 0): QrisOrder
     {
-        $jumlah = (int) $produk->harga_jual * $qty;
+        $subtotal = (int) $produk->harga_jual * $qty;
+        $diskon = max(0, min($diskon, $subtotal));
+        $jumlah = $subtotal - $diskon;
 
         return QrisOrder::create([
             'nomor_draft' => 'QR-'.fake()->unique()->numerify('########'),
@@ -509,8 +552,8 @@ class IpaymuTest extends TestCase
                     'nama' => $produk->nama_produk,
                     'harga' => (int) $produk->harga_jual,
                     'qty' => $qty,
-                    'subtotal' => $jumlah,
-                    'diskon' => 0,
+                    'subtotal' => $subtotal,
+                    'diskon' => $diskon,
                     'total' => $jumlah,
                 ]],
             ],

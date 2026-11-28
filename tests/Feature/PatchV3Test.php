@@ -83,6 +83,7 @@ class PatchV3Test extends TestCase
             'master.metode-bayar' => 'Data Warung',
             'master.data-warung' => 'Data Warung',
             'stok.index' => 'Inventaris',
+            'stok.riwayat' => 'Inventaris',
             'pembelian.index' => 'Riwayat Pembelian',
             'keuangan.pemasukan' => 'Pemasukan',
             'keuangan.pengeluaran' => 'Pengeluaran',

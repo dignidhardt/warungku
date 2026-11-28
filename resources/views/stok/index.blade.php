@@ -94,7 +94,7 @@
                                 <div class="flex" style="justify-content:center; flex-wrap:wrap;">
                                     <a href="{{ route('stok.show', $item) }}" class="tombol kecil abu">Detail</a>
 
-                                    @if (auth()->user()->isAdmin())
+                                    @if (auth()->user()->isAdmin() || auth()->user()->isGudang())
                                         <button type="button" class="tombol kecil btn-restok"
                                                 data-mode="tambah"
                                                 data-url="{{ route('stok.tambah', $item) }}"
@@ -143,7 +143,7 @@
         </div>
     </div>
 
-    @if (auth()->user()->isAdmin())
+    @if (auth()->user()->isAdmin() || auth()->user()->isGudang())
         {{-- Popup restok: satu form dipakai untuk dua mode (tambah stok /
              sesuaikan stok). Aksi & field yang tampil diatur JavaScript. --}}
         <div class="modal-latar" id="modal-restok" hidden>

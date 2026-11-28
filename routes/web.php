@@ -29,7 +29,8 @@ use Illuminate\Support\Facades\Route;
 |
 | PEMISAHAN HAK AKSES:
 | - Kasir: kasir, riwayat, stok (lihat), laporan penjualan, tutup buku.
-| - Gudang: stok (kelola), pengeluaran, pembelian, supplier.
+| - Gudang: stok (kelola + tambah/sesuaikan barang masuk), pengeluaran,
+|   pembelian, supplier.
 | - Admin: retur, pemasukan, laba rugi, buku kas, master data, karyawan,
 |   pembatalan transaksi.
 | Alasan tutup buku boleh kasir: itu pekerjaan akhir shift, bukan wewenang
@@ -83,19 +84,20 @@ Route::middleware('auth')->group(function () {
 
     // ---------- Stok, Pembelian, Pengeluaran: admin + gudang ----------
     //
-    // Hak akses "Gudang": read/write Produk & Stok, Pembelian, Pengeluaran,
+    // Hak akses "Gudang": read/write Produk & Stok (termasuk tambah dan
+    // sesuaikan stok sebagai jalur barang masuk), Pembelian, Pengeluaran,
     // dan Supplier — sama seperti admin untuk menu-menu itu. Yang tetap
     // khusus admin saja: pemasukan, master data, retur, dan karyawan.
     Route::middleware(IsAdminOrGudang::class)->group(function () {
 
-        // ---------- Pembelian: riwayat + input dari Inventaris ----------
+        // ---------- Pembelian: riwayat (input lewat controller ini) ----------
         Route::get('/pembelian', [PembelianController::class, 'index'])->name('pembelian.index');
         Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
         Route::get('/pembelian/{pembelian}', [PembelianController::class, 'show'])->name('pembelian.show');
         Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])
             ->name('pembelian.batal');
 
-        // ---------- Pengeluaran (log + input dari Inventaris) ----------
+        // ---------- Pengeluaran (log + input di lamannya sendiri) ----------
         Route::get('/keuangan/pengeluaran', [KeuanganController::class, 'pengeluaran'])->name('keuangan.pengeluaran');
         Route::post('/stok/pengeluaran', [StokController::class, 'simpanPengeluaran'])
             ->name('stok.pengeluaran.simpan');
@@ -119,6 +121,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/stok/{stok}/edit', [StokController::class, 'edit'])->name('stok.edit');
         Route::put('/stok/{stok}', [StokController::class, 'update'])->name('stok.update');
         Route::delete('/stok/{stok}', [StokController::class, 'destroy'])->name('stok.destroy');
+
+        // Penyesuaian & penambahan stok (stok opname, barang datang). Jalur
+        // barang masuk untuk gudang sejak form Pembelian dihapus dari
+        // Inventaris.
+        Route::post('/stok/{stok}/sesuaikan', [StokController::class, 'sesuaikan'])->name('stok.sesuaikan');
+        Route::post('/stok/{stok}/tambah', [StokController::class, 'tambah'])->name('stok.tambah');
     });
 
     // ---------- Khusus admin ----------
@@ -203,10 +211,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/master/metode-bayar/{metodeBayar}', [MasterDataController::class, 'ubahMetodeBayar'])->name('master.metode-bayar.ubah');
         Route::post('/master/metode-bayar/{metodeBayar}/toggle', [MasterDataController::class, 'toggleMetodeBayar'])->name('master.metode-bayar.toggle');
         Route::delete('/master/metode-bayar/{metodeBayar}', [MasterDataController::class, 'hapusMetodeBayar'])->name('master.metode-bayar.hapus');
-
-        // Penyesuaian & penambahan stok (stok opname, barang datang)
-        Route::post('/stok/{stok}/sesuaikan', [StokController::class, 'sesuaikan'])->name('stok.sesuaikan');
-        Route::post('/stok/{stok}/tambah', [StokController::class, 'tambah'])->name('stok.tambah');
     });
 
     // Detail produk didaftarkan TERAKHIR agar tidak menelan /stok/create

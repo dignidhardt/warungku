@@ -515,7 +515,7 @@ class StokTest extends TestCase
         // dengan sidebar "Riwayat Pembelian".)
         $this->assertStringNotContainsString('Pembelian Barang', $html);
         $this->assertStringNotContainsString('Catat Pembelian Barang', $html);
-        $this->assertStringNotContainsString('_form-pembelian', $html);
+        $this->assertStringNotContainsString('Simpan Pembelian', $html);
         $this->assertStringNotContainsString('id="tambah-item"', $html);
 
         // Form pengeluaran & pemasukan pindah ke lamannya masing-masing.
@@ -542,6 +542,75 @@ class StokTest extends TestCase
 
         // Restok dari Inventaris: tambah & sesuaikan stok.
         $this->assertStringContainsString('btn-restok', $html);
+    }
+
+    public function test_gudang_bisa_menambah_dan_menyesuaikan_stok(): void
+    {
+        // Form Pembelian dihapus dari Inventaris; gudang butuh jalur barang
+        // masuk lewat tambah/sesuaikan stok.
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+        $produk = $this->produk(['stok' => 5]);
+
+        $this->actingAs($gudang)->post(route('stok.tambah', $produk), [
+            'jumlah' => 10,
+            'keterangan' => 'Kiriman supplier',
+        ])->assertRedirect();
+
+        $this->assertSame(15, $produk->refresh()->stok);
+        $this->assertDatabaseHas('stok_mutasis', [
+            'stok_id' => $produk->id,
+            'jenis' => StokMutasi::JENIS_MASUK,
+            'jumlah' => 10,
+            'stok_sesudah' => 15,
+        ]);
+
+        $this->actingAs($gudang)->post(route('stok.sesuaikan', $produk), [
+            'stok_baru' => 12,
+            'keterangan' => 'Rusak 3 pcs',
+        ])->assertRedirect();
+
+        $this->assertSame(12, $produk->refresh()->stok);
+        $this->assertDatabaseHas('stok_mutasis', [
+            'stok_id' => $produk->id,
+            'jenis' => StokMutasi::JENIS_PENYESUAIAN,
+            'jumlah' => 3,
+            'stok_sesudah' => 12,
+        ]);
+    }
+
+    public function test_kasir_tidak_bisa_menambah_atau_menyesuaikan_stok(): void
+    {
+        $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
+        $produk = $this->produk(['stok' => 5]);
+
+        // Middleware menolak dengan redirect ke beranda (pola yang sama
+        // dengan penolakan akses lain di aplikasi ini).
+        $this->actingAs($kasir)->post(route('stok.tambah', $produk), [
+            'jumlah' => 10,
+        ])->assertRedirect(route('home'));
+
+        $this->actingAs($kasir)->post(route('stok.sesuaikan', $produk), [
+            'stok_baru' => 1,
+            'keterangan' => 'Coba-coba',
+        ])->assertRedirect(route('home'));
+
+        $this->assertSame(5, $produk->refresh()->stok);
+        $this->assertSame(0, StokMutasi::where('stok_id', $produk->id)->count());
+    }
+
+    public function test_gudang_melihat_tombol_restok_di_inventaris(): void
+    {
+        $this->produk();
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $html = $this->actingAs($gudang)
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('btn-restok', $html);
+        $this->assertStringContainsString(route('stok.tambah', Stok::first()), $html);
+        $this->assertStringContainsString(route('stok.sesuaikan', Stok::first()), $html);
     }
 
     public function test_form_pengeluaran_dan_pemasukan_pindah_ke_lamannya(): void

@@ -232,21 +232,25 @@ class MasterDataController extends Controller
         $tabel = $kemasan ? 'satuan_kemisans' : 'satuans';
         $istilah = $kemasan ? 'Satuan jual' : 'Satuan beli';
 
+        // Normalisasi DULU, baru validasi unique. "karung" dan "Karung"
+        // adalah nama yang sama bagi warung, tapi Rule::unique membandingkan
+        // apa adanya (di SQLite case-sensitive): tanpa langkah ini varian
+        // huruf lolos validasi lalu gagal saat INSERT (500).
+        $this->normalisasiNama($request);
+
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:50',
                 Rule::unique($tabel, 'nama'),
-                // Huruf awal besar membuat "karung" dan "Karung" bentrok;
-                // validasi unique di atas sudah menangkap setelah normalisasi
-                // di bawah, jadi tidak perlu aturan tambahan.
             ],
         ], [
             'nama.unique' => "{$istilah} dengan nama ini sudah ada.",
             'nama.required' => 'Nama wajib diisi.',
+            'nama.max' => 'Nama terlalu panjang.',
         ]);
 
-        $model = $kemasan ? SatuanKemasan::create(['nama' => huruf_awal_besar($data['nama'])])
-            : Satuan::create(['nama' => huruf_awal_besar($data['nama'])]);
+        $model = $kemasan ? SatuanKemasan::create(['nama' => $data['nama']])
+            : Satuan::create(['nama' => $data['nama']]);
 
         return $this->jawab($request, $rute, "{$istilah} '{$model->nama}' berhasil ditambahkan.", [
             'item' => ['id' => $model->id, 'nama' => $model->nama],
@@ -262,6 +266,10 @@ class MasterDataController extends Controller
         $tabel = $kemasan ? 'satuan_kemisans' : 'satuans';
         $istilah = $kemasan ? 'Satuan jual' : 'Satuan beli';
 
+        // Sama seperti simpan: normalisasi dulu supaya unique membandingkan
+        // nilai yang benar-benar akan disimpan.
+        $this->normalisasiNama($request);
+
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:50',
@@ -270,9 +278,10 @@ class MasterDataController extends Controller
         ], [
             'nama.unique' => "{$istilah} dengan nama ini sudah ada.",
             'nama.required' => 'Nama wajib diisi.',
+            'nama.max' => 'Nama terlalu panjang.',
         ]);
 
-        $model->update(['nama' => huruf_awal_besar($data['nama'])]);
+        $model->update(['nama' => $data['nama']]);
 
         return $this->jawab($request, $rute, "{$istilah} '{$model->nama}' berhasil diperbarui.", [
             'item' => ['id' => $model->id, 'nama' => $model->nama],
@@ -318,14 +327,17 @@ class MasterDataController extends Controller
 
     public function simpanKategoriPengeluaran(Request $request)
     {
+        $this->normalisasiNama($request);
+
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pengeluarans', 'nama')],
         ], [
             'nama.unique' => 'Kategori pengeluaran ini sudah ada.',
+            'nama.max' => 'Nama terlalu panjang.',
         ]);
 
         $kategori = KategoriPengeluaran::create([
-            'nama' => huruf_awal_besar($data['nama']),
+            'nama' => $data['nama'],
             // Prive bukan pilihan bebas: hanya kategori bernama "prive".
             'adalah_prive' => strtolower($data['nama']) === 'prive',
         ]);
@@ -337,6 +349,8 @@ class MasterDataController extends Controller
 
     public function ubahKategoriPengeluaran(Request $request, KategoriPengeluaran $kategoriPengeluaran)
     {
+        $this->normalisasiNama($request);
+
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:60',
@@ -344,10 +358,11 @@ class MasterDataController extends Controller
             ],
         ], [
             'nama.unique' => 'Kategori pengeluaran ini sudah ada.',
+            'nama.max' => 'Nama terlalu panjang.',
         ]);
 
         $kategoriPengeluaran->update([
-            'nama' => huruf_awal_besar($data['nama']),
+            'nama' => $data['nama'],
             'adalah_prive' => strtolower($data['nama']) === 'prive',
         ]);
 
@@ -390,13 +405,16 @@ class MasterDataController extends Controller
 
     public function simpanKategoriPemasukan(Request $request)
     {
+        $this->normalisasiNama($request);
+
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pemasukans', 'nama')],
         ], [
             'nama.unique' => 'Kategori pemasukan ini sudah ada.',
+            'nama.max' => 'Nama terlalu panjang.',
         ]);
 
-        $kategori = KategoriPemasukan::create(['nama' => huruf_awal_besar($data['nama'])]);
+        $kategori = KategoriPemasukan::create(['nama' => $data['nama']]);
 
         return $this->jawab($request, 'master.kategori-pemasukan', "Kategori pemasukan '{$kategori->nama}' berhasil ditambahkan.", [
             'item' => ['id' => $kategori->id, 'nama' => $kategori->nama, 'prive' => false],
@@ -405,6 +423,8 @@ class MasterDataController extends Controller
 
     public function ubahKategoriPemasukan(Request $request, KategoriPemasukan $kategoriPemasukan)
     {
+        $this->normalisasiNama($request);
+
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:60',
@@ -412,9 +432,10 @@ class MasterDataController extends Controller
             ],
         ], [
             'nama.unique' => 'Kategori pemasukan ini sudah ada.',
+            'nama.max' => 'Nama terlalu panjang.',
         ]);
 
-        $kategoriPemasukan->update(['nama' => huruf_awal_besar($data['nama'])]);
+        $kategoriPemasukan->update(['nama' => $data['nama']]);
 
         return $this->jawab($request, 'master.kategori-pemasukan', "Kategori pemasukan '{$kategoriPemasukan->nama}' berhasil diperbarui.", [
             'item' => ['id' => $kategoriPemasukan->id, 'nama' => $kategoriPemasukan->nama, 'prive' => false],
@@ -636,6 +657,19 @@ class MasterDataController extends Controller
     {
         if ($path !== null && $path !== '') {
             Storage::disk('public')->delete($path);
+        }
+    }
+
+    /**
+     * Tulis ulang input `nama` dengan bentuk normalnya (huruf awal besar)
+     * sebelum validasi, supaya aturan unique membandingkan nilai yang
+     * benar-benar akan disimpan dan varian huruf dijawab 422 yang ramah,
+     * bukan 500 dari pelanggaran unique index.
+     */
+    private function normalisasiNama(Request $request): void
+    {
+        if ($request->filled('nama') && is_string($request->input('nama'))) {
+            $request->merge(['nama' => huruf_awal_besar($request->input('nama'))]);
         }
     }
 

@@ -67,7 +67,7 @@
                         </td>
                         <td class="kolom-edit">
                             <input type="text" class="input-inline" value="{{ $item->nama }}"
-                                   maxlength="60" aria-label="Ubah nama {{ $item->nama }}">
+                                   maxlength="50" aria-label="Ubah nama {{ $item->nama }}">
                         </td>
                         <td class="tengah kolom-hapus">
                             <button type="button" class="tombol-minus" aria-label="Hapus {{ $item->nama }}"
@@ -109,9 +109,45 @@
     const ruteSimpan = tabel.dataset.simpan;
     const ruteUbah = tabel.dataset.ubah;
     const ruteHapus = tabel.dataset.hapus;
-    const maksPanjang = 60;
+    const maksPanjang = 50;
 
     let timerNotif = null;
+
+    /* Baris yang sedang menyimpan/menghapus. Dipakai supaya Enter
+       berulang (auto-repeat) atau klik minus berkali-kali tidak
+       mengirim request dobel: satu baris hanya boleh punya satu
+       permintaan berjalan pada satu waktu. */
+    const sedangKirim = new WeakSet();
+
+    function kunciBaris(baris) {
+        sedangKirim.add(baris);
+        baris.querySelectorAll('input, button').forEach(function (el) {
+            el.disabled = true;
+        });
+    }
+
+    function bukaBaris(baris) {
+        sedangKirim.delete(baris);
+        baris.querySelectorAll('input, button').forEach(function (el) {
+            el.disabled = false;
+        });
+    }
+
+    /* Disable sempat memblur input; kembalikan fokus ke input baris itu
+       (kolom Edit, atau input baris baru) supaya pengguna bisa langsung
+       mengetik lagi. Tidak melakukan apa-apa bila baris sudah dilepas. */
+    function fokusBaris(baris) {
+        if (!baris.isConnected) {
+            return;
+        }
+
+        const input = baris.querySelector('.kolom-edit .input-inline')
+            || baris.querySelector('.input-baru');
+
+        if (input) {
+            input.focus();
+        }
+    }
 
     function pesan(teks, galat) {
         if (!kotakNotif) {
@@ -167,6 +203,13 @@
         e.preventDefault();
 
         const baris = e.target.closest('tr');
+
+        // Satu baris = satu permintaan. Auto-repeat/Enter dobel diabaikan
+        // selama permintaan sebelumnya belum selesai.
+        if (sedangKirim.has(baris)) {
+            return;
+        }
+
         const id = baris.dataset.id;
         const nilai = e.target.value.trim();
 
@@ -174,6 +217,8 @@
             pesan('Nama tidak boleh kosong.', true);
             return;
         }
+
+        kunciBaris(baris);
 
         try {
             const hasil = await kirim('PUT', ruteUbah.replace('__ID__', id), { nama: nilai });
@@ -197,6 +242,9 @@
             pesan(hasil.message);
         } catch (galat) {
             pesan(galat.message, true);
+        } finally {
+            bukaBaris(baris);
+            fokusBaris(baris);
         }
     });
 
@@ -207,7 +255,21 @@
         }
 
         const baris = e.target.closest('tr');
+
+        if (e.target.classList.contains('batal-baru')) {
+            baris.remove();
+            return;
+        }
+
+        // Cegah DELETE dobel: klik kedua diabaikan selama request pertama
+        // belum selesai.
+        if (sedangKirim.has(baris)) {
+            return;
+        }
+
         const id = baris.dataset.id;
+
+        kunciBaris(baris);
 
         try {
             const hasil = await kirim('DELETE', ruteHapus.replace('__ID__', id), {});
@@ -215,6 +277,8 @@
             pesan(hasil.message);
         } catch (galat) {
             pesan(galat.message, true);
+        } finally {
+            bukaBaris(baris);
         }
     });
 
@@ -252,16 +316,24 @@
         e.preventDefault();
 
         const input = e.target;
+        const baris = input.closest('tr');
         const nilai = input.value.trim();
+
+        // Auto-repeat Enter di baris baru bisa membuat dua POST; selama
+        // baris ini masih terkirim, Enter berikutnya diabaikan.
+        if (sedangKirim.has(baris)) {
+            return;
+        }
 
         if (nilai === '') {
             pesan('Nama tidak boleh kosong.', true);
             return;
         }
 
+        kunciBaris(baris);
+
         try {
             const hasil = await kirim('POST', ruteSimpan, { nama: nilai });
-            const baris = input.closest('tr');
 
             baris.dataset.id = hasil.item.id;
             baris.classList.remove('baris-baru');
@@ -282,19 +354,13 @@
             }
             const inputEdit = baris.querySelector('.input-inline');
             inputEdit.value = hasil.item.nama;
-            inputEdit.focus();
             pesan(hasil.message);
         } catch (galat) {
             pesan(galat.message, true);
+        } finally {
+            bukaBaris(baris);
+            fokusBaris(baris);
         }
-    });
-
-    isi.addEventListener('click', function (e) {
-        if (!e.target.classList.contains('batal-baru')) {
-            return;
-        }
-
-        e.target.closest('tr').remove();
     });
 })();
 </script>

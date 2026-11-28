@@ -107,12 +107,20 @@ class SupplierController extends Controller
 
         abort_unless(in_array($field, self::KOLOM_FIELD, true), 422, 'Kolom tidak dikenal.');
 
+        // Nama dinormalisasi sebelum validasi supaya aturan unique
+        // membandingkan nilai yang akan disimpan ("toko a" vs "Toko A"
+        // adalah supplier yang sama), bukan 500 dari unique index.
+        if ($field === 'nama' && is_string($request->input('value'))) {
+            $request->merge(['value' => huruf_awal_besar($request->input('value'))]);
+        }
+
         $data = $request->validate([
             'value' => $this->aturanField($field, $supplier->id),
         ], [
             'value.required' => 'Nilai tidak boleh kosong.',
             'value.unique' => 'Supplier dengan nama ini sudah ada.',
             'value.max' => 'Nilai terlalu panjang.',
+            'value.email' => 'Format email tidak valid.',
         ]);
 
         $nilai = $data['value'] ?? null;

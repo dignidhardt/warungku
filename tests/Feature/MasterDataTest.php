@@ -170,10 +170,19 @@ class MasterDataTest extends TestCase
 
     public function test_satuan_ganda_ditolak(): void
     {
-        $this->buatSatuan('pcs');
+        $this->buatSatuan('Karton');
 
-        $this->actingAs($this->admin())->post(route('master.satuan-beli.simpan'), ['nama' => 'pcs'])
+        // Duplikat persis.
+        $this->actingAs($this->admin())->post(route('master.satuan-beli.simpan'), ['nama' => 'Karton'])
             ->assertSessionHasErrors('nama');
+
+        // Varian huruf juga duplikat: "karton" dinormalisasi jadi "Karton"
+        // sebelum dicek, jadi ditolak dengan 422 yang ramah (bukan 500 dari
+        // unique index).
+        $this->actingAs($this->admin())->post(route('master.satuan-beli.simpan'), ['nama' => 'karton'])
+            ->assertSessionHasErrors('nama');
+
+        $this->assertSame(1, Satuan::count());
     }
 
     public function test_simpan_satuan_via_ajax_mengembalikan_json(): void
@@ -208,6 +217,21 @@ class MasterDataTest extends TestCase
         // header kolom "Aksi".
         $this->assertStringNotContainsString('>Aksi<', $html);
         $this->assertStringNotContainsString('+ Tambah', $html);
+    }
+
+    public function test_aksi_legacy_simpan_satuan_tipe_kemasan_masuk_ke_satuan_jual(): void
+    {
+        // Aksi lama `master.satuan.simpan` masih dipakai klien lama: `tipe`
+        // menentukan tabelnya, dan jawabannya langsung ke laman barunya.
+        $this->actingAs($this->admin())
+            ->post(route('master.satuan.simpan'), [
+                'nama' => 'dus',
+                'tipe' => 'kemasan',
+            ])
+            ->assertRedirect(route('master.satuan-jual'));
+
+        $this->assertDatabaseHas('satuan_kemisans', ['nama' => 'Dus']);
+        $this->assertDatabaseMissing('satuans', ['nama' => 'Dus']);
     }
 
     public function test_ubah_satuan_via_ajax_mengganti_nama(): void

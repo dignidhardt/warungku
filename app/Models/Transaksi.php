@@ -132,9 +132,30 @@ class Transaksi extends Model
         ];
     }
 
+    /**
+     * Label metode bayar untuk nota LAMA.
+     *
+     * `daftarMetode()` hanya berisi metode aktif (untuk pilihan di Kasir),
+     * sehingga metode yang dinonaktifkan admin akan jatuh ke `ucfirst(kode)`
+     * ("Kartu debit" -> "Kartu-debit"). Di sini nama dicari dari SELURUH baris
+     * metode_bayars (tanpa filter aktif) lebih dulu, baru fallback ke
+     * `ucfirst(kode)` bila metodenya sudah benar-benar dihapus.
+     */
     public function getLabelMetodeAttribute(): string
     {
-        return self::daftarMetode()[$this->metode_bayar] ?? ucfirst((string) $this->metode_bayar);
+        $kode = (string) $this->metode_bayar;
+
+        try {
+            $nama = MetodeBayar::query()->where('kode', $kode)->value('nama');
+        } catch (\Throwable $e) {
+            $nama = null;
+        }
+
+        if (is_string($nama) && $nama !== '') {
+            return $nama;
+        }
+
+        return self::daftarMetode()[$kode] ?? ucfirst($kode);
     }
 
     /**

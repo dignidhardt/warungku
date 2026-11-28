@@ -8,8 +8,10 @@ use App\Models\Stok;
 use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -95,6 +97,9 @@ class IpaymuTest extends TestCase
 
     /**
      * (a) Header signature/va/timestamp terkirim dengan nilai yang benar.
+     *
+     * Signature disamakan dengan signature.php KSB:
+     * HMAC(sha256, "POST:VA:sha256(body):API_KEY", API_KEY).
      */
     public function test_signature_headers_terkirim_benar(): void
     {
@@ -118,7 +123,8 @@ class IpaymuTest extends TestCase
             $body = $req->body();
             $header = $req->header('signature')[0] ?? '';
 
-            $harapan = hash_hmac('sha256', hash('sha256', $body), 'rahasia-uji');
+            $stringToSign = 'POST:1179001234567890:'.strtolower(hash('sha256', $body)).':rahasia-uji';
+            $harapan = hash_hmac('sha256', $stringToSign, 'rahasia-uji');
 
             return $req->url() === self::BASE.'/api/v2/payment/direct'
                 && ($req->header('va')[0] ?? '') === '1179001234567890'
@@ -131,9 +137,9 @@ class IpaymuTest extends TestCase
     }
 
     /**
-     * (b) Buat QRIS sukses menyimpan draft + qris_url.
+     * (b) Buat QRIS sukses menyimpan draft + payload EMV terpisah dari URL.
      */
-    public function test_buat_qris_sukses_menyimpan_draft_dan_qris_url(): void
+    public function test_buat_qris_sukses_menyimpan_draft_dan_qris_payload(): void
     {
         $this->konfigurasiGateway();
 
@@ -154,6 +160,9 @@ class IpaymuTest extends TestCase
         $response->assertJson([
             'success' => true,
             'jumlah' => 13000,
+            // Payload EMV (PaymentNo) diprioritaskan untuk render QR.
+            'qris_payload' => 'QR-ABC',
+            'qris_image_url' => 'https://sandbox.ipaymu.test/qris/QR-ABC',
         ]);
 
         $draftId = $response->json('draft_id');
@@ -163,6 +172,8 @@ class IpaymuTest extends TestCase
         $this->assertSame(13000, $draft->jumlah);
         $this->assertSame('qris', $draft->metode_kode);
         $this->assertNotNull($draft->ipaymu_ref);
+        // Payload EMV terpisah dari URL halaman bayar.
+        $this->assertSame('QR-ABC', $draft->qris_payload);
         $this->assertSame('https://sandbox.ipaymu.test/qris/QR-ABC', $draft->qris_url);
 
         // Belum ada transaksi sungguhan sebelum pembayaran lunas.
@@ -234,6 +245,254 @@ class IpaymuTest extends TestCase
     }
 
     /**
+     * F1: gateway tak terjangkau di store() → 503 terkendali, draft GAGAL,
+     * bukan fatal 500.
+     */
+    public function test_store_gateway_tak_terjangkau_menandai_gagal_dan_503(): void
+    {
+        $this->konfigurasiGateway();
+
+        Http::fake(function () {
+            throw new ConnectionException('Connection timed out');
+        });
+
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        $this->actingAs($admin)->postJson(route('transaksi.qris'), [
+            'keranjang' => [['id' => $produk->id, 'qty' => 1]],
+            'metode' => 'qris',
+        ])->assertStatus(503)->assertJson(['success' => false]);
+
+        $this->assertSame(1, QrisOrder::count());
+        $this->assertSame(QrisOrder::STATUS_GAGAL, QrisOrder::firstOrFail()->status);
+        $this->assertSame(0, Transaksi::count());
+    }
+
+    /**
+     * F1: gateway tak terjangkau saat polling status() → 503 terkendali,
+     * draft tetap pending agar bisa dicoba lagi.
+     */
+    public function test_polling_gateway_tak_terjangkau_503_dan_tetap_pending(): void
+    {
+        $this->konfigurasiGateway();
+
+        Http::fake(function () {
+            throw new ConnectionException('Connection timed out');
+        });
+
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        $draft = $this->buatDraft($admin, $produk, 1);
+
+        $this->actingAs($admin)
+            ->getJson(route('transaksi.qris.status', $draft))
+            ->assertStatus(503)
+            ->assertJson(['status' => 'pending']);
+
+        $this->assertSame(QrisOrder::STATUS_PENDING, $draft->refresh()->status);
+        $this->assertSame(0, Transaksi::count());
+    }
+
+    /**
+     * F2: harga DB berubah sejak draft dibuat → nominal nota tidak boleh beda
+     * dari yang dibayar; draft ditandai gagal, tanpa nota.
+     */
+    public function test_polling_paid_tolak_bila_nominal_berubah(): void
+    {
+        $this->konfigurasiGateway();
+
+        Http::fake([
+            self::BASE.'/api/v2/transaction' => Http::response($this->responsStatus('berhasil'), 200),
+        ]);
+
+        $admin = $this->admin();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        // Draft dibuat saat harga 5000 (qty 2 => 10000).
+        $draft = $this->buatDraft($admin, $produk, 2);
+
+        // Harga berubah setelah draft, sebelum lunas.
+        $produk->update(['harga_jual' => 6000]);
+
+        $this->actingAs($admin)
+            ->getJson(route('transaksi.qris.status', $draft))
+            ->assertStatus(422)
+            ->assertJson(['status' => 'gagal']);
+
+        $this->assertSame(0, Transaksi::count(), 'Nota tidak boleh dibuat dengan nominal berbeda.');
+        $this->assertSame(QrisOrder::STATUS_GAGAL, $draft->refresh()->status);
+        $this->assertSame(10, $produk->refresh()->stok, 'Stok tidak boleh berkurang.');
+    }
+
+    /**
+     * F3: store() menolak sejak awal bila qty melebihi stok; tidak ada draft.
+     */
+    public function test_store_menolak_bila_stok_kurang(): void
+    {
+        $this->konfigurasiGateway();
+        Http::fake();
+
+        $admin = $this->admin();
+        $produk = $this->produk(['stok' => 2]);
+
+        $this->actingAs($admin)->postJson(route('transaksi.qris'), [
+            'keranjang' => [['id' => $produk->id, 'qty' => 5]],
+            'metode' => 'qris',
+        ])->assertStatus(422)->assertJson(['success' => false]);
+
+        $this->assertSame(0, QrisOrder::count(), 'Draft tidak boleh dibuat saat stok kurang.');
+        Http::assertNothingSent();
+    }
+
+    /**
+     * F3: stok habis saat lunas → draft gagal dengan alasan stok, tanpa nota
+     * parsial.
+     */
+    public function test_polling_paid_gagal_bila_stok_kurang_saat_lunas(): void
+    {
+        $this->konfigurasiGateway();
+
+        Http::fake([
+            self::BASE.'/api/v2/transaction' => Http::response($this->responsStatus('berhasil'), 200),
+        ]);
+
+        $admin = $this->admin();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        $draft = $this->buatDraft($admin, $produk, 4);
+
+        // Stok terkuras setelah draft dibuat.
+        $produk->update(['stok' => 1]);
+
+        $this->actingAs($admin)
+            ->getJson(route('transaksi.qris.status', $draft))
+            ->assertStatus(422)
+            ->assertJson(['status' => 'gagal'])
+            ->assertJsonStructure(['status', 'alasan']);
+
+        $this->assertSame(0, Transaksi::count(), 'Tidak boleh membuat nota parsial.');
+        $this->assertSame(QrisOrder::STATUS_GAGAL, $draft->refresh()->status);
+        $this->assertSame(1, $produk->refresh()->stok, 'Stok tidak berubah.');
+
+        // Alasan tersimpan: polling ulang tetap menjelaskan kegagalannya.
+        $this->actingAs($admin)
+            ->getJson(route('transaksi.qris.status', $draft))
+            ->assertOk()
+            ->assertJson(['status' => 'gagal'])
+            ->assertJsonStructure(['status', 'alasan']);
+    }
+
+    /**
+     * F5: diskon item melebihi subtotal → total tidak negatif (clamp).
+     */
+    public function test_diskon_melebihi_subtotal_ter_clamp(): void
+    {
+        $this->konfigurasiGateway();
+
+        Http::fake([
+            self::BASE.'/api/v2/payment/direct' => Http::response($this->responsQris(), 200),
+        ]);
+
+        $admin = $this->admin();
+        $produk = $this->produk(['harga_jual' => 5000]);
+
+        // Diskon 99.999 jauh melebihi subtotal 5.000 => jumlah 0 ditolak,
+        // jadi pakai dua item: satu ter-clamp penuh, satu normal.
+        $produk2 = $this->produk(['harga_jual' => 3000, 'nama_produk' => 'Teh QRIS']);
+
+        $response = $this->actingAs($admin)->postJson(route('transaksi.qris'), [
+            'keranjang' => [
+                ['id' => $produk->id, 'qty' => 1, 'diskon' => 99999],
+                ['id' => $produk2->id, 'qty' => 1, 'diskon' => 0],
+            ],
+            'metode' => 'qris',
+        ])->assertOk();
+
+        // Item 1: 5000 - clamp(99999 -> 5000) = 0; item 2: 3000 => total 3000.
+        $response->assertJson(['success' => true, 'jumlah' => 3000]);
+
+        $draft = QrisOrder::findOrFail($response->json('draft_id'));
+        $this->assertSame(3000, $draft->jumlah);
+        $this->assertSame(5000, $draft->keranjang['items'][0]['diskon'], 'Diskon di-clamp ke subtotal.');
+        $this->assertSame(0, $draft->keranjang['items'][0]['total'], 'Total item tidak negatif.');
+    }
+
+    /**
+     * F6: label metode transaksi lama tetap nama aslinya meski metode
+     * dinonaktifkan (tidak jatuh ke ucfirst(kode)); daftarMetode() tetap
+     * hanya berisi metode aktif.
+     */
+    public function test_label_metode_transaksi_lama_tetap_nama_asli_saat_nonaktif(): void
+    {
+        MetodeBayar::create([
+            'nama' => 'Kartu Debit',
+            'kode' => 'kartu-debit',
+            'tipe' => MetodeBayar::TIPE_TUNAI,
+            'aktif' => false,
+        ]);
+
+        $trx = Transaksi::create([
+            'nomor_transaksi' => 'TRX-LABEL-1',
+            'detail_produk' => [],
+            'diskon' => 0,
+            'grand_total' => 0,
+            'bayar' => 0,
+            'kembali' => 0,
+            'metode_bayar' => 'kartu-debit',
+        ]);
+
+        $this->assertSame('Kartu Debit', $trx->label_metode);
+        $this->assertArrayNotHasKey('kartu-debit', Transaksi::daftarMetode());
+    }
+
+    /**
+     * F7: modal edit menampilkan gambar tersimpan (data-gambar) dan checkbox
+     * "Hapus gambar"; endpoint update mengosongkan kolom gambar bila dicentang.
+     */
+    public function test_edit_metode_bisa_menghapus_gambar_tersimpan(): void
+    {
+        Storage::fake('public');
+
+        MetodeBayar::firstOrCreate(
+            ['kode' => 'qris'],
+            ['nama' => 'QRIS (Default)', 'tipe' => MetodeBayar::TIPE_QRIS, 'aktif' => true, 'is_default' => true]
+        );
+
+        $admin = $this->admin();
+
+        $metode = MetodeBayar::create([
+            'nama' => 'QRIS Bank',
+            'kode' => 'qris-bank',
+            'tipe' => MetodeBayar::TIPE_QRIS,
+            'aktif' => true,
+            'gambar' => 'metode-bayar/qris-bank.png',
+        ]);
+        Storage::disk('public')->put($metode->gambar, 'x');
+
+        // Halaman menampilkan thumbnail tersimpan + checkbox hapus.
+        $this->actingAs($admin)
+            ->get(route('master.metode-bayar'))
+            ->assertOk()
+            ->assertSee('data-gambar="'.asset('storage/'.$metode->gambar).'"', false)
+            ->assertSee('name="hapus_gambar"', false)
+            ->assertSee('Hapus gambar');
+
+        // Update dengan checkbox hapus -> kolom gambar null, file terhapus.
+        $this->actingAs($admin)
+            ->put(route('master.metode-bayar.ubah', $metode), [
+                'nama' => 'QRIS Bank',
+                'tipe' => MetodeBayar::TIPE_QRIS,
+                'hapus_gambar' => '1',
+            ])
+            ->assertRedirect(route('master.metode-bayar'));
+
+        $this->assertNull($metode->refresh()->gambar);
+        Storage::disk('public')->assertMissing('metode-bayar/qris-bank.png');
+    }
+
+    /**
      * Draft manual: keranjang + jumlah hasil hitung server.
      */
     private function buatDraft(User $admin, Stok $produk, int $qty): QrisOrder
@@ -256,6 +515,7 @@ class IpaymuTest extends TestCase
                 ]],
             ],
             'ipaymu_ref' => 'WRK-TEST-'.$produk->id,
+            'qris_payload' => 'QRIS-PAYLOAD-'.$produk->id,
             'qris_url' => 'https://sandbox.ipaymu.test/qris/'.$produk->id,
             'status' => QrisOrder::STATUS_PENDING,
             'user_id' => $admin->id,

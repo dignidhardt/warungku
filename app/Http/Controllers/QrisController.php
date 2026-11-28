@@ -9,6 +9,7 @@ use App\Models\Transaksi;
 use App\Models\User;
 use App\Services\IpaymuService;
 use App\Services\TransaksiService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -90,6 +91,16 @@ class QrisController extends Controller
             ], 422);
         }
 
+        // Tolak lebih awal bila stok tidak mencukupi: QRIS jangan sampai
+        // dibayar untuk barang yang tidak bisa diserahkan (uang masuk tanpa
+        // nota). Dicek lagi saat lunas karena stok bisa berubah selama jeda.
+        if (($alasanStok = $this->alasanStokKurang($baris)) !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => $alasanStok,
+            ], 422);
+        }
+
         $draft = QrisOrder::create([
             'nomor_draft' => 'QR-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
             'metode_kode' => $metode->kode,
@@ -104,8 +115,30 @@ class QrisController extends Controller
                 'reference_id' => $draft->nomor_draft,
                 'comments' => 'Pembayaran '.config('warungku.nama_toko', 'Warungku'),
             ]);
-        } catch (RuntimeException $e) {
-            $draft->update(['status' => QrisOrder::STATUS_GAGAL]);
+        } catch (ConnectionException $e) {
+            // Gateway tak terjangkau: draft tidak akan pernah bisa dibayar,
+            // jadi tandai gagal (dengan alasan untuk polling ulang) dan balas
+            // 503 terkendali — bukan fatal 500.
+            $keranjang = $draft->keranjang;
+            $keranjang['alasan_gagal'] = 'Tidak dapat menghubungi payment gateway.';
+
+            $draft->update([
+                'status' => QrisOrder::STATUS_GAGAL,
+                'keranjang' => $keranjang,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak dapat menghubungi payment gateway. Coba lagi.',
+            ], 503);
+        } catch (\Throwable $e) {
+            $keranjang = $draft->keranjang;
+            $keranjang['alasan_gagal'] = $e->getMessage();
+
+            $draft->update([
+                'status' => QrisOrder::STATUS_GAGAL,
+                'keranjang' => $keranjang,
+            ]);
 
             return response()->json([
                 'success' => false,
@@ -115,13 +148,17 @@ class QrisController extends Controller
 
         $draft->update([
             'ipaymu_ref' => $hasil['reference_id'],
-            'qris_url' => $hasil['qris_url'],
+            'qris_payload' => $hasil['qris_payload'],
+            'qris_url' => $hasil['qris_image_url'],
         ]);
 
+        // Payload EMV diutamakan: itulah yang dirender menjadi QR yang bisa
+        // dipindai. qris_image_url hanya pendamping bila gateway memberinya.
         return response()->json([
             'success' => true,
             'draft_id' => $draft->id,
-            'qris_url' => $draft->qris_url,
+            'qris_payload' => $draft->qris_payload,
+            'qris_image_url' => $draft->qris_url,
             'jumlah' => $draft->jumlah,
         ]);
     }
@@ -143,7 +180,13 @@ class QrisController extends Controller
         }
 
         if (in_array($draft->status, [QrisOrder::STATUS_GAGAL, QrisOrder::STATUS_EXPIRED], true)) {
-            return response()->json(['status' => 'gagal']);
+            $alasan = $draft->keranjang['alasan_gagal'] ?? null;
+
+            return response()->json(
+                is_string($alasan) && $alasan !== ''
+                    ? ['status' => 'gagal', 'alasan' => $alasan]
+                    : ['status' => 'gagal']
+            );
         }
 
         if (! $ipaymu->terkonfigurasi()) {
@@ -152,7 +195,15 @@ class QrisController extends Controller
 
         try {
             $status = $ipaymu->cekStatus((string) ($draft->ipaymu_ref ?: $draft->nomor_draft));
-        } catch (RuntimeException $e) {
+        } catch (ConnectionException $e) {
+            // Gateway tak terjangkau: jangan fatal 500, biarkan pending supaya
+            // polling berikutnya bisa mencoba lagi.
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak dapat menghubungi payment gateway. Coba lagi.',
+                'status' => 'pending',
+            ], 503);
+        } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
@@ -172,8 +223,10 @@ class QrisController extends Controller
 
         // Lunas: kunci baris draft supaya dua polling bersamaan tidak
         // membuat dua transaksi untuk pembayaran yang sama.
+        $alasanGagal = null;
+
         try {
-            $hasil = DB::transaction(function () use ($draft, $transaksi) {
+            $hasil = DB::transaction(function () use ($draft, $transaksi, &$alasanGagal) {
                 $terkunci = QrisOrder::whereKey($draft->id)->lockForUpdate()->first();
 
                 // Polling lain sudah memproses baris ini lebih dulu.
@@ -181,19 +234,75 @@ class QrisController extends Controller
                     return $terkunci;
                 }
 
-                $items = collect($terkunci->keranjang['items'] ?? [])
-                    ->map(fn ($baris) => ['id' => (int) ($baris['id'] ?? 0), 'qty' => (int) ($baris['qty'] ?? 0)])
-                    ->all();
+                $baris = collect($terkunci->keranjang['items'] ?? [])->values()->all();
 
-                $diskon = (int) collect($terkunci->keranjang['items'] ?? [])->sum('diskon');
+                $items = array_map(
+                    fn ($b) => ['id' => (int) ($b['id'] ?? 0), 'qty' => (int) ($b['qty'] ?? 0)],
+                    $baris
+                );
+
+                $diskon = (int) collect($baris)->sum('diskon');
+                $tagihan = (int) $terkunci->jumlah;
+
+                // Snapshot harga saat order harus konsisten dengan tagihan yang
+                // dibayar gateway. Kalau tidak, draft sudah rusak sejak dibuat.
+                // Baris lama mungkin belum punya kunci `total`, jadi dihitung
+                // ulang dari harga x qty - diskon yang tersimpan.
+                $totalSnapshot = (int) collect($baris)->sum(function ($b) {
+                    if (array_key_exists('total', $b)) {
+                        return (int) $b['total'];
+                    }
+
+                    return (int) ($b['harga'] ?? 0) * (int) ($b['qty'] ?? 0) - (int) ($b['diskon'] ?? 0);
+                });
+
+                if ($totalSnapshot !== $tagihan) {
+                    $alasanGagal = 'Data draft QRIS tidak konsisten (snapshot Rp '
+                        .number_format($totalSnapshot, 0, ',', '.')
+                        .' vs tagihan Rp '.number_format($tagihan, 0, ',', '.')
+                        .'). Nota tidak dibuat; periksa pembayaran secara manual.';
+
+                    throw new RuntimeException($alasanGagal);
+                }
+
+                // Stok kurang saat lunas: tandai gagal dengan alasan jelas,
+                // JANGAN buat nota parsial (uang sudah masuk lewat gateway,
+                // kasir perlu menindaklanjuti secara manual).
+                if (($alasan = $this->alasanStokKurang($baris, true)) !== null) {
+                    $alasanGagal = $alasan;
+
+                    throw new RuntimeException($alasan);
+                }
+
+                // Nominal nota WAJIB sama dengan yang dibayar gateway. Nota
+                // dibuat oleh TransaksiService yang membaca harga DB terkini,
+                // jadi harga tiap baris snapshot harus MASIH sama dengan DB.
+                // Kalau berubah, tolak dengan status gagal terkendali daripada
+                // membuat nota bernominal beda.
+                if (($alasan = $this->alasanHargaBerubah($baris, $tagihan)) !== null) {
+                    $alasanGagal = $alasan;
+
+                    throw new RuntimeException($alasanGagal);
+                }
 
                 $nota = $transaksi->simpanPenjualan(
                     $items,
-                    (int) $terkunci->jumlah,
+                    $tagihan,
                     $terkunci->kasir,
                     $diskon,
                     $terkunci->metode_kode ?: Transaksi::METODE_QRIS
                 );
+
+                // Pagar terakhir: nota yang terbentuk WAJIB bernominal sama
+                // dengan yang dibayar gateway. Bila tidak, batalkan seluruh
+                // transaksi DB (stok ikut kembali) dan laporkan gagal.
+                if ((int) $nota->grand_total !== $tagihan) {
+                    $alasanGagal = 'Nominal nota (Rp '.number_format((int) $nota->grand_total, 0, ',', '.')
+                        .') tidak sama dengan pembayaran QRIS (Rp '.number_format($tagihan, 0, ',', '.')
+                        .'). Nota dibatalkan; periksa pembayaran secara manual.';
+
+                    throw new RuntimeException($alasanGagal);
+                }
 
                 $keranjang = $terkunci->keranjang;
                 $keranjang['transaksi'] = [
@@ -209,10 +318,26 @@ class QrisController extends Controller
 
                 return $terkunci->refresh();
             });
-        } catch (RuntimeException $e) {
-            // Pembayaran sudah lunas tetapi transaksi gagal dibuat (mis.
-            // stok habis). Jangan tandai gagal: biarkan draft pending supaya
-            // bisa dicoba lagi setelah stok diperbaiki.
+        } catch (\Throwable $e) {
+            if ($alasanGagal !== null) {
+                // Pembayaran lunas tetapi nota tidak boleh dibuat: tutup draft
+                // supaya polling berikutnya tidak mengulang percobaan. Alasan
+                // disimpan agar polling ulang tetap menjelaskan kegagalannya.
+                $keranjang = $draft->keranjang;
+                $keranjang['alasan_gagal'] = $alasanGagal;
+
+                $draft->update([
+                    'status' => QrisOrder::STATUS_GAGAL,
+                    'keranjang' => $keranjang,
+                ]);
+
+                return response()->json([
+                    'status' => 'gagal',
+                    'alasan' => $alasanGagal,
+                ], 422);
+            }
+
+            // Gangguan tak terduga: biarkan pending supaya bisa dicoba lagi.
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
@@ -324,5 +449,107 @@ class QrisController extends Controller
         }
 
         return [$baris, $jumlah];
+    }
+
+    /**
+     * Kecukupan stok untuk snapshot keranjang.
+     *
+     * Qty produk yang sama digabung dulu (dua baris 3 pcs tidak boleh lolos
+     * bila stok hanya 4). Dipakai dua kali: dini di store() sebelum draft
+     * dibuat, dan lagi saat lunas (dengan $kunci=true) karena stok bisa
+     * berubah selama pembeli memindai QR.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @return string|null alasan penolakan, atau null bila stok cukup
+     */
+    private function alasanStokKurang(array $baris, bool $kunci = false): ?string
+    {
+        $butuh = [];
+
+        foreach ($baris as $item) {
+            $id = (int) ($item['id'] ?? 0);
+            $qty = (int) ($item['qty'] ?? 0);
+
+            if ($id < 1 || $qty < 1) {
+                return 'Data keranjang tidak valid.';
+            }
+
+            $butuh[$id] = ($butuh[$id] ?? 0) + $qty;
+        }
+
+        if ($butuh === []) {
+            return 'Keranjang masih kosong.';
+        }
+
+        $query = Stok::whereIn('id', array_keys($butuh));
+
+        if ($kunci) {
+            $query->lockForUpdate();
+        }
+
+        $produk = $query->get()->keyBy('id');
+
+        foreach ($butuh as $id => $qty) {
+            $item = $produk->get($id);
+
+            if (! $item) {
+                return 'Produk pada keranjang sudah tidak tersedia.';
+            }
+
+            if ((int) $item->stok < $qty) {
+                return "Stok '{$item->nama_produk}' tidak mencukupi. Sisa: ".$item->labelStok($item->stok).'.';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Pastikan harga snapshot keranjang masih sama dengan harga DB terkini.
+     *
+     * TransaksiService membaca harga DB, jadi nominal nota akan sama dengan
+     * yang dibayar gateway HANYA bila harga tiap baris tidak berubah sejak
+     * draft dibuat. Null bila semua cocok; selain itu alasan penolakan.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     */
+    private function alasanHargaBerubah(array $baris, int $tagihan): ?string
+    {
+        $ids = array_values(array_unique(array_map(fn ($b) => (int) ($b['id'] ?? 0), $baris)));
+        $produk = Stok::whereIn('id', $ids)->get()->keyBy('id');
+
+        $hargaBerubah = false;
+
+        foreach ($baris as $b) {
+            $p = $produk->get((int) ($b['id'] ?? 0));
+
+            if (! $p) {
+                return 'Produk pada keranjang QRIS sudah tidak tersedia.';
+            }
+
+            if ((int) $p->harga_jual !== (int) ($b['harga'] ?? 0)) {
+                $hargaBerubah = true;
+            }
+        }
+
+        if (! $hargaBerubah) {
+            return null;
+        }
+
+        // Bandingkan total DB terkini dengan tagihan agar pesannya informatif.
+        $hitung = 0;
+        $diskonTotal = (int) collect($baris)->sum('diskon');
+
+        foreach ($baris as $b) {
+            $p = $produk->get((int) $b['id']);
+            $hitung += (int) $p->harga_jual * (int) $b['qty'];
+        }
+
+        $hitung = max(0, $hitung - max(0, min($diskonTotal, $hitung)));
+
+        return 'Harga barang berubah sejak QRIS dibuat (tagihan Rp '
+            .number_format($tagihan, 0, ',', '.')
+            .' vs hitungan sekarang Rp '.number_format($hitung, 0, ',', '.')
+            .'). Nota tidak dibuat; periksa pembayaran secara manual.';
     }
 }

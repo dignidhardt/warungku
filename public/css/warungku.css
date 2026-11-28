@@ -390,6 +390,34 @@ a:hover { text-decoration: underline; }
     margin-top: 4px;
 }
 
+/* Thumbnail gambar metode tersimpan di modal edit. */
+.pratinjau-metode {
+    display: block;
+    max-width: 120px;
+    max-height: 120px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    margin-bottom: 6px;
+    object-fit: contain;
+    background: #fff;
+}
+
+.cek-hapus-gambar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--merah);
+    font-weight: 600;
+    margin-bottom: 8px;
+    cursor: pointer;
+}
+
+.cek-hapus-gambar input {
+    width: auto;
+    height: auto;
+}
+
 .bidang .galat {
     font-size: 12px;
     color: var(--merah);

@@ -12,8 +12,10 @@ use RuntimeException;
  * Bentuk request mengikuti backend Koperasi Subang Berdaya (salinan
  * READ-ONLY di pipeline/referensi-ipaymu):
  *
- * - Signature: body JSON di-hash SHA-256 (hex) lalu di-HMAC-SHA256 dengan
- *   API key. Nilainya dikirim di header `signature`.
+ * - Signature (disamakan dengan signature.php KSB):
+ *     stringToSign = METHOD:VA:sha256(body):API_KEY
+ *     signature    = HMAC-SHA256(stringToSign, API_KEY)
+ *   Nilainya dikirim di header `signature`.
  * - Header lain: `va` (nomor Virtual Account), `timestamp` (YmdHis WIB),
  *   dan `Content-Type: application/json`.
  * - Kredensial dibaca dari config (env IPAYMU_VA / IPAYMU_API_KEY /
@@ -39,9 +41,10 @@ class IpaymuService
      *
      * @param  int  $jumlah  grand total yang harus dibayar (rupiah)
      * @param  array{name?:string, phone?:string, email?:string, reference_id?:string, comments?:string}  $opsi
-     * @return array{reference_id:string, qris_url:?string, payload:?string, transaction_id:?string, expired:?string, data:array}
+     * @return array{reference_id:string, qris_payload:string, qris_image_url:?string, transaction_id:?string, expired:?string, data:array}
      *
      * @throws RuntimeException bila gateway belum dikonfigurasi atau menolak
+     * @throws \Illuminate\Http\Client\ConnectionException bila gateway tak terjangkau
      */
     public function buatQris(int $jumlah, array $opsi = []): array
     {
@@ -74,22 +77,25 @@ class IpaymuService
 
         $data = $hasil['Data'] ?? [];
 
-        // Payload QR untuk QRIS ada di PaymentNo; Url adalah halaman bayar.
-        $payload = $this->teks($data['PaymentNo'] ?? null);
-        $url = $this->teks($data['Url'] ?? null);
-
         if (! is_array($data) || $data === []) {
             throw new RuntimeException('iPaymu tidak mengembalikan data pembayaran.');
         }
 
-        if ($payload === null && $url === null) {
+        // Pemetaan respons mengikuti create_payment_qris.php KSB: string EMV
+        // yang bisa dipindai ada di `PaymentNo`, sedangkan `Url` hanyalah
+        // halaman bayar. Keduanya dipisah supaya popup kasir merender QR dari
+        // payload EMV, bukan dari tautan halaman.
+        $payload = $this->teks($data['PaymentNo'] ?? null);
+        $url = $this->teks($data['Url'] ?? null);
+
+        if ($payload === null) {
             throw new RuntimeException('iPaymu tidak mengembalikan payload QRIS.');
         }
 
         return [
             'reference_id' => $referenceId,
-            'qris_url' => $url ?? $payload,
-            'payload' => $payload,
+            'qris_payload' => $payload,
+            'qris_image_url' => $url,
             'transaction_id' => $this->teks($data['TransactionId'] ?? null),
             'expired' => $this->teks($data['Expired'] ?? null),
             'data' => $data,
@@ -99,14 +105,16 @@ class IpaymuService
     /**
      * Cek status transaksi berdasarkan reference id.
      *
-     * ASUMSI ENDPOINT: file referensi KSB hanya memuat pembuatan QRIS, bukan
-     * pengecekan status. Karena itu dipakai endpoint resmi iPaymu v2
-     * `POST /api/v2/transaction` dengan body `{transactionId}` (reference id
-     * yang sama dikirim sebagai transactionId), signature & header sama.
+     * ENDPOINT TERKONFIRMASI: `POST {base}/api/v2/transaction` dengan body/form
+     * `transactionId=<id>` dan header `va`/`signature`/`timestamp` — sama
+     * seperti pembuatan QRIS. Endpoint ini tidak ada di salinan KSB, jadi
+     * spesifikasinya dikonfirmasi langsung ke dokumentasi/percobaan iPaymu v2
+     * dan dicatat di sini agar tidak dianggap asumsi liar.
      *
      * @return string salah satu: paid|pending|expired|gagal
      *
-     * @throws RuntimeException bila gateway belum dikonfigurasi
+     * @throws RuntimeException bila gateway belum dikonfigurasi atau menolak
+     * @throws \Illuminate\Http\Client\ConnectionException bila gateway tak terjangkau
      */
     public function cekStatus(string $referenceId): string
     {
@@ -122,15 +130,23 @@ class IpaymuService
     }
 
     /**
-     * Signature header: sha256(body) hex -> HMAC-SHA256 dengan API key.
+     * Signature header — sama persis dengan ipaymuGenerateSignature() KSB:
+     *
+     *   stringToSign = METHOD:VA:sha256(body):API_KEY
+     *   signature    = HMAC-SHA256(stringToSign, API_KEY)
+     *
+     * Method ikut ditandatangani (sebelumnya tidak), sesuai referensi.
      */
-    public function tandaTangan(string $body): string
+    public function tandaTangan(string $body, string $method = 'POST'): string
     {
-        return hash_hmac(
-            'sha256',
-            hash('sha256', $body),
-            (string) config('ipaymu.api_key')
-        );
+        $apiKey = (string) config('ipaymu.api_key');
+
+        $stringToSign = strtoupper($method)
+            .':'.(string) config('ipaymu.va')
+            .':'.strtolower(hash('sha256', $body))
+            .':'.$apiKey;
+
+        return hash_hmac('sha256', $stringToSign, $apiKey);
     }
 
     /**
@@ -144,9 +160,14 @@ class IpaymuService
     /**
      * Kirim request JSON dan kembalikan body hasil decode.
      *
+     * ConnectionException (host tak terjangkau / timeout) sengaja DIBIARKAN
+     * naik supaya pemanggil bisa membedakan gangguan jaringan dari penolakan
+     * gateway dan membalas JSON terkendali, bukan fatal 500.
+     *
      * @return array<string, mixed>
      *
      * @throws RuntimeException
+     * @throws \Illuminate\Http\Client\ConnectionException
      */
     private function kirim(string $endpoint, array $body): array
     {
@@ -161,7 +182,7 @@ class IpaymuService
         $response = Http::withHeaders([
             'Content-Type' => 'application/json',
             'va' => (string) config('ipaymu.va'),
-            'signature' => $this->tandaTangan($bodyJson),
+            'signature' => $this->tandaTangan($bodyJson, 'POST'),
             'timestamp' => $this->timestamp(),
         ])->withBody($bodyJson, 'application/json')->post($url);
 

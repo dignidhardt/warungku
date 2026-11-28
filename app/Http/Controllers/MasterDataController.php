@@ -422,6 +422,10 @@ class MasterDataController extends Controller
         if ($gambarBaru !== null) {
             $this->hapusGambar($metodeBayar->gambar);
             $perubahan['gambar'] = $gambarBaru;
+        } elseif ($request->boolean('hapus_gambar')) {
+            // Checkbox "Hapus gambar" di modal edit: kosongkan kolom gambar.
+            $this->hapusGambar($metodeBayar->gambar);
+            $perubahan['gambar'] = null;
         }
 
         $metodeBayar->update($perubahan);
@@ -487,6 +491,7 @@ class MasterDataController extends Controller
             'tipe' => ['nullable', Rule::in([MetodeBayar::TIPE_TUNAI, MetodeBayar::TIPE_QRIS])],
             'deskripsi' => ['nullable', 'string', 'max:255'],
             'gambar' => ['nullable', 'image', 'max:2048'],
+            'hapus_gambar' => ['nullable', 'boolean'],
         ];
 
         // Kolom kode tidak tampil di UI. Bila tetap dikirim (mis. klien lama),

@@ -68,6 +68,7 @@
                                                 data-nama="{{ $item->nama }}"
                                                 data-tipe="{{ $item->tipe }}"
                                                 data-deskripsi="{{ $item->deskripsi }}"
+                                                data-gambar="{{ $item->gambar ? asset('storage/'.$item->gambar) : '' }}"
                                                 data-ubah="{{ route('master.metode-bayar.ubah', $item) }}">
                                             Edit
                                         </button>
@@ -124,8 +125,17 @@
 
                 <div class="bidang" id="bidang-gambar">
                     <label for="metode-gambar">Unggah gambar QRIS</label>
+
+                    <div id="gambar-tersimpan" hidden>
+                        <img id="pratinjau-gambar" src="" alt="Gambar QRIS tersimpan" class="pratinjau-metode">
+                        <label class="cek-hapus-gambar">
+                            <input type="checkbox" id="metode-hapus-gambar" name="hapus_gambar" value="1">
+                            Hapus gambar
+                        </label>
+                    </div>
+
                     <input type="file" id="metode-gambar" name="gambar" accept="image/*">
-                    <div class="bantuan">Gambar QRIS yang dipindai pembeli. Maksimal 2MB.</div>
+                    <div class="bantuan">Gambar QRIS yang dipindai pembeli. Maksimal 2MB. Unggah gambar baru untuk mengganti.</div>
                 </div>
 
                 <div class="bidang">
@@ -157,6 +167,9 @@
     const inputGambar = document.getElementById('metode-gambar');
     const bidangGambar = document.getElementById('bidang-gambar');
     const metodeMethod = document.getElementById('metode-method');
+    const gambarTersimpan = document.getElementById('gambar-tersimpan');
+    const pratinjauGambar = document.getElementById('pratinjau-gambar');
+    const hapusGambar = document.getElementById('metode-hapus-gambar');
 
     const urlTambah = @json(route('master.metode-bayar.simpan'));
 
@@ -169,7 +182,20 @@
         bidangGambar.hidden = !qris;
         if (!qris) {
             inputGambar.value = '';
+            hapusGambar.checked = false;
         }
+    };
+
+    // Tampilkan thumbnail gambar tersimpan (mode edit) atau sembunyikan.
+    const aturGambarTersimpan = function (url) {
+        if (url) {
+            pratinjauGambar.src = url;
+            gambarTersimpan.hidden = false;
+        } else {
+            pratinjauGambar.removeAttribute('src');
+            gambarTersimpan.hidden = true;
+        }
+        hapusGambar.checked = false;
     };
 
     const buka = function (mode) {
@@ -184,6 +210,7 @@
         modal.hidden = true;
         form.reset();
         inputTipe.value = 'tunai';
+        aturGambarTersimpan('');
         aturGambar();
     };
 
@@ -194,6 +221,7 @@
         inputNama.value = '';
         inputTipe.value = 'tunai';
         inputDeskripsi.value = '';
+        aturGambarTersimpan('');
         aturGambar();
         buka('tambah');
     });
@@ -206,6 +234,7 @@
             inputNama.value = tombol.dataset.nama || '';
             inputTipe.value = tombol.dataset.tipe || 'tunai';
             inputDeskripsi.value = tombol.dataset.deskripsi || '';
+            aturGambarTersimpan(tombol.dataset.gambar || '');
             aturGambar();
             buka('edit');
         });

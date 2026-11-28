@@ -10,6 +10,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Baris ini dibuat saat kasir menekan Simpan dengan metode QRIS Default.
  * Transaksi baru dibuat ketika iPaymu menyatakan lunas (lihat QrisController).
+ *
+ * Bentuk `keranjang`:
+ *   ['items' => [...], 'transaksi' => ['id','nomor','struk_url'],
+ *    'alasan_gagal' => string]
+ * `alasan_gagal` ikut disimpan supaya polling ulang tetap menjelaskan
+ * kenapa nota tidak dibuat (mis. stok kurang / harga berubah).
  */
 class QrisOrder extends Model
 {
@@ -29,6 +35,7 @@ class QrisOrder extends Model
         'jumlah',
         'keranjang',
         'ipaymu_ref',
+        'qris_payload',
         'qris_url',
         'status',
         'user_id',

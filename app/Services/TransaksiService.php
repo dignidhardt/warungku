@@ -97,7 +97,9 @@ class TransaksiService
                     'id' => $produk->id,
                     'nama' => $produk->nama_produk,
                     'barcode' => $produk->barcode,
-                    'satuan' => $produk->satuan,
+                    // Satuan ikut di-snapshot supaya struk lama tetap terbaca
+                    // walau satuan di master data dihapus/diubah namanya.
+                    'satuan' => $produk->nama_satuan,
                     'harga' => $produk->harga_jual,
                     // Harga beli disimpan per nota supaya laba historis tidak
                     // berubah ketika harga beli produk diperbarui nanti.

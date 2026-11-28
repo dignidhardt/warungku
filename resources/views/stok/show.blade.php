@@ -23,7 +23,7 @@
     <div class="baris-statistik">
         <div class="statistik {{ $produk->stok <= 0 ? 'merah' : ($produk->status_stok === 'menipis' ? 'kuning' : 'hijau') }}">
             <div class="label">Stok Saat Ini</div>
-            <div class="nilai">{{ $produk->stok }} <span class="satuan">{{ $produk->satuan }}</span></div>
+            <div class="nilai">{{ $produk->stok }} <span class="satuan">{{ $produk->nama_satuan }}</span></div>
         </div>
         <div class="statistik">
             <div class="label">Harga Beli</div>
@@ -52,7 +52,7 @@
             <div class="label">Satuan Kemasan</div>
             <div class="nilai kecil">
                 @if ($produk->punya_kemasan)
-                    1 {{ $produk->satuan_kemasan }} = {{ $produk->isi_kemasan }} {{ $produk->satuan }}
+                    1 {{ $produk->nama_satuan_kemasan }} = {{ $produk->isi_kemasan }} {{ $produk->nama_satuan }}
                 @else
                     —
                 @endif
@@ -60,7 +60,7 @@
         </div>
         <div class="statistik">
             <div class="label">Batas Stok Menipis</div>
-            <div class="nilai">{{ $produk->stok_minimal }} <span class="satuan">{{ $produk->satuan }}</span></div>
+            <div class="nilai">{{ $produk->stok_minimal }} <span class="satuan">{{ $produk->nama_satuan }}</span></div>
         </div>
     </div>
 

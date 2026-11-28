@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Supplier barang dagangan.
+ * Supplier barang dagangan (tampil sebagai "Pemasok" di UI).
  *
  * Setiap produk punya satu supplier. Supplier ini yang dipakai otomatis
  * di form Pembelian, jadi kasir tidak perlu mengetik nama supplier lagi.
@@ -18,6 +18,7 @@ class Supplier extends Model
     protected $fillable = [
         'nama',
         'kode',
+        'email',
         'telepon',
         'alamat',
     ];

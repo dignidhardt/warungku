@@ -43,8 +43,8 @@ class MasterDataTest extends TestCase
 
         foreach ([
             'master.kategori',
-            'master.satuan',
-            'master.satuan-kemasan',
+            'master.satuan-jual',
+            'master.satuan-beli',
             'master.supplier',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
@@ -61,7 +61,8 @@ class MasterDataTest extends TestCase
 
         foreach ([
             'master.kategori',
-            'master.satuan',
+            'master.satuan-jual',
+            'master.satuan-beli',
             'master.supplier',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
@@ -69,11 +70,16 @@ class MasterDataTest extends TestCase
             $this->actingAs($admin)->get(route($rute))->assertOk();
         }
 
-        // Rute lama satuan kemasan tetap hidup sebagai redirect 302.
+        // Rute lama tetap hidup sebagai redirect 302 ke Satuan Jual.
+        $this->actingAs($admin)
+            ->get(route('master.satuan'))
+            ->assertStatus(302)
+            ->assertRedirect(route('master.satuan-jual'));
+
         $this->actingAs($admin)
             ->get(route('master.satuan-kemasan'))
             ->assertStatus(302)
-            ->assertRedirect(route('master.satuan'));
+            ->assertRedirect(route('master.satuan-jual'));
     }
 
     /* ---------------- Kategori ---------------- */
@@ -131,30 +137,101 @@ class MasterDataTest extends TestCase
         ])->assertSessionHasErrors('nama');
     }
 
-    /* ---------------- Satuan & Satuan Kemasan ---------------- */
+    /* ---------------- Satuan Jual & Satuan Beli ---------------- */
 
-    public function test_admin_bisa_menambah_satuan_dan_satuan_kemasan(): void
+    public function test_laman_satuan_jual_dan_beli_terpisah_dengan_judul_sendiri(): void
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin)->post(route('master.satuan.simpan'), ['nama' => 'karton'])
-            ->assertRedirect(route('master.satuan'));
+        $this->actingAs($admin)
+            ->get(route('master.satuan-jual'))
+            ->assertOk()
+            ->assertSee('<h2>Satuan Jual</h2>', false);
 
-        $this->actingAs($admin)->post(route('master.satuan.simpan'), [
-            'nama' => 'palet',
-            'tipe' => 'kemasan',
-        ])->assertRedirect(route('master.satuan'));
+        $this->actingAs($admin)
+            ->get(route('master.satuan-beli'))
+            ->assertOk()
+            ->assertSee('<h2>Satuan Beli</h2>', false);
+    }
 
-        $this->assertDatabaseHas('satuans', ['nama' => 'karton']);
-        $this->assertDatabaseHas('satuan_kemisans', ['nama' => 'palet']);
+    public function test_admin_bisa_menambah_satuan_jual_dan_satuan_beli(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('master.satuan-beli.simpan'), ['nama' => 'karton'])
+            ->assertRedirect(route('master.satuan-beli'));
+
+        $this->actingAs($admin)->post(route('master.satuan-jual.simpan'), ['nama' => 'palet'])
+            ->assertRedirect(route('master.satuan-jual'));
+
+        $this->assertDatabaseHas('satuans', ['nama' => 'Karton']);
+        $this->assertDatabaseHas('satuan_kemisans', ['nama' => 'Palet']);
     }
 
     public function test_satuan_ganda_ditolak(): void
     {
         $this->buatSatuan('pcs');
 
-        $this->actingAs($this->admin())->post(route('master.satuan.simpan'), ['nama' => 'pcs'])
+        $this->actingAs($this->admin())->post(route('master.satuan-beli.simpan'), ['nama' => 'pcs'])
             ->assertSessionHasErrors('nama');
+    }
+
+    public function test_simpan_satuan_via_ajax_mengembalikan_json(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->postJson(route('master.satuan-beli.simpan'), ['nama' => 'lusin'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('item.nama', 'Lusin');
+    }
+
+    public function test_tabel_satuan_memakai_no_edit_minus_dan_tambah_baris(): void
+    {
+        $this->buatSatuan('pcs');
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.satuan-beli'))
+            ->assertOk()
+            ->getContent();
+
+        // Kolom No. (ID), input inline untuk Edit, tombol minus Hapus,
+        // tombol (＋) di bawah daftar, dan search bar.
+        $this->assertStringContainsString('No.', $html);
+        $this->assertStringContainsString('input-inline', $html);
+        $this->assertStringContainsString('tombol-minus', $html);
+        $this->assertStringContainsString('tambah-baris', $html);
+        $this->assertStringContainsString('name="cari"', $html);
+
+        // Kontrol lama harus hilang: tidak ada tombol "Tambah" teks maupun
+        // header kolom "Aksi".
+        $this->assertStringNotContainsString('>Aksi<', $html);
+        $this->assertStringNotContainsString('+ Tambah', $html);
+    }
+
+    public function test_ubah_satuan_via_ajax_mengganti_nama(): void
+    {
+        $satuan = $this->buatSatuan('pcs');
+
+        $this->actingAs($this->admin())
+            ->putJson(route('master.satuan-beli.ubah', $satuan->id), ['nama' => 'buah'])
+            ->assertOk()
+            ->assertJsonPath('item.nama', 'Buah');
+
+        $this->assertSame('Buah', $satuan->refresh()->nama);
+    }
+
+    public function test_hapus_satuan_via_ajax_tanpa_konfirmasi(): void
+    {
+        $satuan = $this->buatSatuan('pcs');
+
+        $this->actingAs($this->admin())
+            ->deleteJson(route('master.satuan-beli.hapus', $satuan->id))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('satuans', ['id' => $satuan->id]);
     }
 
     /* ---------------- Kategori keuangan ---------------- */
@@ -183,6 +260,59 @@ class MasterDataTest extends TestCase
         ])->assertRedirect(route('master.kategori-pemasukan'));
 
         $this->assertDatabaseHas('kategori_pemasukans', ['nama' => 'Penjualan']);
+    }
+
+    public function test_kategori_keuangan_memakai_kontrol_tabel_inline(): void
+    {
+        $this->buatKategoriPengeluaran('Transportasi');
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.kategori-pengeluaran'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('No.', $html);
+        $this->assertStringContainsString('input-inline', $html);
+        $this->assertStringContainsString('tombol-minus', $html);
+        $this->assertStringContainsString('tambah-baris', $html);
+        $this->assertStringContainsString('name="cari"', $html);
+
+        $this->assertStringNotContainsString('>Aksi<', $html);
+        $this->assertStringNotContainsString('+ Tambah', $html);
+    }
+
+    public function test_kategori_keuangan_bisa_ditambah_diubah_dihapus_via_ajax(): void
+    {
+        $admin = $this->admin();
+
+        $id = $this->actingAs($admin)
+            ->postJson(route('master.kategori-pemasukan.simpan'), ['nama' => 'modal'])
+            ->assertOk()
+            ->assertJsonPath('item.nama', 'Modal')
+            ->json('item.id');
+
+        $this->actingAs($admin)
+            ->putJson(route('master.kategori-pemasukan.ubah', $id), ['nama' => 'modal awal'])
+            ->assertOk()
+            ->assertJsonPath('item.nama', 'Modal Awal');
+
+        $this->actingAs($admin)
+            ->deleteJson(route('master.kategori-pemasukan.hapus', $id))
+            ->assertOk();
+
+        $this->assertDatabaseMissing('kategori_pemasukans', ['id' => $id]);
+    }
+
+    public function test_kategori_pengeluaran_prive_ditandai_di_tabel(): void
+    {
+        $this->buatKategoriPengeluaran('Prive', true);
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.kategori-pengeluaran'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('Prive', $html);
     }
 
     public function test_menghapus_kategori_pengeluaran_tidak_menghapus_pengeluaran(): void
@@ -243,6 +373,134 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($this->admin())->post(route('master.supplier.store'), ['nama' => 'Toko Besar'])
             ->assertSessionHasErrors('nama');
+    }
+
+    public function test_supplier_email_gmail_disimpan(): void
+    {
+        $this->actingAs($this->admin())->post(route('master.supplier.store'), [
+            'nama' => 'Toko Gmail',
+            'email' => 'tokogmail@gmail.com',
+        ])->assertRedirect(route('master.supplier'));
+
+        $this->assertDatabaseHas('suppliers', [
+            'nama' => 'Toko Gmail',
+            'email' => 'tokogmail@gmail.com',
+        ]);
+    }
+
+    public function test_supplier_email_selain_gmail_ditolak(): void
+    {
+        $this->actingAs($this->admin())->post(route('master.supplier.store'), [
+            'nama' => 'Toko Yahoo',
+            'email' => 'toko@yahoo.com',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('suppliers', ['nama' => 'Toko Yahoo']);
+    }
+
+    public function test_supplier_email_format_salah_ditolak(): void
+    {
+        $this->actingAs($this->admin())->post(route('master.supplier.store'), [
+            'nama' => 'Toko Rusak',
+            'email' => 'bukan-email',
+        ])->assertSessionHasErrors('email');
+    }
+
+    public function test_supplier_tanpa_email_tetap_boleh(): void
+    {
+        $this->actingAs($this->admin())->post(route('master.supplier.store'), [
+            'nama' => 'Toko Tanpa Email',
+        ])->assertRedirect(route('master.supplier'));
+
+        $this->assertDatabaseHas('suppliers', [
+            'nama' => 'Toko Tanpa Email',
+            'email' => null,
+        ]);
+    }
+
+    public function test_laman_pemasok_menampilkan_kolom_email_dan_tombol_pena(): void
+    {
+        $this->buatSupplier('Toko Besar');
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.supplier'))
+            ->assertOk()
+            ->getContent();
+
+        // Email tampil di antara Nama dan Telepon.
+        $posNama = strpos($html, '>Nama<');
+        $posEmail = strpos($html, '>Email<');
+        $posTelepon = strpos($html, '>Telepon<');
+
+        $this->assertNotFalse($posEmail);
+        $this->assertTrue($posNama < $posEmail && $posEmail < $posTelepon);
+
+        // Tombol pena per field menggantikan tombol "Ubah" baris.
+        $this->assertStringContainsString('tombol-pena', $html);
+        $this->assertStringNotContainsString('>Ubah</a>', $html);
+    }
+
+    public function test_edit_per_field_supplier_mengubah_satu_kolom_saja(): void
+    {
+        $supplier = $this->buatSupplier('Toko Besar');
+        $supplier->update(['telepon' => '0812-1111-2222', 'alamat' => 'Pasar Lama']);
+
+        $this->actingAs($this->admin())
+            ->putJson(route('master.supplier.field', $supplier), [
+                'field' => 'email',
+                'value' => 'tokobesar@gmail.com',
+            ])
+            ->assertOk()
+            ->assertJsonPath('value', 'tokobesar@gmail.com');
+
+        $supplier->refresh();
+        $this->assertSame('tokobesar@gmail.com', $supplier->email);
+        // Kolom lain tidak tersentuh.
+        $this->assertSame('0812-1111-2222', $supplier->telepon);
+        $this->assertSame('Pasar Lama', $supplier->alamat);
+    }
+
+    public function test_edit_per_field_supplier_email_selain_gmail_ditolak(): void
+    {
+        $supplier = $this->buatSupplier('Toko Besar');
+
+        $this->actingAs($this->admin())
+            ->putJson(route('master.supplier.field', $supplier), [
+                'field' => 'email',
+                'value' => 'toko@yahoo.com',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('value');
+
+        $this->assertNull($supplier->refresh()->email);
+    }
+
+    public function test_edit_per_field_nama_supplier_harus_unik(): void
+    {
+        $this->buatSupplier('Toko A');
+        $supplierB = $this->buatSupplier('Toko B');
+
+        $this->actingAs($this->admin())
+            ->putJson(route('master.supplier.field', $supplierB), [
+                'field' => 'nama',
+                'value' => 'Toko A',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('value');
+
+        $this->assertSame('Toko B', $supplierB->refresh()->nama);
+    }
+
+    public function test_edit_per_field_menolak_kolom_tidak_dikenal(): void
+    {
+        $supplier = $this->buatSupplier('Toko Besar');
+
+        $this->actingAs($this->admin())
+            ->putJson(route('master.supplier.field', $supplier), [
+                'field' => 'kode',
+                'value' => 'SUP-999',
+            ])
+            ->assertStatus(422);
     }
 
     public function test_menghapus_supplier_tidak_menghapus_produk(): void

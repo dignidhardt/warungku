@@ -126,14 +126,13 @@ class PatchFixTest extends TestCase
             'nama' => 'makanan ringan',
         ])->assertRedirect(route('master.kategori'));
 
-        $this->actingAs($admin)->post(route('master.satuan.simpan'), [
+        $this->actingAs($admin)->post(route('master.satuan-beli.simpan'), [
             'nama' => 'botol',
-        ])->assertRedirect(route('master.satuan'));
+        ])->assertRedirect(route('master.satuan-beli'));
 
-        $this->actingAs($admin)->post(route('master.satuan.simpan'), [
+        $this->actingAs($admin)->post(route('master.satuan-jual.simpan'), [
             'nama' => 'dus',
-            'tipe' => 'kemasan',
-        ])->assertRedirect(route('master.satuan'));
+        ])->assertRedirect(route('master.satuan-jual'));
 
         $this->actingAs($admin)->post(route('master.supplier.store'), [
             'nama' => 'toko adi',
@@ -151,9 +150,9 @@ class PatchFixTest extends TestCase
 
         $satuan = $this->buatSatuan('pcs');
 
-        $this->actingAs($admin)->put(route('master.satuan.ubah', $satuan), [
+        $this->actingAs($admin)->put(route('master.satuan-beli.ubah', $satuan->id), [
             'nama' => 'lusin',
-        ])->assertRedirect(route('master.satuan'));
+        ])->assertRedirect(route('master.satuan-beli'));
 
         $this->assertSame('Lusin', $satuan->refresh()->nama);
     }
@@ -187,8 +186,8 @@ class PatchFixTest extends TestCase
             'keuangan.pemasukan',
             'users.index',
             'master.kategori',
-            'master.satuan',
-            'master.satuan-kemasan',
+            'master.satuan-jual',
+            'master.satuan-beli',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
         ] as $rute) {
@@ -208,7 +207,7 @@ class PatchFixTest extends TestCase
         $this->actingAs($gudang)->post(route('stok.store'), [
             'barcode' => 'GUD-1',
             'nama_produk' => 'Tanpa Kategori',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'harga_beli' => 1000,
             'harga_jual' => 2000,
             'stok' => 1,

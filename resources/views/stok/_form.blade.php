@@ -70,28 +70,30 @@
 
     <div class="baris-form">
         <div class="bidang">
-            <label for="satuan">Satuan</label>
+            <label for="satuan">Satuan Beli</label>
             <select id="satuan" name="satuan" required>
                 <option value="">— pilih satuan —</option>
                 @foreach ($daftarSatuan as $s)
-                    <option value="{{ $s }}" @selected(old('satuan', $produk->satuan) === $s)>{{ $s }}</option>
+                    <option value="{{ $s->id }}"
+                            @selected((int) old('satuan', $produk->satuan_id) === $s->id)>{{ $s->nama }}</option>
                 @endforeach
             </select>
             <div class="bantuan">
-                <a href="{{ route('master.satuan') }}" target="_blank">Kelola daftar satuan</a>
+                <a href="{{ route('master.satuan-beli') }}" target="_blank">Kelola daftar satuan beli</a>
             </div>
         </div>
 
         <div class="bidang">
-            <label for="satuan_kemasan">Satuan Kemasan</label>
+            <label for="satuan_kemasan">Satuan Jual</label>
             <select id="satuan_kemasan" name="satuan_kemasan">
                 <option value="">— tanpa kemasan —</option>
                 @foreach ($daftarSatuanKemasan as $s)
-                    <option value="{{ $s }}" @selected(old('satuan_kemasan', $produk->satuan_kemasan) === $s)>{{ $s }}</option>
+                    <option value="{{ $s->id }}"
+                            @selected((int) old('satuan_kemasan', $produk->satuan_kemisan_id) === $s->id)>{{ $s->nama }}</option>
                 @endforeach
             </select>
             <div class="bantuan">
-                <a href="{{ route('master.satuan') }}" target="_blank">Kelola daftar satuan kemasan</a>
+                <a href="{{ route('master.satuan-jual') }}" target="_blank">Kelola daftar satuan jual</a>
             </div>
         </div>
     </div>

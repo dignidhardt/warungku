@@ -23,15 +23,18 @@ class StokTest extends TestCase
     private function produk(array $ubah = []): Stok
     {
         // Produk sekarang butuh kategori & supplier dari master data: form
-        // produk memakai dropdown, bukan teks bebas.
+        // produk memakai dropdown, bukan teks bebas. Satuan juga tertaut
+        // lewat `satuan_id`; kolom teks `satuan` tetap disimpan sebagai
+        // salinan tampilan.
         $kategori = $this->buatKategori('Minuman');
         $supplier = $this->buatSupplier('Toko Besar');
-        $this->buatSatuan('pcs');
+        $satuan = $this->buatSatuan('pcs');
 
         return Stok::create(array_merge([
             'barcode' => 'BRG-001',
             'nama_produk' => 'Kopi Sachet',
             'satuan' => 'pcs',
+            'satuan_id' => $satuan->id,
             'kategori' => 'Minuman',
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
@@ -64,7 +67,7 @@ class StokTest extends TestCase
         $this->actingAs($admin)->post(route('stok.store'), [
             'barcode' => 'BRG-999',
             'nama_produk' => 'Teh Botol',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
             'harga_beli' => 3000,
@@ -95,7 +98,7 @@ class StokTest extends TestCase
 
         $this->actingAs($this->admin())->post(route('stok.store'), [
             'barcode' => 'SAMA-1',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'nama_produk' => 'Produk Lain',
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
@@ -112,7 +115,7 @@ class StokTest extends TestCase
 
         $this->actingAs($this->admin())->post(route('stok.store'), [
             'barcode' => 'BRG-002',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'nama_produk' => 'Rugi',
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
@@ -131,7 +134,7 @@ class StokTest extends TestCase
 
         $this->actingAs($kasir)->post(route('stok.store'), [
             'barcode' => 'BRG-003',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'nama_produk' => 'Tidak Boleh',
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
@@ -150,7 +153,7 @@ class StokTest extends TestCase
         $this->actingAs($this->admin())->put(route('stok.update', $produk), [
             'barcode' => $produk->barcode,
             'nama_produk' => 'Kopi Sachet Baru',
-            'satuan' => 'pcs',
+            'satuan' => $produk->satuan_id,
             'kategori_id' => $produk->kategori_id,
             'supplier_id' => $produk->supplier_id,
             'harga_beli' => 2000,
@@ -309,7 +312,7 @@ class StokTest extends TestCase
         $this->actingAs($this->admin())->post(route('stok.store'), [
             'barcode' => 'WAJIB-1',
             'nama_produk' => 'Tanpa Kategori',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'harga_beli' => 1000,
             'harga_jual' => 2000,
             'stok' => 1,
@@ -348,7 +351,7 @@ class StokTest extends TestCase
         $this->actingAs($this->admin())->post(route('stok.store'), [
             'barcode' => 'AAA-001',
             'nama_produk' => 'Produk Pertama',
-            'satuan' => 'pcs',
+            'satuan' => $this->buatSatuan('pcs')->id,
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
             'harga_beli' => 1000,
@@ -377,5 +380,122 @@ class StokTest extends TestCase
         // dropdown.
         $this->assertStringNotContainsString('name="kategori"', $html);
         $this->assertStringNotContainsString('list="daftar-kategori"', $html);
+    }
+
+    /* ---------------- Satuan berbasis ID (S3) ---------------- */
+
+    public function test_produk_disimpan_dengan_satuan_id_dan_salinan_teks(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $satuan = $this->buatSatuan('Pcs');
+        $kemasan = $this->buatSatuanKemasan('Dus');
+
+        $this->actingAs($admin)->post(route('stok.store'), [
+            'barcode' => 'ID-001',
+            'nama_produk' => 'Kopi ID',
+            'satuan' => $satuan->id,
+            'satuan_kemasan' => $kemasan->id,
+            'isi_kemasan' => 12,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 0,
+            'stok_minimal' => 1,
+        ])->assertRedirect(route('stok.index'));
+
+        $produk = Stok::where('barcode', 'ID-001')->firstOrFail();
+
+        // Relasi ID terisi dan salinan teks lama ikut diperbarui.
+        $this->assertSame($satuan->id, $produk->satuan_id);
+        $this->assertSame($kemasan->id, $produk->satuan_kemisan_id);
+        $this->assertSame('Pcs', $produk->satuan);
+        $this->assertSame('Dus', $produk->satuan_kemasan);
+        $this->assertSame('Pcs', $produk->nama_satuan);
+        $this->assertSame('Dus', $produk->nama_satuan_kemasan);
+    }
+
+    public function test_form_produk_memakai_id_satuan_dari_master(): void
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $this->buatSupplier('Toko Besar');
+        $satuan = $this->buatSatuan('Pcs');
+        $kemasan = $this->buatSatuanKemasan('Dus');
+
+        $html = $this->actingAs($this->admin())->get(route('stok.create'))->assertOk()->getContent();
+
+        // Dropdown satuan memakai ID sebagai value, bukan nama.
+        $this->assertStringContainsString('name="satuan"', $html);
+        $this->assertStringContainsString('<option value="'.$satuan->id.'"', $html);
+        $this->assertStringContainsString('<option value="'.$kemasan->id.'"', $html);
+    }
+
+    public function test_satuan_relasi_null_jatuh_ke_salinan_teks(): void
+    {
+        // Satuan dihapus dari master -> satuan_id NULL, tetapi kolom teks
+        // lama tetap terbaca sebagai tampilan.
+        $produk = $this->produk(['satuan' => 'pcs']);
+        $produk->satuanRelasi->delete();
+        $produk->refresh();
+
+        $this->assertNull($produk->satuan_id);
+        $this->assertSame('pcs', $produk->nama_satuan);
+    }
+
+    public function test_kasir_memakai_nama_satuan_dari_relasi(): void
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $this->buatSupplier('Toko Besar');
+        $satuan = $this->buatSatuan('Pcs');
+        $kemasan = $this->buatSatuanKemasan('Dus');
+
+        Stok::create([
+            'barcode' => 'KSR-1',
+            'nama_produk' => 'Kopi Kasir',
+            // Salinan teks sengaja beda dari nama relasi, untuk membuktikan
+            // kasir membaca dari relasi.
+            'satuan' => 'teks-lama',
+            'satuan_id' => $satuan->id,
+            'satuan_kemasan' => 'dus',
+            'satuan_kemisan_id' => $kemasan->id,
+            'kategori' => 'Minuman',
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $this->buatSupplier('Toko Besar')->id,
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 5,
+            'stok_minimal' => 1,
+        ]);
+
+        $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
+
+        $this->actingAs($kasir)
+            ->get(route('transaksi.index'))
+            ->assertOk()
+            ->assertViewHas('daftarProduk', function ($daftar) {
+                $baris = collect($daftar)->firstWhere('barcode', 'KSR-1');
+
+                return $baris !== null && $baris['satuan'] === 'Pcs';
+            });
+    }
+
+    public function test_menghapus_satuan_tidak_menghapus_produk(): void
+    {
+        $produk = $this->produk();
+        $satuan = $produk->satuanRelasi;
+
+        $this->actingAs($this->admin())
+            ->delete(route('master.satuan-beli.hapus', $satuan->id))
+            ->assertRedirect(route('master.satuan-beli'));
+
+        $produk->refresh();
+
+        // Produk tetap ada, relasinya kosong, salinan teks tetap terbaca.
+        $this->assertDatabaseHas('stok', ['id' => $produk->id]);
+        $this->assertNull($produk->satuan_id);
+        $this->assertSame('pcs', $produk->satuan);
+        $this->assertSame('pcs', $produk->nama_satuan);
     }
 }

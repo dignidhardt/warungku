@@ -45,12 +45,13 @@ class KeuanganTest extends TestCase
         // memakai dropdown, bukan teks bebas).
         $kategori = $this->buatKategori('Minuman');
         $supplier = $this->buatSupplier('Toko Besar');
-        $this->buatSatuan('pcs');
+        $satuan = $this->buatSatuan('pcs');
 
         return Stok::create(array_merge([
             'barcode' => 'K-001',
             'nama_produk' => 'Kopi Sachet',
             'satuan' => 'pcs',
+            'satuan_id' => $satuan->id,
             'kategori' => 'Minuman',
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,
@@ -114,9 +115,14 @@ class KeuanganTest extends TestCase
     {
         $admin = $this->admin();
         // 1 karung = 25 kg. Membeli 2 karung harus menambah 50 kg, bukan 2.
+        $satuanKg = $this->buatSatuan('kg');
+        $kemasanKarung = $this->buatSatuanKemasan('karung');
+
         $produk = $this->produk([
             'satuan' => 'kg',
+            'satuan_id' => $satuanKg->id,
             'satuan_kemasan' => 'karung',
+            'satuan_kemisan_id' => $kemasanKarung->id,
             'isi_kemasan' => 25,
             'stok' => 0,
         ]);

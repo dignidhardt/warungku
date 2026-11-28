@@ -19,7 +19,9 @@ class Stok extends Model
         'barcode',
         'nama_produk',
         'satuan',
+        'satuan_id',
         'satuan_kemasan',
+        'satuan_kemisan_id',
         'isi_kemasan',
         'kategori',
         'kategori_id',
@@ -73,6 +75,27 @@ class Stok extends Model
     }
 
     /**
+     * Relasi satuan dasar.
+     *
+     * NAMANYA BUKAN `satuan()` dengan alasan yang sama seperti
+     * `kategoriRelasi()`: kolom teks `satuan` sudah ada, jadi Eloquent akan
+     * mengembalikan STRING kolom, bukan objek relasi.
+     */
+    public function satuanRelasi(): BelongsTo
+    {
+        return $this->belongsTo(Satuan::class, 'satuan_id');
+    }
+
+    /**
+     * Relasi satuan kemasan (sama seperti di atas: kolom teks `satuan_kemasan`
+     * sudah menempati nama itu).
+     */
+    public function satuanKemasanRelasi(): BelongsTo
+    {
+        return $this->belongsTo(SatuanKemasan::class, 'satuan_kemisan_id');
+    }
+
+    /**
      * Nama kategori untuk ditampilkan.
      *
      * Preferensi ke relasi (data baru), dengan fallback ke kolom teks
@@ -89,6 +112,26 @@ class Stok extends Model
     public function getNamaSupplierAttribute(): string
     {
         return $this->supplier?->nama ?? '—';
+    }
+
+    /**
+     * Nama satuan dasar untuk ditampilkan.
+     *
+     * Preferensi ke relasi `satuan_id`; fallback ke kolom teks lama. Saat
+     * sebuah satuan dihapus dari master data, relasinya NULL tetapi nama
+     * lamanya tetap terbaca dari salinan teks.
+     */
+    public function getNamaSatuanAttribute(): string
+    {
+        return $this->satuanRelasi?->nama ?? ($this->satuan ?: '—');
+    }
+
+    /**
+     * Nama satuan kemasan untuk ditampilkan (fallback ke kolom teks lama).
+     */
+    public function getNamaSatuanKemasanAttribute(): ?string
+    {
+        return $this->satuanKemasanRelasi?->nama ?? ($this->satuan_kemasan ?: null);
     }
 
     /**
@@ -153,7 +196,7 @@ class Stok extends Model
      */
     public function getPunyaKemasanAttribute(): bool
     {
-        return $this->satuan_kemasan !== null && (int) $this->isi_kemasan > 0;
+        return $this->nama_satuan_kemasan !== null && (int) $this->isi_kemasan > 0;
     }
 
     /**
@@ -164,7 +207,7 @@ class Stok extends Model
      */
     public function keSatuanDasar(int|float $jumlah, ?string $tujuan = null): int
     {
-        if ($tujuan === $this->satuan_kemasan && $this->punya_kemasan) {
+        if ($tujuan !== null && $tujuan === $this->nama_satuan_kemasan && $this->punya_kemasan) {
             return (int) round($jumlah * (int) $this->isi_kemasan);
         }
 
@@ -176,15 +219,16 @@ class Stok extends Model
      */
     public function labelStok(int $jumlah): string
     {
-        $teks = $jumlah.' '.$this->satuan;
+        $satuan = $this->nama_satuan;
+        $teks = $jumlah.' '.$satuan;
 
         if ($this->punya_kemasan && (int) $this->isi_kemasan > 0) {
             $karung = intdiv($jumlah, (int) $this->isi_kemasan);
             $sisa = $jumlah % (int) $this->isi_kemasan;
 
             if ($karung > 0) {
-                $teks .= " ({$karung} {$this->satuan_kemasan}";
-                $teks .= $sisa > 0 ? " + {$sisa} {$this->satuan})" : ')';
+                $teks .= " ({$karung} {$this->nama_satuan_kemasan}";
+                $teks .= $sisa > 0 ? " + {$sisa} {$satuan})" : ')';
             }
         }
 

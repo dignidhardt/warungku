@@ -31,19 +31,23 @@ class TransaksiController extends Controller
         // diletakkan di sini, view hanya menerima variabel jadi.
         return view('transaksi.index', [
             'produk' => Stok::where('stok', '>', 0)
+                ->with('satuanRelasi')
                 ->orderBy('nama_produk')
-                ->get(['id', 'barcode', 'nama_produk', 'satuan', 'harga_jual', 'stok']),
+                ->get(['id', 'barcode', 'nama_produk', 'satuan', 'satuan_id', 'harga_jual', 'stok']),
             'metode' => $this->metodeUntukKasir(),
             'daftarProduk' => Stok::where('stok', '>', 0)
+                ->with('satuanRelasi')
                 ->orderBy('nama_produk')
-                ->get(['id', 'barcode', 'nama_produk', 'satuan', 'harga_jual', 'stok'])
+                ->get(['id', 'barcode', 'nama_produk', 'satuan', 'satuan_id', 'harga_jual', 'stok'])
                 ->map(fn ($p) => [
                     'id' => $p->id,
                     'nama' => $p->nama_produk,
                     'barcode' => $p->barcode,
                     'harga' => (int) $p->harga_jual,
                     'stok' => (int) $p->stok,
-                    'satuan' => $p->satuan,
+                    // Satuan dari relasi; fallback ke kolom teks lama bila
+                    // relasinya kosong (satuan sudah dihapus dari master).
+                    'satuan' => $p->nama_satuan,
                 ])
                 ->values(),
         ]);

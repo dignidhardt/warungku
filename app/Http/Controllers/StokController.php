@@ -159,8 +159,8 @@ class StokController extends Controller
             'kodeBarangOtomatis' => Stok::kodeBarangOtomatis($kategoriTerpilih),
             'daftarKategori' => $daftarKategori,
             'petaKodeBarang' => $this->petaKodeBarang($daftarKategori),
-            'daftarSatuan' => Satuan::orderBy('nama')->pluck('nama'),
-            'daftarSatuanKemasan' => SatuanKemasan::orderBy('nama')->pluck('nama'),
+            'daftarSatuan' => Satuan::orderBy('nama')->get(),
+            'daftarSatuanKemasan' => SatuanKemasan::orderBy('nama')->get(),
             'daftarSupplier' => Supplier::orderBy('nama')->get(),
         ]);
     }
@@ -198,8 +198,8 @@ class StokController extends Controller
             'kodeBarangOtomatis' => Stok::kodeBarangOtomatis($stok->kategoriRelasi),
             'daftarKategori' => $daftarKategori,
             'petaKodeBarang' => $this->petaKodeBarang($daftarKategori),
-            'daftarSatuan' => Satuan::orderBy('nama')->pluck('nama'),
-            'daftarSatuanKemasan' => SatuanKemasan::orderBy('nama')->pluck('nama'),
+            'daftarSatuan' => Satuan::orderBy('nama')->get(),
+            'daftarSatuanKemasan' => SatuanKemasan::orderBy('nama')->get(),
             'daftarSupplier' => Supplier::orderBy('nama')->get(),
         ]);
     }
@@ -313,13 +313,13 @@ class StokController extends Controller
             ],
             'nama_produk' => ['required', 'string', 'max:255'],
             'satuan' => [
-                'required', 'string', 'max:20',
-                // Satuan harus salah satu opsi yang terdaftar di master data.
-                Rule::exists('satuans', 'nama'),
+                'required', 'integer',
+                // Satuan dipilih dari master data; nilainya berupa ID.
+                Rule::exists('satuans', 'id'),
             ],
             'satuan_kemasan' => [
-                'nullable', 'string', 'max:20',
-                Rule::exists('satuan_kemisans', 'nama'),
+                'nullable', 'integer',
+                Rule::exists('satuan_kemisans', 'id'),
                 'required_with:isi_kemasan',
             ],
             'isi_kemasan' => ['nullable', 'integer', 'min:1', 'required_with:satuan_kemasan'],
@@ -346,6 +346,20 @@ class StokController extends Controller
         // Kolom teks `kategori` disimpan sebagai salinan tampilan supaya
         // laporan per-kategori dan pencarian lama tetap bekerja.
         $data['kategori'] = Kategori::find($data['kategori_id'])?->nama;
+
+        // Sama untuk satuan: kolom ID adalah sumber kebenaran, kolom teks
+        // (`satuan`, `satuan_kemasan`) tetap diisi sebagai salinan tampilan
+        // agar struk/laporan lama dan pembaca yang belum dimigrasi tetap
+        // terbaca walau satuan kelak dihapus dari master data.
+        $satuanId = (int) $data['satuan'];
+        $data['satuan'] = Satuan::find($satuanId)?->nama ?? 'pcs';
+        $data['satuan_id'] = $satuanId;
+
+        $kemasanId = isset($data['satuan_kemasan']) ? (int) $data['satuan_kemasan'] : null;
+        $data['satuan_kemasan'] = $kemasanId !== null
+            ? SatuanKemasan::find($kemasanId)?->nama
+            : null;
+        $data['satuan_kemisan_id'] = $kemasanId;
 
         return $data;
     }

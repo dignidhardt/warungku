@@ -1401,3 +1401,162 @@ table.tabel tfoot td {
     margin-top: 4px;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
+
+/* ---------- Tabel master data inline (S3) ----------
+   Dipakai Satuan Jual, Satuan Beli, Kategori Pengeluaran, dan Kategori
+   Pemasukan: kolom No. (ID), Nama, Edit (input inline), Hapus (minus
+   merah), tombol (＋) di bawah daftar, dan kolom pena pada tabel pemasok. */
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.baris-cari { margin-bottom: 14px; }
+
+/* Notifikasi ringkas hasil aksi AJAX (sukses hijau, gagal merah). */
+.pesan-notif {
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    background: var(--tint);
+    border: 1px solid var(--toska);
+    color: var(--toska-gelap);
+}
+
+.pesan-notif.galat {
+    background: #f8d7da;
+    border-color: var(--merah);
+    color: #842029;
+}
+
+.tabel-inline .kolom-no {
+    width: 56px;
+    color: var(--abu);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12.5px;
+}
+
+.tabel-inline .kolom-edit { width: 34%; }
+
+.tabel-inline .kolom-hapus { width: 64px; }
+
+.tabel-inline .input-inline {
+    width: 100%;
+    height: 30px;
+    padding: 0 9px;
+    font-size: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: var(--putih);
+}
+
+.tabel-inline .input-inline:focus {
+    outline: none;
+    border-color: var(--toska);
+    box-shadow: 0 0 0 3px var(--tint);
+}
+
+.tabel-inline .baris-baru { background: var(--latar); }
+
+/* Tombol minus merah: kotak kecil, hanya ikon −. */
+.tombol-minus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--merah);
+    border-radius: 8px;
+    background: var(--merah);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.tombol-minus:hover { background: #bb2d3b; }
+
+/* Tombol (＋) di paling bawah daftar: menambah baris kosong baru. */
+.baris-tambah {
+    display: flex;
+    justify-content: center;
+    padding: 14px 0 4px;
+}
+
+.tombol-tambah-baris {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px dashed #94a3b8;
+    border-radius: 10px;
+    background: var(--putih);
+    color: var(--toska-gelap);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+.tombol-tambah-baris:hover {
+    background: var(--tint);
+    border-color: var(--toska);
+}
+
+/* ---------- Tabel pemasok: pena per field ---------- */
+
+.tabel-pemasok .sel-field { position: relative; }
+
+.tabel-pemasok .nilai-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tabel-pemasok .nilai-field .teks-field { min-width: 0; }
+
+.tombol-pena {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--abu);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background .15s, color .15s;
+}
+
+.tombol-pena:hover {
+    background: var(--tint);
+    color: var(--toska-gelap);
+}
+
+.tabel-pemasok .input-field {
+    width: 100%;
+    height: 30px;
+    padding: 0 9px;
+    font-size: 13px;
+    border: 1px solid var(--toska);
+    border-radius: 8px;
+    background: var(--putih);
+    box-shadow: 0 0 0 3px var(--tint);
+    outline: none;
+}

@@ -106,7 +106,7 @@
                                 @endif
                             </div>
                         </div>
-                        <div class="angka">{{ $saran['saran'] }} {{ $saran['produk']->satuan }}</div>
+                        <div class="angka">{{ $saran['saran'] }} {{ $saran['produk']->nama_satuan }}</div>
                     </div>
                 @empty
                     <p class="redup">Semua stok aman, tidak ada yang perlu dibeli sekarang.</p>

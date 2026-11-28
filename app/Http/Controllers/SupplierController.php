@@ -3,19 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Models\Supplier;
+use App\Rules\EmailGmail;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Supplier barang dagangan.
+ * Supplier barang dagangan (tampil sebagai "Pemasok" di UI).
  *
  * Setiap produk punya satu supplier. Supplier inilah yang dipakai otomatis
  * di form Pembelian: kasir memilih barang, sistem mengambil supplier dari
- * produk itu. Jadi admin cukup，维护 daftar supplier sekali, bukan mengetik
- * ulang nama supplier tiap kali mencatat pembelian.
+ * produk itu. Jadi admin cukup merawat daftar supplier sekali, bukan
+ * mengetik ulang nama supplier tiap kali mencatat pembelian.
  */
 class SupplierController extends Controller
 {
+    /** Kolom yang boleh diubah per-field dari tabel pemasok. */
+    private const KOLOM_FIELD = ['nama', 'telepon', 'email', 'alamat'];
+
     public function index(Request $request)
     {
         $cari = trim((string) $request->get('cari', ''));
@@ -25,6 +29,7 @@ class SupplierController extends Controller
                 $query->where(function ($q) use ($cari) {
                     $q->where('nama', 'like', "%{$cari}%")
                         ->orWhere('kode', 'like', "%{$cari}%")
+                        ->orWhere('email', 'like', "%{$cari}%")
                         ->orWhere('telepon', 'like', "%{$cari}%");
                 });
             })
@@ -54,6 +59,7 @@ class SupplierController extends Controller
             // Kode supplier otomatis (SUP-001, SUP-002, dst) supaya admin
             // tidak perlu menghafal urutannya.
             'kode' => Supplier::kodeBerikutnya(),
+            'email' => $data['email'] ?? null,
             'telepon' => $data['telepon'] ?? null,
             'alamat' => $data['alamat'] ?? null,
         ]);
@@ -76,6 +82,7 @@ class SupplierController extends Controller
 
         $supplier->update([
             'nama' => huruf_awal_besar($data['nama']),
+            'email' => $data['email'] ?? null,
             'telepon' => $data['telepon'] ?? null,
             'alamat' => $data['alamat'] ?? null,
         ]);
@@ -83,6 +90,58 @@ class SupplierController extends Controller
         return redirect()
             ->route('master.supplier')
             ->with('success', "Supplier '{$supplier->nama}' berhasil diperbarui.");
+    }
+
+    /**
+     * Ubah SATU kolom dari tabel pemasok (klik pena -> input inline ->
+     * Enter/blur).
+     *
+     * Dipisah dari `update()` supaya validasi hanya berjalan untuk kolom itu:
+     * kalau memakai update penuh, tabel harus mengirim nama yang valid
+     * setiap kali mengubah telepon, dan satu kolom salah mengosongkan field
+     * lain. Payload: `field` + `value`.
+     */
+    public function ubahField(Request $request, Supplier $supplier)
+    {
+        $field = (string) $request->input('field');
+
+        abort_unless(in_array($field, self::KOLOM_FIELD, true), 422, 'Kolom tidak dikenal.');
+
+        $data = $request->validate([
+            'value' => $this->aturanField($field, $supplier->id),
+        ], [
+            'value.required' => 'Nilai tidak boleh kosong.',
+            'value.unique' => 'Supplier dengan nama ini sudah ada.',
+            'value.max' => 'Nilai terlalu panjang.',
+        ]);
+
+        $nilai = $data['value'] ?? null;
+
+        if ($field === 'nama') {
+            $nilai = huruf_awal_besar((string) $nilai);
+        } else {
+            // Kolom opsional: nilai kosong disimpan sebagai NULL supaya
+            // tampilan memakai "—" dan bukan string kosong.
+            $nilai = is_string($nilai) ? trim($nilai) : $nilai;
+            $nilai = $nilai === '' ? null : $nilai;
+        }
+
+        $supplier->update([$field => $nilai]);
+
+        $pesan = "Kolom {$field} supplier '{$supplier->nama}' berhasil diperbarui.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $pesan,
+                'field' => $field,
+                'value' => $supplier->{$field},
+            ]);
+        }
+
+        return redirect()
+            ->route('master.supplier')
+            ->with('success', $pesan);
     }
 
     public function destroy(Supplier $supplier)
@@ -115,10 +174,30 @@ class SupplierController extends Controller
                 'required', 'string', 'max:120',
                 Rule::unique('suppliers', 'nama')->ignore($idSupplier),
             ],
+            'email' => ['nullable', 'string', 'max:120', 'email', new EmailGmail()],
             'telepon' => ['nullable', 'string', 'max:30'],
             'alamat' => ['nullable', 'string', 'max:255'],
         ], [
             'nama.unique' => 'Supplier dengan nama ini sudah ada.',
+            'email.email' => 'Format email tidak valid.',
         ]);
+    }
+
+    /**
+     * Aturan validasi untuk satu kolom pada `ubahField`.
+     *
+     * @return array<int, mixed>
+     */
+    private function aturanField(string $field, int $idSupplier): array
+    {
+        return match ($field) {
+            'nama' => [
+                'required', 'string', 'max:120',
+                Rule::unique('suppliers', 'nama')->ignore($idSupplier),
+            ],
+            'email' => ['nullable', 'string', 'max:120', 'email', new EmailGmail()],
+            'telepon' => ['nullable', 'string', 'max:30'],
+            'alamat' => ['nullable', 'string', 'max:255'],
+        };
     }
 }

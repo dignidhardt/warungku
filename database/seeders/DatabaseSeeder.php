@@ -166,6 +166,13 @@ class DatabaseSeeder extends Seeder
             $dataProduk['kategori_id'] = $kategori->id;
             $dataProduk['supplier_id'] = $supplierContoh->id;
 
+            // Satuan contoh memakai "Pcs" (satuan dasar bawaan) supaya
+            // relasi ID dan salinan teksnya konsisten di data dev.
+            $dataProduk['satuan_id'] = Satuan::firstOrCreate(
+                ['nama' => 'Pcs']
+            )->id;
+            $dataProduk['satuan'] = 'Pcs';
+
             $ada = Stok::where('barcode', $item['barcode'])->first();
 
             if ($ada) {

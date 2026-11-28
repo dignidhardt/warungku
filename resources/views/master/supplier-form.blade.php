@@ -28,19 +28,26 @@
 
             <div class="baris-form">
                 <div class="bidang">
-                    <label for="nama">Nama Supplier</label>
+                    <label for="nama">Nama Pemasok</label>
                     <input type="text" id="nama" name="nama" required
                            value="{{ old('nama', $supplier->nama) }}" placeholder="mis. Toko Sembako Jaya">
                 </div>
 
                 <div class="bidang">
-                    <label for="telepon">Telepon</label>
-                    <input type="text" id="telepon" name="telepon"
-                           value="{{ old('telepon', $supplier->telepon) }}" placeholder="mis. 0812-3456-7890">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email"
+                           value="{{ old('email', $supplier->email) }}" placeholder="nama@gmail.com">
+                    <div class="bantuan">Hanya email Gmail (domain gmail.com). Boleh dikosongkan.</div>
                 </div>
             </div>
 
             <div class="baris-form">
+                <div class="bidang">
+                    <label for="telepon">Telepon</label>
+                    <input type="text" id="telepon" name="telepon"
+                           value="{{ old('telepon', $supplier->telepon) }}" placeholder="mis. 0812-3456-7890">
+                </div>
+
                 <div class="bidang">
                     <label for="alamat">Alamat</label>
                     <input type="text" id="alamat" name="alamat"
@@ -50,7 +57,7 @@
 
             <div class="flex">
                 <button type="submit" class="tombol">
-                    {{ $supplier->exists ? 'Simpan Perubahan' : 'Simpan Supplier' }}
+                    {{ $supplier->exists ? 'Simpan Perubahan' : 'Simpan Pemasok' }}
                 </button>
                 <a href="{{ route('master.supplier') }}" class="tombol abu">Batal</a>
             </div>

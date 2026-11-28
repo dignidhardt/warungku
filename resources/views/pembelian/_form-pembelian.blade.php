@@ -33,12 +33,12 @@
                             @foreach ($produks as $produk)
                                 <option value="{{ $produk->id }}"
                                         data-harga="{{ $produk->harga_beli }}"
-                                        data-satuan="{{ $produk->satuan }}"
-                                        data-kemasan="{{ $produk->satuan_kemasan }}"
+                                        data-satuan="{{ $produk->nama_satuan }}"
+                                        data-kemasan="{{ $produk->nama_satuan_kemasan }}"
                                         data-isi="{{ $produk->isi_kemasan }}"
                                         data-supplier="{{ $produk->nama_supplier }}"
                                     @selected((int) ($item['id'] ?? 0) === $produk->id)>
-                                    {{ $produk->nama_produk }} (stok: {{ $produk->stok }} {{ $produk->satuan }})
+                                    {{ $produk->nama_produk }} (stok: {{ $produk->stok }} {{ $produk->nama_satuan }})
                                 </option>
                             @endforeach
                         </select>

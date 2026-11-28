@@ -229,7 +229,8 @@ class TransaksiHalamanTest extends TestCase
             'keuangan.pemasukan' => route('keuangan.pemasukan'),
             'master.kategori-pengeluaran' => route('master.kategori-pengeluaran'),
             'master.kategori-pemasukan' => route('master.kategori-pemasukan'),
-            'master.satuan' => route('master.satuan'),
+            'master.satuan-jual' => route('master.satuan-jual'),
+            'master.satuan-beli' => route('master.satuan-beli'),
             'users.index' => route('users.index'),
             'users.create' => route('users.create'),
         ];

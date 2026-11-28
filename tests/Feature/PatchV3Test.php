@@ -37,12 +37,13 @@ class PatchV3Test extends TestCase
     {
         $kategori = $this->buatKategori('Minuman');
         $supplier = $this->buatSupplier('Toko Besar');
-        $this->buatSatuan('pcs');
+        $satuan = $this->buatSatuan('pcs');
 
         return Stok::create(array_merge([
             'barcode' => 'V3-001',
             'nama_produk' => 'Kopi Sachet',
             'satuan' => 'pcs',
+            'satuan_id' => $satuan->id,
             'kategori' => 'Minuman',
             'kategori_id' => $kategori->id,
             'supplier_id' => $supplier->id,

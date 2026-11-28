@@ -106,6 +106,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/supplier', [SupplierController::class, 'index'])->name('master.supplier');
         Route::get('/supplier/create', [SupplierController::class, 'create'])->name('master.supplier.create');
         Route::post('/supplier', [SupplierController::class, 'store'])->name('master.supplier.store');
+        // Edit per-field dari tabel (pena): payload `field` + `value`.
+        // Didaftarkan sebelum `{supplier}` yang lebih umum.
+        Route::put('/supplier/{supplier}/field', [SupplierController::class, 'ubahField'])->name('master.supplier.field');
         Route::get('/supplier/{supplier}/edit', [SupplierController::class, 'edit'])->name('master.supplier.edit');
         Route::put('/supplier/{supplier}', [SupplierController::class, 'update'])->name('master.supplier.update');
         Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])->name('master.supplier.hapus');
@@ -157,14 +160,30 @@ Route::middleware('auth')->group(function () {
         Route::put('/master/kategori/{kategori}', [MasterDataController::class, 'ubahKategori'])->name('master.kategori.ubah');
         Route::delete('/master/kategori/{kategori}', [MasterDataController::class, 'hapusKategori'])->name('master.kategori.hapus');
 
-        Route::get('/master/satuan', [MasterDataController::class, 'satuan'])->name('master.satuan');
+        // ---------- Satuan dipecah dua laman ----------
+        // Satuan Jual = satuan kemasan (karung, dus, renceng) yang dipakai
+        // saat menjual. Satuan Beli = satuan dasar (pcs, kg, liter).
+        Route::get('/master/satuan-jual', [MasterDataController::class, 'satuanJual'])->name('master.satuan-jual');
+        Route::post('/master/satuan-jual', [MasterDataController::class, 'simpanSatuanJual'])->name('master.satuan-jual.simpan');
+        Route::put('/master/satuan-jual/{id}', [MasterDataController::class, 'ubahSatuanJual'])->name('master.satuan-jual.ubah');
+        Route::delete('/master/satuan-jual/{id}', [MasterDataController::class, 'hapusSatuanJual'])->name('master.satuan-jual.hapus');
+
+        Route::get('/master/satuan-beli', [MasterDataController::class, 'satuanBeli'])->name('master.satuan-beli');
+        Route::post('/master/satuan-beli', [MasterDataController::class, 'simpanSatuanBeli'])->name('master.satuan-beli.simpan');
+        Route::put('/master/satuan-beli/{id}', [MasterDataController::class, 'ubahSatuanBeli'])->name('master.satuan-beli.ubah');
+        Route::delete('/master/satuan-beli/{id}', [MasterDataController::class, 'hapusSatuanBeli'])->name('master.satuan-beli.hapus');
+
+        // Rute lama tetap hidup supaya tautan lama tidak mati:
+        // `/master/satuan` -> redirect 302 ke Satuan Jual.
+        Route::get('/master/satuan', fn () => redirect()->route('master.satuan-jual'))->name('master.satuan');
+        // Tautan lama satuan kemasan juga ke Satuan Jual.
+        Route::get('/master/satuan-kemasan', fn () => redirect()->route('master.satuan-jual'))->name('master.satuan-kemasan');
+
+        // Aksi lama dipertahankan (klien lama/tautan) dan memilih tabel dari
+        // input `tipe` seperti sebelumnya. Tidak dipakai UI baru.
         Route::post('/master/satuan', [MasterDataController::class, 'simpanSatuan'])->name('master.satuan.simpan');
         Route::put('/master/satuan/{id}', [MasterDataController::class, 'ubahSatuan'])->name('master.satuan.ubah');
         Route::delete('/master/satuan/{id}', [MasterDataController::class, 'hapusSatuan'])->name('master.satuan.hapus');
-
-        // Satuan kemasan sudah digabung ke laman Satuan; rute lama tetap
-        // hidup sebagai redirect 302 supaya tautan lama tidak mati.
-        Route::get('/master/satuan-kemasan', fn () => redirect()->route('master.satuan'))->name('master.satuan-kemasan');
 
         Route::get('/master/kategori-pengeluaran', [MasterDataController::class, 'kategoriPengeluaran'])->name('master.kategori-pengeluaran');
         Route::post('/master/kategori-pengeluaran', [MasterDataController::class, 'simpanKategoriPengeluaran'])->name('master.kategori-pengeluaran.simpan');

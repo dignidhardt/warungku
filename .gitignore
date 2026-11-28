@@ -46,3 +46,4 @@ yarn-error.log
 
 # Dokumen perancangan (referensi, tidak ikut di-commit)
 /PERANCANGAN*.docx
+/pipeline

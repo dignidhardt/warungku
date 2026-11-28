@@ -824,6 +824,12 @@
     // menampilkan QR yang sama (bukan kanvas kosong).
     let payloadQrisAktif = null;
     let gambarQrisAktif = null;
+    // Nominal draft (dari respons POST /transaksi/qris) — popup yang dibuka
+    // lagi harus menampilkan nilai draft ini, bukan total keranjang terkini.
+    let jumlahDraftAktif = null;
+    // Snapshot keranjang saat draft dibuat. Polling latar hanya boleh
+    // mengosongkan form bila keranjang memang belum berubah sejak itu.
+    let snapshotKeranjangDraft = null;
     // Cache status terakhir supaya popup yang dibuka lagi menampilkan keadaan
     // terkini, bukan teks awal.
     let statusQrisDefault = null;
@@ -1112,15 +1118,22 @@
         gambarKeranjangRingkas();
     }
 
+    // Serialisasi keranjang yang dikirim ke server (dan dipakai sebagai
+    // snapshot draft QRIS). Disatukan supaya perbandingan snapshot selalu
+    // memakai bentuk yang persis sama.
+    function serialisasiKeranjang() {
+        return JSON.stringify(keranjang.map(function (item) {
+            return { id: item.id, qty: item.qty, diskon: diskonItem(item) };
+        }));
+    }
+
     // Bagian keranjang yang berubah saat qty/diskon diketik: subtotal, total
     // kartu transaksi, input tersembunyi, dan status tombol Simpan. Dipisah
     // dari gambarKeranjang supaya mengetik diskon tidak menghapus fokus.
     function gambarKeranjangRingkas() {
         elSubtotal.textContent = rupiah(subtotal());
         elTotal.textContent = rupiah(grandTotal());
-        elKeranjang.value = JSON.stringify(keranjang.map(function (item) {
-            return { id: item.id, qty: item.qty, diskon: diskonItem(item) };
-        }));
+        elKeranjang.value = serialisasiKeranjang();
 
         hitungKembalian();
         btnSimpan.disabled = keranjang.length === 0 || popupTerbuka;
@@ -1327,9 +1340,16 @@
             }).then(function (data) {
                 if (data.status === 'paid') {
                     hentikanPolling();
+
+                    const jumlahDraft = jumlahDraftAktif;
+                    const keranjangUtuh = snapshotKeranjangDraft !== null
+                        && serialisasiKeranjang() === snapshotKeranjangDraft;
+
                     draftQrisAktif = null;
                     payloadQrisAktif = null;
                     gambarQrisAktif = null;
+                    jumlahDraftAktif = null;
+                    snapshotKeranjangDraft = null;
                     statusQrisDefault = 'paid';
 
                     // Nota sudah dibuat server: keranjang tidak boleh dipakai
@@ -1339,8 +1359,21 @@
                         tutupModalQris();
                     }
 
-                    resetForm();
-                    tampilkanPesan('Pembayaran QRIS diterima. Transaksi tersimpan.', 'sukses');
+                    // Kasir mungkin sudah menyusun keranjang BARU setelah draft
+                    // dibuat. Mengosongkannya di sini akan membuang pekerjaan
+                    // itu, jadi hanya reset bila keranjang belum tersentuh.
+                    if (keranjangUtuh) {
+                        resetForm();
+                        tampilkanPesan('Pembayaran QRIS diterima. Transaksi tersimpan.', 'sukses');
+                    } else {
+                        tampilkanPesan(
+                            'Pembayaran QRIS diterima'
+                                + (jumlahDraft !== null ? ' (' + rupiah(jumlahDraft) + ')' : '')
+                                + '. Transaksi tersimpan; keranjang yang sedang disusun tidak diubah.',
+                            'sukses'
+                        );
+                    }
+
                     return;
                 }
 
@@ -1349,6 +1382,8 @@
                     draftQrisAktif = null;
                     payloadQrisAktif = null;
                     gambarQrisAktif = null;
+                    jumlahDraftAktif = null;
+                    snapshotKeranjangDraft = null;
                     statusQrisDefault = 'gagal';
 
                     aturStatusQris(data.alasan || 'Pembayaran gagal.', true);
@@ -1385,7 +1420,7 @@
             bukaModalQris('Pembayaran QRIS');
             qrisAksiGateway.hidden = false;
             qrisAksiCustom.hidden = true;
-            qrisJumlah.textContent = rupiah(grandTotal());
+            qrisJumlah.textContent = rupiah(jumlahDraftAktif !== null ? jumlahDraftAktif : grandTotal());
             qrisKeterangan.textContent = 'Minta pembeli memindai QR di atas. Status diperbarui otomatis.';
             qrisPeringatan.hidden = false;
 
@@ -1414,6 +1449,11 @@
         aturStatusQris('Menyiapkan QR…', false);
         qrisKeterangan.textContent = 'Minta pembeli memindai QR di atas. Status diperbarui otomatis.';
 
+        // Snapshot diambil dari body yang benar-benar dikirim: bila keranjang
+        // berubah selama permintaan berjalan, draft tetap terikat pada isi lama.
+        const keranjangDraft = elKeranjang.value;
+        snapshotKeranjangDraft = keranjangDraft;
+
         fetch(urlQris, {
             method: 'POST',
             headers: {
@@ -1422,7 +1462,7 @@
                 'X-CSRF-TOKEN': csrfToken
             },
             body: JSON.stringify({
-                keranjang: elKeranjang.value,
+                keranjang: keranjangDraft,
                 metode: metodeAktif ? metodeAktif.kode : 'qris'
             })
         }).then(function (respons) {
@@ -1433,10 +1473,17 @@
             const data = hasil.data || {};
 
             if (!hasil.ok || !data.success) {
+                snapshotKeranjangDraft = null;
                 aturStatusQris(data.message || 'Gagal membuat QRIS.', true);
                 qrisKeterangan.textContent = 'Keranjang dipertahankan. Periksa konfigurasi gateway atau pilih metode lain.';
                 return;
             }
+
+            // Nominal draft disimpan: popup yang dibuka lagi harus menampilkan
+            // nilai QR yang benar-benar terbit, bukan total keranjang terkini.
+            jumlahDraftAktif = (data.jumlah === null || data.jumlah === undefined || data.jumlah === '')
+                ? null
+                : Number(data.jumlah);
 
             qrisJumlah.textContent = rupiah(data.jumlah);
             aturStatusQris('Menunggu pembayaran…', false);
@@ -1615,6 +1662,10 @@
     document.getElementById('btn-batal-custom').addEventListener('click', tutupModalQris);
 
     document.getElementById('btn-berhasil-custom').addEventListener('click', function () {
+        if (!konfirmasiTransaksiSaatDraftQris()) {
+            return;
+        }
+
         const tombol = this;
         tombol.disabled = true;
         tombol.textContent = 'Menyimpan...';
@@ -1637,6 +1688,19 @@
             tampilkanPesan('Tidak dapat menghubungi server.');
         });
     });
+
+    // Draft QRIS Default masih dipantau: menyimpan transaksi baru bisa
+    // berakhir dua nota (QR lama ikut lunas) dan stok terpotong dua kali.
+    // Kasir harus menyetujuinya secara eksplisit.
+    function konfirmasiTransaksiSaatDraftQris() {
+        if (!draftQrisAktif) {
+            return true;
+        }
+
+        const nominal = jumlahDraftAktif !== null ? rupiah(jumlahDraftAktif) : '(nominal tidak diketahui)';
+
+        return window.confirm('Ada QRIS menunggu pembayaran ' + nominal + '. Buat transaksi baru? QR lama tetap dipantau.');
+    }
 
     /* ---------- Submit form (Tunai) ---------- */
 
@@ -1663,6 +1727,17 @@
 
         if (metodeTunai() && bayar < nilaiTotal) {
             tampilkanPesan('Uang pembayaran kurang ' + rupiah(nilaiTotal - bayar) + '.');
+            return;
+        }
+
+        // Draft QRIS lama masih dipantau. Menyimpan transaksi baru sekarang
+        // berarti pembeli bisa membayar QR lama juga: nota kedua + stok
+        // terpotong lagi. Wajib konfirmasi tegas. Jalur QRIS dikecualikan di
+        // sini karena popup-nya tidak langsung menyimpan; konfirmasi ada di
+        // tombol Berhasil (custom) dan popup hanya menampilkan draft (default).
+        const metodeQris = !!metodeAktif && metodeAktif.tipe === 'qris';
+
+        if (draftQrisAktif && !metodeQris && !konfirmasiTransaksiSaatDraftQris()) {
             return;
         }
 

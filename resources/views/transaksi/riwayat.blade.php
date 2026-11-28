@@ -74,6 +74,9 @@
                                     <a href="{{ route('transaksi.struk', $trx) }}" class="tombol kecil abu">Struk</a>
 
                                     @if (auth()->user()->isAdmin() && ! $trx->sudah_dibatalkan)
+                                        <a href="{{ route('transaksi.retur', $trx) }}"
+                                           class="tombol kecil"
+                                           title="Kembalikan sebagian barang dari nota ini">Retur</a>
                                         <form action="{{ route('transaksi.batal', $trx) }}" method="POST"
                                               onsubmit="return confirm('Batalkan transaksi {{ $trx->nomor_transaksi }}? Stok akan dikembalikan.')">
                                             @csrf

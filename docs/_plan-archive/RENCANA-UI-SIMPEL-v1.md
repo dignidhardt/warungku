@@ -1,6 +1,7 @@
 # RENCANA-UI-SIMPEL-v1
 
-**Status: Rencana — belum ada perubahan kode.**
+**Status: Selesai — restyle hitam-putih-toska terpasang di commit `f0e2d22`
+(dikonfirmasi oleh v2). Diarsipkan 3 Nov 2026.**
 
 Restyle UI Warungku menjadi sederhana/plain mengikuti visual **Invoizy versi
 Flutter**, dengan palet minim: **hitam, putih, toska**. Kerangka tetap

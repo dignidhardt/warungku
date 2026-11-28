@@ -47,3 +47,5 @@ yarn-error.log
 # Dokumen perancangan (referensi, tidak ikut di-commit)
 /PERANCANGAN*.docx
 /pipeline
+/.env.docker
+/.env.live

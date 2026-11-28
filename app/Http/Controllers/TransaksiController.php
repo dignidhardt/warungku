@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MetodeBayar;
 use App\Models\Stok;
 use App\Models\Transaksi;
 use App\Services\ReturService;
 use App\Services\TransaksiService;
-use App\Services\TutupBukuService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -16,27 +15,25 @@ class TransaksiController extends Controller
 {
     /**
      * Halaman kasir.
+     *
+     * Laman ini hanya berisi dua hal: keranjang (produk yang dibeli) dan
+     * transaksi (grand total, metode bayar, uang diterima, kembalian). Kartu
+     * Tutup Buku sudah pindah ke lamannya sendiri.
      */
-    public function index(TutupBukuService $tutupBuku)
+    public function index()
     {
-        $tanggal = Carbon::today();
-        $rincian = $tutupBuku->rincianKas($tanggal);
-
+        // Daftar produk dikirim ke JavaScript sebagai JSON.
+        //
+        // PENTING: rentai ini TIDAK boleh dibangun di dalam view dengan
+        // `@json($produk->map(fn ($p) => [...]))`. Blade mem-parse `=>`
+        // dan `[` sebagai directive-nya sendiri, sehingga hasil akhirnya
+        // "Unclosed '[' on line 230" — halaman 500. Semua logika PHP
+        // diletakkan di sini, view hanya menerima variabel jadi.
         return view('transaksi.index', [
-            'tanggal' => $tanggal,
-            'kasSeharusnya' => array_sum($rincian['total']),
-            'rincian' => $rincian,
             'produk' => Stok::where('stok', '>', 0)
                 ->orderBy('nama_produk')
-                ->get(['id', 'barcode', 'nama_produk', 'satuan', 'harga_jual', 'stok', 'satuan_kemasan', 'isi_kemasan']),
-            'metode' => Transaksi::daftarMetode(),
-            // Daftar produk dikirim ke JavaScript sebagai JSON.
-            //
-            // PENTING: rentai ini TIDAK boleh dibangun di dalam view dengan
-            // `@json($produk->map(fn ($p) => [...]))`. Blade mem-parse `=>`
-            // dan `[` sebagai directive-nya sendiri, sehingga hasil akhirnya
-            // "Unclosed '[' on line 230" — halaman 500. Semua logika PHP
-            // diletakkan di sini, view hanya menerima variabel jadi.
+                ->get(['id', 'barcode', 'nama_produk', 'satuan', 'harga_jual', 'stok']),
+            'metode' => $this->metodeUntukKasir(),
             'daftarProduk' => Stok::where('stok', '>', 0)
                 ->orderBy('nama_produk')
                 ->get(['id', 'barcode', 'nama_produk', 'satuan', 'harga_jual', 'stok'])
@@ -53,14 +50,77 @@ class TransaksiController extends Controller
     }
 
     /**
+     * Metode bayar aktif untuk kotak pilihan di Kasir.
+     *
+     * `Transaksi::daftarMetode()` hanya mengembalikan kode => nama; kotak di
+     * Kasir butuh tipe (tunai/qris), gambar, dan penanda default untuk
+     * memutuskan alur popup. Bila tabel belum ada/belum di-seed, dipakai dua
+     * metode dasar supaya halaman tidak mati.
+     *
+     * @return array<int, array{kode:string, nama:string, tipe:string, gambar:?string, gambar_url:?string, deskripsi:?string, is_default:bool}>
+     */
+    private function metodeUntukKasir(): array
+    {
+        try {
+            // Tunai paling depan (paling sering dipakai), lalu QRIS Default,
+            // baru metode custom sesuai urutan input.
+            $daftar = MetodeBayar::query()
+                ->where('aktif', true)
+                ->orderByRaw("CASE WHEN tipe = ? THEN 0 ELSE 1 END", [MetodeBayar::TIPE_TUNAI])
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->get();
+        } catch (\Throwable $e) {
+            $daftar = collect();
+        }
+
+        if ($daftar->isEmpty()) {
+            return [
+                [
+                    'kode' => Transaksi::METODE_TUNAI,
+                    'nama' => 'Tunai',
+                    'tipe' => MetodeBayar::TIPE_TUNAI,
+                    'gambar' => null,
+                    'gambar_url' => null,
+                    'deskripsi' => null,
+                    'is_default' => false,
+                ],
+                [
+                    'kode' => Transaksi::METODE_QRIS,
+                    'nama' => 'QRIS (Default)',
+                    'tipe' => MetodeBayar::TIPE_QRIS,
+                    'gambar' => null,
+                    'gambar_url' => null,
+                    'deskripsi' => null,
+                    'is_default' => true,
+                ],
+            ];
+        }
+
+        return $daftar->map(fn (MetodeBayar $m) => [
+            'kode' => $m->kode,
+            'nama' => $m->nama,
+            'tipe' => $m->tipe,
+            'gambar' => $m->gambar,
+            // URL siap pakai: view dan JS tidak perlu menyusun path storage.
+            'gambar_url' => $m->gambar ? asset('storage/'.$m->gambar) : null,
+            'deskripsi' => $m->deskripsi,
+            'is_default' => (bool) $m->is_default,
+        ])->values()->all();
+    }
+
+    /**
      * Simpan penjualan. Menerima AJAX (JSON) maupun submit form biasa.
+     *
+     * Keranjang membawa diskon per item: `{id, qty, diskon}`. Diskon dihitung
+     * ulang dan di-clamp di TransaksiService, jadi angka dari browser tidak
+     * dipercaya mentah-mentah.
      */
     public function store(Request $request, TransaksiService $service)
     {
         $request->validate([
             'keranjang' => ['required', 'string'],
             'bayar' => ['required', 'integer', 'min:0'],
-            'diskon' => ['nullable', 'integer', 'min:0'],
             'metode_bayar' => ['nullable', Rule::in(array_keys(Transaksi::daftarMetode()))],
         ]);
 
@@ -75,19 +135,22 @@ class TransaksiController extends Controller
                 $items,
                 (int) $request->input('bayar'),
                 $request->user(),
-                (int) $request->input('diskon', 0),
+                0,
                 (string) $request->input('metode_bayar', Transaksi::METODE_TUNAI)
             );
         } catch (RuntimeException $e) {
             return $this->gagal($request, $e->getMessage());
         }
 
-        // AJAX: kembalikan URL struk supaya kasir bisa langsung mencetak.
+        // AJAX: kembalikan hasil tanpa redirect. Struk tidak lagi dibuka
+        // otomatis; struk_url tetap disertakan untuk kebutuhan masa depan
+        // (mis. tombol "Cetak" di riwayat atau notifikasi).
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Transaksi berhasil disimpan.',
                 'nomor_transaksi' => $transaksi->nomor_transaksi,
+                'grand_total' => $transaksi->grand_total,
                 'kembali' => $transaksi->kembali,
                 'struk_url' => route('transaksi.struk', $transaksi),
             ]);

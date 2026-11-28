@@ -75,6 +75,106 @@ class TransaksiTest extends TestCase
         $this->assertSame(10000, Transaksi::firstOrFail()->grand_total);
     }
 
+    /**
+     * Diskon per item: grand total = subtotal - jumlah diskon item, dan
+     * diskon tiap baris tersimpan di rincian nota.
+     */
+    public function test_diskon_per_item_mengurangi_grand_total(): void
+    {
+        $kasir = User::factory()->create();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+        $produk2 = $this->produk(['nama_produk' => 'Teh Botol', 'harga_jual' => 3000, 'stok' => 10]);
+
+        // Item 1: 2 x 5000 - 1000 = 9000; item 2: 1 x 3000 - 500 = 2500.
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([
+                ['id' => $produk->id, 'qty' => 2, 'diskon' => 1000],
+                ['id' => $produk2->id, 'qty' => 1, 'diskon' => 500],
+            ]),
+            'bayar' => 15000,
+        ])->assertOk()
+            ->assertJson(['success' => true, 'grand_total' => 11500]);
+
+        $trx = Transaksi::firstOrFail();
+        $this->assertSame(11500, $trx->grand_total, 'Grand total = 13000 - 1500 diskon.');
+        $this->assertSame(1500, $trx->diskon, 'Total diskon = jumlah diskon item.');
+
+        $items = $trx->items;
+        $this->assertSame(1000, (int) $items[0]['diskon']);
+        $this->assertSame(9000, (int) $items[0]['total']);
+        $this->assertSame(500, (int) $items[1]['diskon']);
+        $this->assertSame(2500, (int) $items[1]['total']);
+    }
+
+    /**
+     * Diskon per item dibatasi maksimal sebesar subtotal item itu, supaya
+     * harga satu baris tidak negatif meskipun browser mengirim angka besar.
+     */
+    public function test_diskon_item_dibatasi_subtotal_item(): void
+    {
+        $kasir = User::factory()->create();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([
+                ['id' => $produk->id, 'qty' => 1, 'diskon' => 999999],
+            ]),
+            'bayar' => 0,
+        ])->assertOk();
+
+        $trx = Transaksi::firstOrFail();
+        $this->assertSame(5000, $trx->diskon, 'Diskon di-clamp ke subtotal item.');
+        $this->assertSame(0, $trx->grand_total, 'Total tidak boleh negatif.');
+
+        $item = $trx->items[0];
+        $this->assertSame(5000, (int) $item['diskon']);
+        $this->assertSame(0, (int) $item['total']);
+    }
+
+    /**
+     * Respons JSON tidak boleh redirect (kasir memakai fetch, bukan submit
+     * form biasa): keranjang baru direset setelah server membalas ok.
+     */
+    public function test_respons_json_tanpa_redirect(): void
+    {
+        $kasir = User::factory()->create();
+        $produk = $this->produk(['stok' => 10]);
+
+        $response = $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([['id' => $produk->id, 'qty' => 1]]),
+            'bayar' => 5000,
+        ]);
+
+        $response->assertOk()
+            ->assertJson(['success' => true])
+            ->assertJsonStructure(['success', 'message', 'nomor_transaksi', 'grand_total', 'kembali', 'struk_url']);
+
+        // Status 200 + JSON, bukan 302 ke laman struk.
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('application/json', (string) $response->headers->get('Content-Type'));
+    }
+
+    /**
+     * Tunai dengan uang kurang dari grand total (setelah diskon per item)
+     * tetap ditolak di server.
+     */
+    public function test_bayar_kurang_setelah_diskon_item_ditolak(): void
+    {
+        $kasir = User::factory()->create();
+        $produk = $this->produk(['harga_jual' => 5000, 'stok' => 10]);
+
+        // 2 x 5000 - 1000 = 9000; membayar 8000 kurang 1000.
+        $this->actingAs($kasir)->postJson(route('transaksi.store'), [
+            'keranjang' => $this->keranjang([
+                ['id' => $produk->id, 'qty' => 2, 'diskon' => 1000],
+            ]),
+            'bayar' => 8000,
+        ])->assertStatus(422)->assertJson(['success' => false]);
+
+        $this->assertSame(0, Transaksi::count());
+        $this->assertSame(10, $produk->refresh()->stok, 'Stok tidak boleh berubah saat ditolak.');
+    }
+
     public function test_stok_tidak_cukup_ditolak_dan_tidak_mengubah_apa_pun(): void
     {
         $kasir = User::factory()->create();

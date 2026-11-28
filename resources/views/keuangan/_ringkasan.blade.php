@@ -90,5 +90,5 @@
 </div>
 
 <div class="kecil" style="margin-top: 12px;">
-    <a href="{{ route('transaksi.index') }}" class="tautan">Tutup Buku Hari Ini</a> — catat kas fisik dan simpan laporan kas harian.
+    <a href="{{ route('keuangan.tutup-buku') }}" class="tautan">Tutup Buku Hari Ini</a> — catat kas fisik dan simpan laporan kas harian.
 </div>

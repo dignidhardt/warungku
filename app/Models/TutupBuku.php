@@ -14,6 +14,9 @@ class TutupBuku extends Model
         'kas_seharusnya',
         'kas_fisik',
         'selisih',
+        'alasan_selisih',
+        'rincian',
+        'daftar_kode_transaksi',
         'catatan',
         'user_id',
     ];
@@ -25,6 +28,10 @@ class TutupBuku extends Model
             'kas_seharusnya' => 'integer',
             'kas_fisik' => 'integer',
             'selisih' => 'integer',
+            // Snapshot disimpan sebagai JSON: rincian perhitungan kas dan
+            // daftar nota hari itu saat tutup buku disimpan.
+            'rincian' => 'array',
+            'daftar_kode_transaksi' => 'array',
         ];
     }
 

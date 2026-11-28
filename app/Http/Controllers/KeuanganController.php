@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pemasukan;
 use App\Models\Pembelian;
 use App\Models\Pengeluaran;
+use App\Models\Transaksi;
 use App\Services\LaporanService;
 use App\Services\TutupBukuService;
 use Illuminate\Http\Request;
@@ -131,27 +132,56 @@ class KeuanganController extends Controller
         return back()->with('success', 'Pemasukan dihapus.');
     }
 
+    /**
+     * Laman Tutup Buku: satu container, angka hari ini, dan form isian.
+     *
+     * Pindah dari kartu kecil di laman Kasir ke laman sendiri supaya kasir
+     * bisa fokus menghitung uang tanpa terganggu keranjang, dan supaya
+     * ukuran container-nya bisa dipakai sebagai patokan standar P1.
+     */
+    public function tutupBuku(Request $request)
+    {
+        $tanggal = Carbon::today();
+        $rincian = $this->tutupBuku->rincianKas($tanggal);
+
+        $transaksiHariIni = Transaksi::whereBetween('created_at', [
+            $tanggal->copy()->startOfDay(),
+            $tanggal->copy()->endOfDay(),
+        ])
+            ->orderBy('id')
+            ->get(['id', 'nomor_transaksi', 'grand_total']);
+
+        return view('keuangan.tutup-buku', [
+            'tanggal' => $tanggal,
+            'rincian' => $rincian,
+            'kasSeharusnya' => array_sum($rincian['total']),
+            'transaksiHariIni' => $transaksiHariIni,
+            'tersimpan' => $this->tutupBuku->untukTanggal($tanggal),
+        ]);
+    }
+
     public function simpanTutupBuku(Request $request)
     {
         $data = $request->validate([
             'tanggal' => ['required', 'date'],
             'kas_fisik' => ['required', 'integer', 'min:0'],
+            'alasan_selisih' => ['nullable', 'string', 'max:200'],
             'catatan' => ['nullable', 'string', 'max:500'],
         ], [
             'kas_fisik.min' => 'Uang fisik tidak boleh negatif.',
         ]);
 
-        // Catatan WAJIB kalau uang tidak cocok. Selisih yang tercatat tanpa
-        // alasan tidak bisa ditelusuri, dan justru di situlah selisih paling
-        // perlu dijelaskan.
+        // Alasan selisih WAJIB saat uang tidak cocok. Selisih yang tercatat
+        // tanpa penjelasan tidak bisa ditelusuri, dan justru di situlah
+        // selisih paling perlu dijelaskan.
         $seharusnya = $this->tutupBuku->kasSeharusnya(Carbon::parse($data['tanggal']));
+        $selisih = (int) $data['kas_fisik'] - $seharusnya;
 
-        if ((int) $data['kas_fisik'] !== $seharusnya && blank($data['catatan'] ?? null)) {
+        if ($selisih !== 0 && blank($data['alasan_selisih'] ?? null)) {
             return back()->withInput()->with(
                 'error',
                 'Uang fisik tidak sama dengan seharusnya ('
-                .uang(abs($seharusnya - (int) $data['kas_fisik'])).'). '
-                .'Tulis alasan selisihnya.'
+                .uang(abs($selisih)).'). Tulis alasan selisihnya.'
             );
         }
 
@@ -159,6 +189,7 @@ class KeuanganController extends Controller
             $hasil = $this->tutupBuku->simpan(
                 Carbon::parse($data['tanggal']),
                 (int) $data['kas_fisik'],
+                $data['alasan_selisih'] ?? null,
                 $data['catatan'] ?? null,
                 $request->user()
             );
@@ -170,6 +201,6 @@ class KeuanganController extends Controller
             ? 'Tutup buku tersimpan. Kas cocok.'
             : 'Tutup buku tersimpan. Selisih '.uang(abs($hasil->selisih)).' ('.($hasil->selisih > 0 ? 'lebih' : 'kurang').').';
 
-        return redirect()->route('transaksi.index')->with('success', $pesan);
+        return redirect()->route('keuangan.tutup-buku')->with('success', $pesan);
     }
 }

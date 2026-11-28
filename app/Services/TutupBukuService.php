@@ -76,14 +76,62 @@ class TutupBukuService
         ];
     }
 
-    public function simpan(Carbon $tanggal, int $kasFisik, ?string $catatan, ?User $oleh = null): TutupBuku
-    {
+    /**
+     * Simpan tutup buku satu hari.
+     *
+     * Alasan selisih dipisah dari catatan: alasan menjawab "kenapa angkanya
+     * beda", sedangkan catatan bebas untuk hal lain. Saat kas pas, alasan
+     * otomatis dikosongkan supaya tidak ada penjelasan untuk selisih yang
+     * tidak ada.
+     *
+     * Rincian kas dan daftar nota hari itu ikut di-SNAPSHOT. Keduanya bisa
+     * berubah setelah tutup buku (retur, pembatalan, pengeluaran susulan),
+     * sehingga angka yang dulu disetujui tidak lagi bisa direkonstruksi bila
+     * hanya disimpan sebagai hasil hitung ulang.
+     *
+     * @throws RuntimeException
+     */
+    public function simpan(
+        Carbon $tanggal,
+        int $kasFisik,
+        ?string $alasanSelisih,
+        ?string $catatan = null,
+        ?User $oleh = null
+    ): TutupBuku {
         if ($kasFisik < 0) {
             throw new RuntimeException('Uang fisik tidak boleh negatif.');
         }
 
-        return DB::transaction(function () use ($tanggal, $kasFisik, $catatan, $oleh) {
-            $seharusnya = $this->kasSeharusnya($tanggal);
+        return DB::transaction(function () use ($tanggal, $kasFisik, $alasanSelisih, $catatan, $oleh) {
+            $rincian = $this->rincianKas($tanggal);
+            $seharusnya = array_sum($rincian['total']);
+            $selisih = $kasFisik - $seharusnya;
+
+            $alasan = trim((string) $alasanSelisih);
+
+            if ($selisih === 0) {
+                $alasan = '';
+            } elseif ($alasan === '') {
+                // Pagar terakhir: controller sudah memvalidasi, tetapi service
+                // ini juga dipanggil dari tempat lain. Selisih tanpa alasan
+                // tidak bisa ditelusuri.
+                throw new RuntimeException('Alasan selisih wajib diisi kalau uang fisik tidak cocok.');
+            }
+
+            // Daftar nota hari itu: nomor + id, supaya tiap baris bisa
+            // ditautkan ke laman struk yang sudah ada.
+            $daftarKode = Transaksi::whereBetween('created_at', [
+                $tanggal->copy()->startOfDay(),
+                $tanggal->copy()->endOfDay(),
+            ])
+                ->orderBy('id')
+                ->get(['id', 'nomor_transaksi'])
+                ->map(fn (Transaksi $trx) => [
+                    'id' => $trx->id,
+                    'nomor' => $trx->nomor_transaksi,
+                ])
+                ->values()
+                ->all();
 
             // unique(tanggal) menolak tutup buku ganda untuk hari yang sama.
             // Tanpa ini, satu hari bisa punya dua catatan dengan selisih
@@ -93,7 +141,10 @@ class TutupBukuService
                 [
                     'kas_seharusnya' => $seharusnya,
                     'kas_fisik' => $kasFisik,
-                    'selisih' => $kasFisik - $seharusnya,
+                    'selisih' => $selisih,
+                    'alasan_selisih' => $alasan !== '' ? $alasan : null,
+                    'rincian' => $rincian,
+                    'daftar_kode_transaksi' => $daftarKode,
                     'catatan' => $catatan,
                     'user_id' => $oleh?->id,
                 ]
@@ -108,5 +159,18 @@ class TutupBukuService
 
             return $tutup;
         });
+    }
+
+    /**
+     * Tutup buku yang sudah tersimpan pada satu tanggal, bila ada.
+     *
+     * Dipakai laman Tutup Buku supaya hari yang sudah ditutup menampilkan
+     * angka tersimpan, bukan form kosong yang mengundang simpan ganda.
+     */
+    public function untukTanggal(Carbon $tanggal): ?TutupBuku
+    {
+        return TutupBuku::where('tanggal', $tanggal->toDateString())
+            ->with('user')
+            ->first();
     }
 }

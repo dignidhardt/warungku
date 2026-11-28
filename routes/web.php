@@ -72,7 +72,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
 
     // ---------- Tutup buku: pekerjaan akhir shift, boleh kasir ----------
-    // Form tutup buku kini tinggal di laman Kasir; rute GET terpisah dihapus.
+    // Laman sendiri (di atas grup admin) supaya kasir bisa membukanya tanpa
+    // hak admin; tombol gerbangnya ada di laman Kasir.
+    Route::get('/tutup-buku', [KeuanganController::class, 'tutupBuku'])->name('keuangan.tutup-buku');
     Route::post('/tutup-buku', [KeuanganController::class, 'simpanTutupBuku'])->name('keuangan.tutup-buku.simpan');
 
     // ---------- Stok: daftar & riwayat boleh semua peran ----------

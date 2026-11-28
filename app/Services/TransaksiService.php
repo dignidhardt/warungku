@@ -23,8 +23,12 @@ class TransaksiService
     /**
      * Simpan penjualan: validasi stok, potong stok, catat mutasi, buat nota.
      *
-     * @param  array<int, array{id:int|string, qty:int}>  $items
-     * @param  int  $diskon  potongan dalam rupiah (bukan persen)
+     * Diskon dibaca PER ITEM dari `item['diskon']` (rupiah). Grand total =
+     * subtotal - jumlah seluruh diskon item, disimpan di kolom `diskon` nota
+     * supaya laporan dan struk tidak perlu menjumlah ulang. Pemanggil lama
+     * yang tidak mengirim diskon tetap jalan: nilai default 0.
+     *
+     * @param  array<int, array{id:int|string, qty:int, diskon?:int|string}>  $items
      *
      * @throws RuntimeException saat stok tidak cukup atau data tidak valid
      */
@@ -47,6 +51,7 @@ class TransaksiService
 
         return DB::transaction(function () use ($items, $bayar, $kasir, $diskon, $metodeBayar) {
             $subtotalBelanja = 0;
+            $totalDiskonItem = 0;
             $rincian = [];
             $produkTerkunci = [];
 
@@ -81,6 +86,13 @@ class TransaksiService
                 $subtotal = $produk->harga_jual * $qty;
                 $subtotalBelanja += $subtotal;
 
+                // Diskon per item dibatasi 0..subtotal item. Klien bisa
+                // mengirim angka apa saja, jadi nilainya di-clamp di sini
+                // (bukan dipercaya) supaya total tidak pernah negatif.
+                $diskonItem = (int) ($item['diskon'] ?? 0);
+                $diskonItem = max(0, min($diskonItem, $subtotal));
+                $totalDiskonItem += $diskonItem;
+
                 $rincian[] = [
                     'id' => $produk->id,
                     'nama' => $produk->nama_produk,
@@ -92,15 +104,23 @@ class TransaksiService
                     'harga_beli' => $produk->harga_beli,
                     'qty' => $qty,
                     'subtotal' => $subtotal,
+                    // Diskon dan total per item disimpan supaya struk/riwayat
+                    // bisa menampilkan potongan tiap barang, bukan cuma total.
+                    'diskon' => $diskonItem,
+                    'total' => $subtotal - $diskonItem,
                 ];
 
                 $produkTerkunci[] = [$produk, $qty];
             }
 
+            // Diskon nota = seluruh diskon item ditambah diskon tambahan lama
+            // (parameter $diskon tetap diterima demi pemanggil lama).
+            $diskonTotal = $totalDiskonItem + max(0, $diskon);
+
             // Diskon tidak boleh melebihi nilai belanja, kalau tidak grand_total
             // jadi negatif dan laporan omzet rusak.
-            $diskon = min($diskon, $subtotalBelanja);
-            $total = $subtotalBelanja - $diskon;
+            $diskonTotal = min($diskonTotal, $subtotalBelanja);
+            $total = $subtotalBelanja - $diskonTotal;
 
             // Untuk non-tunai, uang yang diserahkan dianggap pas: tidak ada
             // kembalian karena pembayaran lewat QRIS/transfer/debit.
@@ -116,7 +136,7 @@ class TransaksiService
                 'user_id' => $kasir?->id,
                 'nomor_transaksi' => $this->nomorBaru(),
                 'detail_produk' => $rincian,
-                'diskon' => $diskon,
+                'diskon' => $diskonTotal,
                 'grand_total' => $total,
                 'bayar' => $bayar,
                 'kembali' => $bayar - $total,
@@ -259,8 +279,12 @@ class TransaksiService
      * kebutuhan, bukan per baris (kalau tidak, 2 baris x 3 pcs bisa lolos
      * padahal stok hanya 4).
      *
-     * @param  array<int, array{id:int|string, qty:int}>  $items
-     * @return array<int, array{id:int, qty:int}>
+     * Diskon ikut dijumlah per produk. Kalau diskon dibuang di sini, potongan
+     * yang diketik kasir untuk baris kedua hilang diam-diam saat barang yang
+     * sama ditambahkan dua kali.
+     *
+     * @param  array<int, array{id:int|string, qty:int, diskon?:int|string}>  $items
+     * @return array<int, array{id:int, qty:int, diskon:int}>
      */
     private function gabungkanItemSama(array $items): array
     {
@@ -274,13 +298,16 @@ class TransaksiService
                 throw new RuntimeException('Data keranjang tidak valid.');
             }
 
-            $hasil[$id] = ($hasil[$id] ?? 0) + $qty;
+            $diskon = max(0, (int) ($item['diskon'] ?? 0));
+
+            if (! isset($hasil[$id])) {
+                $hasil[$id] = ['id' => $id, 'qty' => 0, 'diskon' => 0];
+            }
+
+            $hasil[$id]['qty'] += $qty;
+            $hasil[$id]['diskon'] += $diskon;
         }
 
-        return array_map(
-            fn (int $id, int $qty) => ['id' => $id, 'qty' => $qty],
-            array_keys($hasil),
-            array_values($hasil)
-        );
+        return array_values($hasil);
     }
 }

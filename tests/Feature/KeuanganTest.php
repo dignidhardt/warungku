@@ -6,6 +6,7 @@ use App\Models\Pembelian;
 use App\Models\Pengeluaran;
 use App\Models\Stok;
 use App\Models\Transaksi;
+use App\Models\TutupBuku;
 use App\Models\User;
 use App\Services\LaporanService;
 use App\Services\ReturService;
@@ -420,31 +421,61 @@ class KeuanganTest extends TestCase
 
     /* ---------------- Tutup buku ---------------- */
 
-    public function test_tutup_buku_menyimpan_selisih_dengan_catatan(): void
+    public function test_laman_tutup_buku_bisa_dibuka_kasir(): void
     {
-        $admin = $this->admin();
+        $kasir = $this->kasir();
         $produk = $this->produk();
 
         app(TransaksiService::class)->simpanPenjualan(
-            [['id' => $produk->id, 'qty' => 1]], 3000, $admin
+            [['id' => $produk->id, 'qty' => 1]], 3000, $kasir
         );
 
-        $this->actingAs($admin)->post(route('keuangan.tutup-buku.simpan'), [
-            'tanggal' => now()->toDateString(),
-            'kas_fisik' => 2500,
-            'catatan' => 'Ada kembalian yang salah hitung',
-        ])->assertRedirect(route('transaksi.index'));
-
-        $this->assertDatabaseHas('tutup_bukus', [
-            'tanggal' => now()->toDateString(),
-            'kas_seharusnya' => 3000,
-            'kas_fisik' => 2500,
-            'selisih' => -500,
-            'catatan' => 'Ada kembalian yang salah hitung',
-        ]);
+        $this->actingAs($kasir)
+            ->get(route('keuangan.tutup-buku'))
+            ->assertOk()
+            ->assertSee('Tutup Buku')
+            ->assertSee('Rincian')
+            ->assertSee('Alasan Selisih')
+            // Nomor nota hari itu bisa diklik menuju laman struk.
+            ->assertSee(Transaksi::firstOrFail()->nomor_transaksi);
     }
 
-    public function test_tutup_buku_tanpa_catatan_ditolak_kalau_uang_tidak_cocok(): void
+    public function test_tutup_buku_menyimpan_selisih_dengan_alasan_dan_snapshot(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        $trx = app(TransaksiService::class)->simpanPenjualan(
+            [['id' => $produk->id, 'qty' => 1]], 3000, $admin
+        );
+
+        $this->actingAs($admin)->post(route('keuangan.tutup-buku.simpan'), [
+            'tanggal' => now()->toDateString(),
+            'kas_fisik' => 2500,
+            'alasan_selisih' => 'Ada kembalian yang salah hitung',
+            'catatan' => 'Uang receh habis',
+        ])->assertRedirect(route('keuangan.tutup-buku'));
+
+        $tutup = TutupBuku::firstOrFail();
+
+        $this->assertSame(3000, $tutup->kas_seharusnya);
+        $this->assertSame(2500, $tutup->kas_fisik);
+        $this->assertSame(-500, $tutup->selisih);
+        $this->assertSame('Ada kembalian yang salah hitung', $tutup->alasan_selisih);
+        $this->assertSame('Uang receh habis', $tutup->catatan);
+
+        // Snapshot rincian kas tersimpan (bukan hanya hasil hitung ulang).
+        $this->assertIsArray($tutup->rincian);
+        $this->assertSame(3000, $tutup->rincian['penjualan']);
+
+        // Snapshot daftar kode transaksi hari itu: nomor + id untuk tautan struk.
+        $this->assertIsArray($tutup->daftar_kode_transaksi);
+        $this->assertCount(1, $tutup->daftar_kode_transaksi);
+        $this->assertSame($trx->id, $tutup->daftar_kode_transaksi[0]['id']);
+        $this->assertSame($trx->nomor_transaksi, $tutup->daftar_kode_transaksi[0]['nomor']);
+    }
+
+    public function test_alasan_selisih_wajib_kalau_uang_tidak_cocok(): void
     {
         $admin = $this->admin();
         $produk = $this->produk();
@@ -453,12 +484,38 @@ class KeuanganTest extends TestCase
             [['id' => $produk->id, 'qty' => 1]], 3000, $admin
         );
 
+        // Tanpa alasan_selisih (catatan saja tidak cukup).
         $this->actingAs($admin)->post(route('keuangan.tutup-buku.simpan'), [
             'tanggal' => now()->toDateString(),
             'kas_fisik' => 2500,
+            'catatan' => 'Catatan bebas',
         ])->assertSessionHas('error');
 
         $this->assertDatabaseCount('tutup_bukus', 0);
+    }
+
+    public function test_alasan_selisih_otomatis_kosong_saat_kas_pas(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        app(TransaksiService::class)->simpanPenjualan(
+            [['id' => $produk->id, 'qty' => 1]], 3000, $admin
+        );
+
+        // Kas pas: alasan yang dikirim tetap tidak disimpan karena selisih 0.
+        $this->actingAs($admin)->post(route('keuangan.tutup-buku.simpan'), [
+            'tanggal' => now()->toDateString(),
+            'kas_fisik' => 3000,
+            'alasan_selisih' => 'Tidak relevan, seharusnya dikosongkan',
+        ])->assertRedirect(route('keuangan.tutup-buku'));
+
+        $tutup = TutupBuku::firstOrFail();
+
+        $this->assertSame(0, $tutup->selisih);
+        $this->assertNull($tutup->alasan_selisih, 'Alasan harus kosong saat kas pas.');
+        $this->assertNotNull($tutup->rincian);
+        $this->assertNotNull($tutup->daftar_kode_transaksi);
     }
 
     public function test_kas_seharusnya_bisa_negatif_kalau_pengeluaran_melebihi_penjualan(): void
@@ -477,7 +534,7 @@ class KeuanganTest extends TestCase
         $this->actingAs($admin)->post(route('keuangan.tutup-buku.simpan'), [
             'tanggal' => now()->toDateString(),
             'kas_fisik' => 0,
-            'catatan' => 'Belum ada omzet hari ini',
+            'alasan_selisih' => 'Belum ada omzet hari ini',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('tutup_bukus', [

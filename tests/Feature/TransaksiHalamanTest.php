@@ -46,10 +46,12 @@ class TransaksiHalamanTest extends TestCase
             ->assertSee('Belum ada produk yang stoknya tersedia');
     }
 
-    public function test_halaman_kasir_dua_kolom_dengan_tutup_buku_di_kanan(): void
+    public function test_halaman_kasir_dua_kolom_dengan_keranjang_di_kanan(): void
     {
-        // Kasir 70% di kiri (pilih produk + keranjang), Tutup Buku 30% di
-        // kanan. Riwayat & filter tanggal tutup buku tidak ikut pindah.
+        // Sejak S2: kolom kiri = Pilih Produk + Transaksi (grand total, metode
+        // bayar, uang diterima, kembalian), kolom kanan = Keranjang (daftar
+        // barang + diskon per item + subtotal). Tutup Buku pindah ke lamannya
+        // sendiri, jadi kartu kecil "Seharusnya Ada" tidak lagi di sini.
         $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
 
         $html = $this->actingAs($kasir)->get(route('transaksi.index'))->assertOk()->getContent();
@@ -57,29 +59,42 @@ class TransaksiHalamanTest extends TestCase
         $this->assertStringContainsString('kasir-grid', $html);
         $this->assertStringContainsString('kasir-kiri', $html);
         $this->assertStringContainsString('kasir-kanan', $html);
+
+        // Tombol gerbang Tutup Buku ada di header, mengarah ke lamannya.
         $this->assertStringContainsString('Tutup Buku', $html);
-        $this->assertStringContainsString('Seharusnya Ada', $html);
-        $this->assertStringContainsString('Dari mana angkanya', $html);
+        $this->assertStringContainsString(route('keuangan.tutup-buku'), $html);
+
+        // Kartu tutup buku lama dan rumusnya sudah tidak ada di laman kasir.
+        $this->assertStringNotContainsString('Seharusnya Ada', $html);
+        $this->assertStringNotContainsString('Dari mana angkanya', $html);
         $this->assertStringNotContainsString('Riwayat Tutup Buku', $html);
+        $this->assertStringNotContainsString('Penjualan tunai − retur', $html);
 
         $this->assertLessThan(
             strpos($html, '<aside class="kasir-kanan">'),
             strpos($html, '<div class="kasir-kiri">'),
-            'Kolom kasir harus di kiri dan Tutup Buku di kanan.'
+            'Kolom kasir harus di kiri dan Keranjang di kanan.'
         );
 
-        $this->assertStringContainsString('align-items: stretch', $html);
-
-        // Urutan di kolom kiri: "Pilih Produk" sebelum "Keranjang".
+        // Urutan di kolom kiri: "Pilih Produk" sebelum "Transaksi".
         $posisiPilih = strpos($html, 'Pilih Produk');
-        $posisiKeranjang = strpos($html, '>Keranjang<');
+        $posisiTransaksi = strpos($html, '>Transaksi<');
 
         $this->assertNotFalse($posisiPilih);
+        $this->assertNotFalse($posisiTransaksi);
+        $this->assertLessThan(
+            $posisiTransaksi,
+            $posisiPilih,
+            'Card "Pilih Produk" harus di atas card "Transaksi".'
+        );
+
+        // Keranjang ada di kolom kanan, setelah kolom kiri di markup.
+        $posisiKeranjang = strpos($html, '>Keranjang<');
         $this->assertNotFalse($posisiKeranjang);
         $this->assertLessThan(
             $posisiKeranjang,
-            $posisiPilih,
-            'Card "Pilih Produk" harus di atas card "Keranjang".'
+            $posisiTransaksi,
+            'Card "Keranjang" berada di kolom kanan, setelah "Transaksi".'
         );
 
         // Placeholder lama & tombol nominal harus hilang.
@@ -87,6 +102,7 @@ class TransaksiHalamanTest extends TestCase
         $this->assertStringNotContainsString('Pilih produk untuk melihat sisa stok', $html);
         $this->assertStringNotContainsString('data-uang', $html);
         $this->assertStringNotContainsString('Uang pas', $html);
+        $this->assertStringNotContainsString('Pilih produk, masukkan jumlah, lalu simpan transaksi.', $html);
     }
 
     public function test_halaman_utama_tidak_memakai_wadah_lebar_tetap(): void

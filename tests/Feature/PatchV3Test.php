@@ -251,11 +251,12 @@ class PatchV3Test extends TestCase
         $this->assertSame('Kartu Kredit Bank', $metode->nama);
         $this->assertSame('kredit', $metode->kode);
 
-        // Dropdown kasir membaca tabel, bukan array statis.
+        // Kotak metode bayar di kasir membaca tabel, bukan array statis.
+        // Sejak S2 metode tampil sebagai tombol kotak (data-kode), bukan <option>.
         $this->actingAs($admin)
             ->get(route('transaksi.index'))
             ->assertOk()
-            ->assertSee('value="kredit"', false)
+            ->assertSee('data-kode="kredit"', false)
             ->assertSee('Kartu Kredit Bank');
 
         $this->actingAs($admin)

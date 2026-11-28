@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\IpaymuService;
 use App\Services\TransaksiService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -132,8 +133,9 @@ class QrisController extends Controller
                 'message' => 'Tidak dapat menghubungi payment gateway. Coba lagi.',
             ], 503);
         } catch (\Throwable $e) {
+            Log::warning('QRIS store gagal tak terduga', ['e' => $e->getMessage()]);
             $keranjang = $draft->keranjang;
-            $keranjang['alasan_gagal'] = $e->getMessage();
+            $keranjang['alasan_gagal'] = 'Kesalahan tak terduga saat menyiapkan pembayaran.';
 
             $draft->update([
                 'status' => QrisOrder::STATUS_GAGAL,
@@ -142,7 +144,7 @@ class QrisController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Terjadi kesalahan tak terduga. Coba lagi.',
             ], 502);
         }
 
@@ -204,9 +206,11 @@ class QrisController extends Controller
                 'status' => 'pending',
             ], 503);
         } catch (\Throwable $e) {
+            Log::warning('QRIS status gagal tak terduga', ['e' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Terjadi kesalahan tak terduga. Coba lagi.',
                 'status' => 'pending',
             ], 502);
         }
@@ -338,9 +342,11 @@ class QrisController extends Controller
             }
 
             // Gangguan tak terduga: biarkan pending supaya bisa dicoba lagi.
+            Log::warning('QRIS lunas gagal tak terduga', ['e' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Terjadi kesalahan tak terduga. Coba lagi.',
                 'status' => 'pending',
             ], 422);
         }

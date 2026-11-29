@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\Warung\Auth\WarungAuthController;
 use App\Models\Warung;
 use Closure;
 use Illuminate\Http\Request;
@@ -30,6 +31,12 @@ use Throwable;
  * Str::random(32)) di session saat membuka popup, lalu middleware di sini
  * mencocokkannya dengan hash_equals. State yang tidak cocok ditolak dan
  * dihapus, sehingga callback tidak bisa dipakai menanam email lintas browser.
+ *
+ * Login warung juga menumpang rute callback yang sama (`login-warung:`).
+ * Begitu state-nya jelas milik alur login warung, middleware menyerahkan
+ * request ke WarungAuthController::googleCallback yang mencocokkan marker
+ * acak di session sebelum login. Satu URI terdaftar di Google Console,
+ * tiga alur: verifikasi email, login user, login warung.
  */
 class TanganiVerifikasiGoogle
 {
@@ -42,6 +49,13 @@ class TanganiVerifikasiGoogle
     public function handle(Request $request, Closure $next): Response
     {
         $state = (string) $request->input('state', '');
+
+        if (str_starts_with($state, WarungAuthController::GOOGLE_STATE_PREFIX)) {
+            // Intent login warung: controller warung yang mencocokkan marker
+            // sesi (hash_equals) lalu menghapusnya. Middleware tidak
+            // menghapus marker di sini supaya pemeriksaan tetap di controller.
+            return app(WarungAuthController::class)->googleCallback($request);
+        }
 
         if (! str_starts_with($state, self::STATE_PREFIX)) {
             return $next($request);

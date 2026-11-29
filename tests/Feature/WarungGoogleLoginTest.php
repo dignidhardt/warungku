@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Models\Warung;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Mockery;
@@ -14,15 +16,21 @@ use Tests\TestCase;
  * "Login dengan Google" untuk akun WARUNG (S3a) — Socialite di-mock.
  *
  * Yang dijaga:
+ * - Satu URI callback bersama (`/auth/google/callback`) untuk semua alur;
+ *   rute lama `/auth/google/warung/callback` tidak boleh hidup lagi.
  * - State acak ber-prefix `login-warung:` di session diikat ke callback
- *   (hash_equals); callback tanpa state yang cocok ditolak.
+ *   (hash_equals, sekali pakai); callback tanpa marker atau replay ditolak.
  * - google_id yang sudah terikat -> login guard warung + redirect laman
  *   login user (TIDAK langsung masuk aplikasi).
- * - Email warung cocok namun google_id kosong -> google_id diikat + login.
+ * - Email warung cocok DAN terverifikasi -> google_id diikat + login.
+ * - Email warung cocok tetapi BELUM terverifikasi -> ditolak, tidak diikat.
  * - Email Google belum terverifikasi -> ditolak.
+ * - Warung nonaktif -> ditolak, tidak login.
  * - Tidak ada warung cocok -> pesan di laman masuk.
  * - google_id sudah terikat warung LAIN sementara email menunjuk warung
  *   lain -> ditolak, ikatan lama tidak tertimpa.
+ * - Sesi web warung LAIN dikeluarkan di jalur Google; warung yang sama tetap.
+ * - Daftar menolak email warung yang sudah dipakai.
  * - Tombol "Login dengan Google" hanya tampil bila kredensial terisi.
  */
 class WarungGoogleLoginTest extends TestCase
@@ -87,6 +95,11 @@ class WarungGoogleLoginTest extends TestCase
         return $akun;
     }
 
+    /**
+     * Buat warung. Email yang diisi otomatis ditandai terverifikasi supaya
+     * jalur pengikatan email->google_id sah, kecuali test menyetel
+     * `email_terverifikasi` secara eksplisit.
+     */
     private function buatWarung(array $atribut = [], ?string $googleId = null): Warung
     {
         $warung = Warung::create(array_merge([
@@ -97,6 +110,10 @@ class WarungGoogleLoginTest extends TestCase
             'aktif' => true,
         ], $atribut));
 
+        if ($warung->email !== null && ! array_key_exists('email_terverifikasi', $atribut)) {
+            $warung->forceFill(['email_terverifikasi' => true])->save();
+        }
+
         if ($googleId !== null) {
             // `google_id` tidak fillable: hanya controller yang boleh mengikat.
             $warung->forceFill(['google_id' => $googleId])->save();
@@ -106,11 +123,11 @@ class WarungGoogleLoginTest extends TestCase
     }
 
     /**
-     * Callback dengan state yang cocok ke sesi penanda.
+     * Callback bersama dengan state yang cocok ke sesi penanda.
      */
-    private function callbackDenganState(string $query = ''): \Illuminate\Testing\TestResponse
+    private function callbackDenganState(string $query = ''): TestResponse
     {
-        $url = '/auth/google/warung/callback?state='.urlencode(self::STATE).$query;
+        $url = '/auth/google/callback?state='.urlencode(self::STATE).$query;
 
         return $this->withSession(['warung_google_login_state' => self::STATE])->get($url);
     }
@@ -135,6 +152,12 @@ class WarungGoogleLoginTest extends TestCase
             ->assertRedirect('https://accounts.google.com/o/oauth2/auth');
     }
 
+    public function test_rute_callback_warung_lama_tidak_ada_lagi(): void
+    {
+        // Satu-satunya callback terdaftar: /auth/google/callback.
+        $this->get('/auth/google/warung/callback')->assertStatus(404);
+    }
+
     public function test_tanpa_kredensial_tombol_google_disembunyikan_dan_rute_beri_pesan(): void
     {
         config([
@@ -157,17 +180,61 @@ class WarungGoogleLoginTest extends TestCase
             ->assertSee(route('warung.google'), false);
     }
 
+    public function test_rute_google_warung_dibatasi_throttle_per_ip(): void
+    {
+        // throttle:30,1. Percobaan ke-31 dalam semenit -> 429.
+        $this->tiruSocialite(null);
+
+        for ($i = 0; $i < 30; $i++) {
+            $this->get('/auth/google/warung')->assertRedirect('https://accounts.google.com/o/oauth2/auth');
+        }
+
+        $this->get('/auth/google/warung')->assertStatus(429);
+    }
+
     // ---------- Callback: state ----------
 
     public function test_callback_tanpa_state_cocok_ditolak(): void
     {
         $this->tiruSocialite($this->akunGoogle('google-1', 'warung@contoh.com'));
 
-        $this->get('/auth/google/warung/callback?state=login-warung:palsu')
+        $this->get('/auth/google/callback?state=login-warung:palsu')
             ->assertRedirect(route('warung.masuk'))
             ->assertSessionHas('error');
 
         $this->assertGuest('warung');
+    }
+
+    public function test_callback_dengan_state_login_warung_tanpa_marker_ditolak(): void
+    {
+        $this->tiruSocialite($this->akunGoogle('google-1', 'warung@contoh.com'));
+
+        // State berprefix login-warung tetapi sesi browser tidak punya marker.
+        $this->get('/auth/google/callback?state='.urlencode(self::STATE))
+            ->assertRedirect(route('warung.masuk'))
+            ->assertSessionHas('error');
+
+        $this->assertGuest('warung');
+    }
+
+    public function test_replay_state_kedua_kali_ditolak(): void
+    {
+        $warung = $this->buatWarung(['email' => 'warung@contoh.com'], 'google-123');
+
+        $this->tiruSocialite($this->akunGoogle('google-123', 'warung@contoh.com'));
+
+        // Callback pertama: marker cocok, sekali pakai lalu dihapus.
+        $this->withSession(['warung_google_login_state' => self::STATE])
+            ->get('/auth/google/callback?state='.urlencode(self::STATE))
+            ->assertRedirect(route('warung.user.login'));
+
+        $this->assertAuthenticatedAs($warung, 'warung');
+        $this->assertNull(session('warung_google_login_state'));
+
+        // Replay request yang sama: marker sudah hilang -> ditolak.
+        $this->get('/auth/google/callback?state='.urlencode(self::STATE))
+            ->assertRedirect(route('warung.masuk'))
+            ->assertSessionHas('error');
     }
 
     // ---------- Callback: pencocokan warung ----------
@@ -195,6 +262,36 @@ class WarungGoogleLoginTest extends TestCase
 
         $this->assertAuthenticatedAs($warung, 'warung');
         $this->assertSame('google-456', $warung->fresh()->google_id);
+    }
+
+    public function test_email_warung_cocok_namun_belum_terverifikasi_ditolak(): void
+    {
+        $warung = $this->buatWarung([
+            'email' => 'belum@contoh.com',
+            'email_terverifikasi' => false,
+        ]);
+
+        $this->tiruSocialite($this->akunGoogle('google-belum', 'belum@contoh.com'));
+
+        $this->callbackDenganState()
+            ->assertRedirect(route('warung.masuk'))
+            ->assertSessionHas('error', 'Email warung belum terverifikasi.');
+
+        $this->assertGuest('warung');
+        $this->assertNull($warung->fresh()->google_id);
+    }
+
+    public function test_warung_nonaktif_ditolak_lewat_google(): void
+    {
+        $this->buatWarung(['email' => 'nonaktif@contoh.com', 'aktif' => false]);
+
+        $this->tiruSocialite($this->akunGoogle('google-nonaktif', 'nonaktif@contoh.com'));
+
+        $this->callbackDenganState()
+            ->assertRedirect(route('warung.masuk'))
+            ->assertSessionHas('error');
+
+        $this->assertGuest('warung');
     }
 
     public function test_email_google_belum_terverifikasi_ditolak_dan_google_id_tidak_tersimpan(): void
@@ -270,5 +367,77 @@ class WarungGoogleLoginTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertGuest('warung');
+    }
+
+    // ---------- Isolasi sesi web saat login Google ----------
+
+    public function test_login_google_mengeluarkan_sesi_web_warung_lain(): void
+    {
+        $warungA = $this->buatWarung([
+            'nama' => 'Warung A',
+            'telepon' => '6281111111111',
+            'email' => 'a@contoh.com',
+        ], 'google-A');
+
+        $warungB = $this->buatWarung([
+            'nama' => 'Warung B',
+            'telepon' => '6282222222222',
+        ]);
+
+        $userB = User::factory()->create(['warung_id' => $warungB->id]);
+
+        $this->tiruSocialite($this->akunGoogle('google-A', 'a@contoh.com'));
+
+        $this->actingAs($userB, 'web')
+            ->withSession(['warung_google_login_state' => self::STATE])
+            ->get('/auth/google/callback?state='.urlencode(self::STATE))
+            ->assertRedirect(route('warung.user.login'));
+
+        // Sesi web warung LAIN dikeluarkan; warung target yang login.
+        $this->assertGuest('web');
+        $this->assertAuthenticatedAs($warungA, 'warung');
+    }
+
+    public function test_login_google_tidak_mengeluarkan_sesi_web_warung_sama(): void
+    {
+        $warung = $this->buatWarung(['email' => 'sama@contoh.com'], 'google-sama');
+
+        $user = User::factory()->create(['warung_id' => $warung->id]);
+
+        $this->tiruSocialite($this->akunGoogle('google-sama', 'sama@contoh.com'));
+
+        $this->actingAs($user, 'web')
+            ->withSession(['warung_google_login_state' => self::STATE])
+            ->get('/auth/google/callback?state='.urlencode(self::STATE))
+            ->assertRedirect(route('warung.user.login'));
+
+        // User milik warung yang sama tetap login.
+        $this->assertAuthenticatedAs($user, 'web');
+    }
+
+    // ---------- Daftar: email warung unik ----------
+
+    public function test_daftar_menolak_email_warung_yang_sudah_dipakai(): void
+    {
+        $this->buatWarung([
+            'nama' => 'Warung Lama',
+            'telepon' => '6281111111111',
+            'email' => 'dipakai@contoh.com',
+        ]);
+
+        $this->withSession([
+            'warung.verifikasi.telepon' => '6281234567890',
+            'warung.verifikasi.telepon_at' => now()->getTimestamp(),
+            'warung.verifikasi.email' => 'dipakai@contoh.com',
+            'warung.verifikasi.email_at' => now()->getTimestamp(),
+        ])->post('/warung/daftar', [
+            'nama' => 'Warung Baru Email Kembar',
+            'telepon' => '081234567890',
+            'email' => 'dipakai@contoh.com',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('warungs', ['nama' => 'Warung Baru Email Kembar']);
     }
 }

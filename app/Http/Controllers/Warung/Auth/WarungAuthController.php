@@ -96,8 +96,11 @@ class WarungAuthController extends Controller
      * Prefix state OAuth login warung. Dipakai untuk mengikat callback ke
      * browser yang membuka popup (anti-CSRF): state acak disimpan di session
      * lalu dibandingkan dengan hash_equals di callback.
+     *
+     * `public` karena TanganiVerifikasiGoogle memakainya untuk mengenali
+     * callback bersama yang harus diserahkan ke method ini.
      */
-    private const GOOGLE_STATE_PREFIX = 'login-warung:';
+    public const GOOGLE_STATE_PREFIX = 'login-warung:';
 
     private const GOOGLE_STATE_SESSION = 'warung_google_login_state';
 
@@ -107,6 +110,11 @@ class WarungAuthController extends Controller
      * Memakai Socialite `stateless()` dengan `state` acak berawalan
      * GOOGLE_STATE_PREFIX, pola yang sama dengan TanganiVerifikasiGoogle agar
      * callback bisa dicocokkan ke sesi browser ini.
+     *
+     * Redirect URI TIDAK ditimpa: Socialite memakai `services.google.redirect`
+     * (default /auth/google/callback) yang sudah terdaftar di Google Console.
+     * Rute callback bersama itu yang mengarahkan balik ke method ini lewat
+     * middleware TanganiVerifikasiGoogle (prefix state `login-warung:`).
      */
     public function googleRedirect()
     {
@@ -121,19 +129,15 @@ class WarungAuthController extends Controller
 
         return Socialite::driver('google')
             ->stateless()
-            ->with([
-                'state' => $state,
-                // Redirect URI khusus login warung. Harus sama persis dengan
-                // yang didaftarkan di Google Console, dan sama dengan yang
-                // dikirim saat penukaran kode di callback.
-                'redirect_uri' => route('warung.google.callback'),
-            ])
+            ->with(['state' => $state])
             ->redirect();
     }
 
     /**
      * Kembali dari Google: cocokkan warung, ikat google_id, lalu masuk.
      *
+     * Dipanggil dari callback bersama `/auth/google/callback` lewat
+     * TanganiVerifikasiGoogle yang mengenali state berawalan `login-warung:`.
      * Email Google WAJIB terverifikasi. SUKSES redirect ke laman Login User
      * Warung (sesuai permintaan pemilik), TIDAK langsung masuk aplikasi.
      */
@@ -159,11 +163,11 @@ class WarungAuthController extends Controller
         }
 
         try {
-            // `redirect_uri` yang dikirim ulang saat penukaran kode harus sama
-            // dengan saat redirect; parameter `with()` dipakai di kedua sisi.
+            // Redirect URI memakai default `services.google.redirect`
+            // (/auth/google/callback) — sama persis saat redirect dan saat
+            // penukaran kode, dan sudah terdaftar di Google Console.
             $akunGoogle = Socialite::driver('google')
                 ->stateless()
-                ->with(['redirect_uri' => route('warung.google.callback')])
                 ->user();
         } catch (\Throwable) {
             return $this->gagalGoogle('Gagal memverifikasi akun Google. Coba lagi.');
@@ -183,14 +187,25 @@ class WarungAuthController extends Controller
         }
 
         // warungs tidak punya global scope tenant (itu tabel tenant itu
-        // sendiri), jadi pencarian langsung cukup.
-        $warungGoogleId = Warung::query()->where('google_id', $googleId)->first();
+        // sendiri), jadi pencarian langsung cukup. `google_id` unik: ini
+        // hanya melindungi dari data yang sudah terlanjur kembar.
+        $warungGoogleId = Warung::query()->where('google_id', $googleId)->orderBy('id')->first();
 
         // Email warung bisa tersimpan dengan kapitalisasi lama, jadi cari
         // tanpa membedakan huruf besar/kecil lalu pastikan lagi dari sisi PHP.
-        $warungEmail = Warung::query()
+        // orderBy('id'): pilihan deterministik bila baris kembar (legacy).
+        $kandidatEmail = Warung::query()
             ->whereRaw('LOWER(email) = ?', [$email])
-            ->first();
+            ->orderBy('id')
+            ->get();
+
+        // >1 kecocokan mustahil pasca unique index warungs.email, tetapi data
+        // lama bisa idempoten: tanpa kepastian, tolak daripada memilih acak.
+        if ($kandidatEmail->count() > 1) {
+            return $this->gagalGoogle('Data email warung ini ganda. Hubungi admin warung.');
+        }
+
+        $warungEmail = $kandidatEmail->first();
 
         if ($warungEmail !== null && mb_strtolower(trim((string) $warungEmail->email)) !== $email) {
             $warungEmail = null;
@@ -211,6 +226,11 @@ class WarungAuthController extends Controller
             // Email cocok, tetapi warung itu sudah terikat ke akun Google
             // LAIN: jangan timpa ikatan lama.
             $warung = null;
+        } elseif ($warungEmail->email_terverifikasi !== true) {
+            // Email cocok, tetapi belum dipastikan milik warung ini lewat
+            // OAuth saat daftar. Mengikat google_id ke email yang belum
+            // terverifikasi membuka pengambilalihan akun warung.
+            return $this->gagalGoogle('Email warung belum terverifikasi.');
         } else {
             try {
                 // Update KONDISIONAL `whereNull('google_id')`: dua login
@@ -328,6 +348,16 @@ class WarungAuthController extends Controller
                     'email' => 'Email tidak sama dengan yang diverifikasi lewat Google.',
                 ]);
             }
+
+            // Satu email hanya boleh dipakai satu warung (login Google
+            // mencari warung lewat email). Dicek SETELAH verifikasi Google:
+            // penyerang tanpa OTP tidak bisa memakainya sebagai oracle
+            // keberadaan email. Indeks unik `warungs.email` menutup race.
+            if (Warung::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => 'Email sudah dipakai warung lain.',
+                ]);
+            }
         }
 
         // Cek duplikat di atas rawan race: dua pendaftaran serentak bisa lolos
@@ -343,6 +373,15 @@ class WarungAuthController extends Controller
                 'aktif' => true,
             ]);
         } catch (QueryException) {
+            // Indeks unik mana yang menangkap: email bisa kalah balapan
+            // walau sudah dicek di atas, jadi pesannya dibedakan supaya
+            // pengguna tahu kolom mana yang perlu diubah.
+            if ($email !== null && Warung::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => 'Email sudah dipakai warung lain.',
+                ]);
+            }
+
             throw ValidationException::withMessages([
                 'nama' => 'Nama/telepon sudah dipakai.',
             ]);

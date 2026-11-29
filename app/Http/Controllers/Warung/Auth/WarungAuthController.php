@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Warung\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\TanganiVerifikasiGoogle;
 use App\Models\LoginLog;
 use App\Models\Warung;
 use App\Models\User;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Facades\Socialite;
 
 /**
  * Alur akun warung (S3a): masuk, daftar (OTP telepon + verifikasi email
@@ -86,6 +88,171 @@ class WarungAuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('warung.user.login');
+    }
+
+    // ---------- Login warung lewat Google ----------
+
+    /**
+     * Prefix state OAuth login warung. Dipakai untuk mengikat callback ke
+     * browser yang membuka popup (anti-CSRF): state acak disimpan di session
+     * lalu dibandingkan dengan hash_equals di callback.
+     */
+    private const GOOGLE_STATE_PREFIX = 'login-warung:';
+
+    private const GOOGLE_STATE_SESSION = 'warung_google_login_state';
+
+    /**
+     * Arahkan pengguna ke halaman persetujuan Google.
+     *
+     * Memakai Socialite `stateless()` dengan `state` acak berawalan
+     * GOOGLE_STATE_PREFIX, pola yang sama dengan TanganiVerifikasiGoogle agar
+     * callback bisa dicocokkan ke sesi browser ini.
+     */
+    public function googleRedirect()
+    {
+        if (blank(config('services.google.client_id')) || blank(config('services.google.client_secret'))) {
+            return redirect()
+                ->route('warung.masuk')
+                ->with('error', 'Login dengan Google belum diaktifkan. Hubungi admin warung.');
+        }
+
+        $state = self::GOOGLE_STATE_PREFIX.Str::random(32);
+        session([self::GOOGLE_STATE_SESSION => $state]);
+
+        return Socialite::driver('google')
+            ->stateless()
+            ->with([
+                'state' => $state,
+                // Redirect URI khusus login warung. Harus sama persis dengan
+                // yang didaftarkan di Google Console, dan sama dengan yang
+                // dikirim saat penukaran kode di callback.
+                'redirect_uri' => route('warung.google.callback'),
+            ])
+            ->redirect();
+    }
+
+    /**
+     * Kembali dari Google: cocokkan warung, ikat google_id, lalu masuk.
+     *
+     * Email Google WAJIB terverifikasi. SUKSES redirect ke laman Login User
+     * Warung (sesuai permintaan pemilik), TIDAK langsung masuk aplikasi.
+     */
+    public function googleCallback(Request $request)
+    {
+        $state = (string) $request->input('state', '');
+        $stateSesi = (string) session(self::GOOGLE_STATE_SESSION, '');
+        session()->forget(self::GOOGLE_STATE_SESSION);
+
+        // State stateless ini satu-satunya ikatan ke browser. Tanpa penanda
+        // yang cocok, callback tidak boleh dipercaya (bisa jadi email orang
+        // lain ditanamkan ke sesi korban lewat tautan callback).
+        if (
+            ! str_starts_with($state, self::GOOGLE_STATE_PREFIX)
+            || $stateSesi === ''
+            || ! hash_equals($stateSesi, $state)
+        ) {
+            return $this->gagalGoogle('Sesi login Google tidak valid. Coba lagi dari laman masuk warung.');
+        }
+
+        if ($request->filled('error')) {
+            return $this->gagalGoogle('Login dengan Google dibatalkan atau gagal. Coba lagi.');
+        }
+
+        try {
+            // `redirect_uri` yang dikirim ulang saat penukaran kode harus sama
+            // dengan saat redirect; parameter `with()` dipakai di kedua sisi.
+            $akunGoogle = Socialite::driver('google')
+                ->stateless()
+                ->with(['redirect_uri' => route('warung.google.callback')])
+                ->user();
+        } catch (\Throwable) {
+            return $this->gagalGoogle('Gagal memverifikasi akun Google. Coba lagi.');
+        }
+
+        $dataGoogle = (array) $akunGoogle->getRaw();
+
+        if (! TanganiVerifikasiGoogle::emailTerverifikasi($dataGoogle)) {
+            return $this->gagalGoogle('Email Google belum terverifikasi. Gunakan akun Google yang sudah diverifikasi.');
+        }
+
+        $email = mb_strtolower(trim((string) $akunGoogle->getEmail()));
+        $googleId = trim((string) $akunGoogle->getId());
+
+        if ($email === '' || $googleId === '') {
+            return $this->gagalGoogle('Akun Google tidak memberikan email. Coba akun lain.');
+        }
+
+        // warungs tidak punya global scope tenant (itu tabel tenant itu
+        // sendiri), jadi pencarian langsung cukup.
+        $warungGoogleId = Warung::query()->where('google_id', $googleId)->first();
+
+        // Email warung bisa tersimpan dengan kapitalisasi lama, jadi cari
+        // tanpa membedakan huruf besar/kecil lalu pastikan lagi dari sisi PHP.
+        $warungEmail = Warung::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        if ($warungEmail !== null && mb_strtolower(trim((string) $warungEmail->email)) !== $email) {
+            $warungEmail = null;
+        }
+
+        if ($warungGoogleId !== null) {
+            // Akun Google sudah terikat ke satu warung. Kalau email Google
+            // justru menunjuk warung LAIN, jangan diam-diam memilih salah
+            // satu — pemilik perlu menghubungi admin.
+            if ($warungEmail !== null && $warungEmail->getKey() !== $warungGoogleId->getKey()) {
+                return $this->gagalGoogle('Akun Google ini sudah terikat ke warung lain.');
+            }
+
+            $warung = $warungGoogleId;
+        } elseif ($warungEmail === null || ! $warungEmail->aktif) {
+            $warung = null;
+        } elseif ($warungEmail->google_id !== null) {
+            // Email cocok, tetapi warung itu sudah terikat ke akun Google
+            // LAIN: jangan timpa ikatan lama.
+            $warung = null;
+        } else {
+            try {
+                // Update KONDISIONAL `whereNull('google_id')`: dua login
+                // bersamaan tidak boleh saling menimpa; yang kalah
+                // (0 baris terubah) ditolak. `google_id` tidak fillable.
+                $terikat = Warung::query()
+                    ->whereKey($warungEmail->getKey())
+                    ->whereNull('google_id')
+                    ->update(['google_id' => $googleId]);
+            } catch (QueryException) {
+                return $this->gagalGoogle('Akun Google ini sudah terikat ke warung lain.');
+            }
+
+            if ($terikat < 1) {
+                return $this->gagalGoogle('Akun Google ini sudah terikat ke warung lain.');
+            }
+
+            $warung = $warungEmail->refresh();
+        }
+
+        if ($warung === null || ! $warung->aktif) {
+            return $this->gagalGoogle('Tidak ada warung yang cocok dengan akun Google ini.');
+        }
+
+        // Samakan dengan masuk(): sesi web warung LAIN dibersihkan supaya izin
+        // panel tidak tercampur. User platform (warung_id NULL) dibiarkan.
+        $this->keluarkanSesiWebWarungLain($request, $warung);
+
+        Auth::guard('warung')->login($warung);
+        $request->session()->regenerate();
+
+        return redirect()->route('warung.user.login');
+    }
+
+    /**
+     * Kembali ke laman masuk warung dengan satu pesan galat.
+     */
+    private function gagalGoogle(string $pesan)
+    {
+        return redirect()
+            ->route('warung.masuk')
+            ->with('error', $pesan);
     }
 
     public function showDaftar()

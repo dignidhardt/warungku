@@ -17,9 +17,11 @@ class AutentikasiTest extends TestCase
             ->assertSee('Masuk', false);
     }
 
-    public function test_root_diarahkan_ke_login(): void
+    public function test_root_diarahkan_ke_laman_warung(): void
     {
-        $this->get('/')->assertRedirect('/login');
+        // Root mengarah ke laman Warung (multi-tenant), bukan login admin —
+        // keputusan pemilik 29 Nov.
+        $this->get('/')->assertRedirect('/warung/masuk');
     }
 
     public function test_halaman_terproteksi_menolak_tamu(): void

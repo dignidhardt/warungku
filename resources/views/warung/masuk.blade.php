@@ -47,6 +47,15 @@
             <button type="submit" class="tombol blok masuk">Masuk</button>
         </form>
 
+        @if (filled(config('services.google.client_id')))
+            <div class="pemisah">atau</div>
+
+            <a href="{{ route('warung.google') }}" class="tombol-google">
+                <span class="ikon-g" aria-hidden="true">G</span>
+                Login dengan Google
+            </a>
+        @endif
+
         <p class="tautan-bawah">
             Belum punya warung? <a href="{{ route('warung.daftar') }}">Daftar di sini</a>
         </p>

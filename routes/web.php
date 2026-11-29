@@ -89,6 +89,17 @@ Route::middleware(RedirectIfWarung::class)->group(function () {
     Route::post('/warung/daftar', [WarungAuthController::class, 'daftar'])->name('warung.daftar.simpan');
 });
 
+// "Login dengan Google" untuk akun WARUNG (bukan user admin/kasir/gudang).
+// Callback punya rute SENDIRI (bukan /auth/google/callback) supaya tidak
+// bentrok dengan TanganiVerifikasiGoogle: callback ini selalu menangani login
+// warung, sedangkan rute lama tetap murni untuk login user & verifikasi email.
+// Didaftarkan di luar middleware RedirectIfWarung supaya callback tidak
+// dipantulkan ke laman user sebelum sempat diproses.
+Route::get('/auth/google/warung', [WarungAuthController::class, 'googleRedirect'])
+    ->name('warung.google');
+Route::get('/auth/google/warung/callback', [WarungAuthController::class, 'googleCallback'])
+    ->name('warung.google.callback');
+
 // Verifikasi email warung lewat popup OAuth Google (tidak login). Callback-nya
 // memakai rute /auth/google/callback yang sama, ditangani TanganiVerifikasiGoogle.
 Route::get('/auth/google/verifikasi', [GoogleVerifikasiController::class, 'redirect'])

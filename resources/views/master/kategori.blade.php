@@ -78,7 +78,8 @@
                                             </form>
 
                                             <form action="{{ route('master.kategori.hapus', $item) }}" method="POST"
-                                                  onsubmit="return confirm('Hapus kategori {{ $item->nama }}?')">
+                                                  data-konfirmasi="Hapus kategori {{ $item->nama }}?"
+                                                  onsubmit="return confirm(this.dataset.konfirmasi)">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="tombol kecil merah">Hapus</button>

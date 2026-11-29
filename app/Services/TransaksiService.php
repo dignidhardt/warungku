@@ -150,6 +150,7 @@ class TransaksiService
                 $produk->save();
 
                 StokMutasi::create([
+                    'warung_id' => $produk->warung_id,
                     'stok_id' => $produk->id,
                     'jenis' => StokMutasi::JENIS_KELUAR,
                     'jumlah' => $qty,
@@ -188,6 +189,7 @@ class TransaksiService
                 $produk->save();
 
                 StokMutasi::create([
+                    'warung_id' => $produk->warung_id,
                     'stok_id' => $produk->id,
                     'jenis' => StokMutasi::JENIS_MASUK,
                     'jumlah' => $qty,
@@ -228,6 +230,7 @@ class TransaksiService
             $produk->save();
 
             StokMutasi::create([
+                'warung_id' => $produk->warung_id,
                 'stok_id' => $produk->id,
                 'jenis' => StokMutasi::JENIS_PENYESUAIAN,
                 'jumlah' => abs($selisih),
@@ -255,6 +258,7 @@ class TransaksiService
             $produk->save();
 
             StokMutasi::create([
+                'warung_id' => $produk->warung_id,
                 'stok_id' => $produk->id,
                 'jenis' => StokMutasi::JENIS_MASUK,
                 'jumlah' => $jumlah,

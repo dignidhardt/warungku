@@ -123,7 +123,8 @@
                                         <a href="{{ route('stok.edit', $item) }}" class="tombol kecil">Ubah</a>
 
                                         <form action="{{ route('stok.destroy', $item) }}" method="POST"
-                                              onsubmit="return confirm('Hapus produk {{ $item->nama_produk }}? Riwayat stoknya ikut terhapus.')">
+                                              data-konfirmasi="Hapus produk {{ $item->nama_produk }}? Riwayat stoknya ikut terhapus."
+                                              onsubmit="return confirm(this.dataset.konfirmasi)">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="tombol kecil merah">Hapus</button>

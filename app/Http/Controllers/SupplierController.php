@@ -270,7 +270,9 @@ class SupplierController extends Controller
         return $request->validate([
             'nama' => [
                 'required', 'string', 'max:120',
-                Rule::unique('suppliers', 'nama')->ignore($idSupplier),
+                Rule::unique('suppliers', 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($idSupplier),
             ],
             'email' => ['nullable', 'string', 'max:120', 'email', new EmailGmail()],
             'telepon' => ['nullable', 'string', 'max:30'],
@@ -291,7 +293,9 @@ class SupplierController extends Controller
         return match ($field) {
             'nama' => [
                 'required', 'string', 'max:120',
-                Rule::unique('suppliers', 'nama')->ignore($idSupplier),
+                Rule::unique('suppliers', 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($idSupplier),
             ],
             'email' => ['nullable', 'string', 'max:120', 'email', new EmailGmail()],
             'telepon' => ['nullable', 'string', 'max:30'],

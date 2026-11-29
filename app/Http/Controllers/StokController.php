@@ -12,6 +12,7 @@ use App\Models\SatuanKemasan;
 use App\Models\Stok;
 use App\Models\StokMutasi;
 use App\Models\Supplier;
+use App\Rules\MilikWarungRule;
 use App\Services\TransaksiService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -115,7 +116,7 @@ class StokController extends Controller
     public function simpanPengeluaran(Request $request)
     {
         $data = $request->validate([
-            'kategori_id' => ['required', 'integer', 'exists:kategori_pengeluarans,id'],
+            'kategori_id' => ['required', 'integer', new MilikWarungRule(KategoriPengeluaran::class)],
             'tanggal' => ['required', 'date'],
             'jumlah' => ['required', 'integer', 'min:1'],
             'keterangan' => ['nullable', 'string', 'max:500'],
@@ -144,7 +145,7 @@ class StokController extends Controller
     public function simpanPemasukan(Request $request)
     {
         $data = $request->validate([
-            'kategori_id' => ['required', 'integer', 'exists:kategori_pemasukans,id'],
+            'kategori_id' => ['required', 'integer', new MilikWarungRule(KategoriPemasukan::class)],
             'tanggal' => ['required', 'date'],
             'jumlah' => ['required', 'integer', 'min:1'],
             'keterangan' => ['nullable', 'string', 'max:500'],
@@ -343,22 +344,25 @@ class StokController extends Controller
                 'required', 'string', 'max:64',
                 // Barcode unik: dua produk berkode sama membuat pemindaian di
                 // kasir memilih barang yang salah.
-                Rule::unique('stok', 'barcode')->ignore($idProduk),
+                Rule::unique('stok', 'barcode')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($idProduk),
             ],
             'nama_produk' => ['required', 'string', 'max:255'],
             'satuan' => [
                 'required', 'integer',
-                // Satuan dipilih dari master data; nilainya berupa ID.
-                Rule::exists('satuans', 'id'),
+                // Satuan dipilih dari master data; nilainya berupa ID milik
+                // warung aktif (lookup lewat model ter-scope).
+                new MilikWarungRule(Satuan::class),
             ],
             'satuan_kemasan' => [
                 'nullable', 'integer',
-                Rule::exists('satuan_kemisans', 'id'),
+                new MilikWarungRule(SatuanKemasan::class),
                 'required_with:isi_kemasan',
             ],
             'isi_kemasan' => ['nullable', 'integer', 'min:1', 'required_with:satuan_kemasan'],
-            'kategori_id' => ['required', 'integer', 'exists:kategoris,id'],
-            'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
+            'kategori_id' => ['required', 'integer', new MilikWarungRule(Kategori::class)],
+            'supplier_id' => ['required', 'integer', new MilikWarungRule(Supplier::class)],
             'harga_beli' => ['required', 'integer', 'min:0'],
             'harga_jual' => ['required', 'integer', 'min:0', 'gte:harga_beli'],
             'stok' => ['nullable', 'integer', 'min:0'],

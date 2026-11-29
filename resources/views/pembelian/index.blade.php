@@ -65,7 +65,8 @@
                                 <div class="flex" style="justify-content:flex-end;">
                                     <a href="{{ route('pembelian.show', $item) }}" class="tombol abu kecil">Detail</a>
                                     <form action="{{ route('pembelian.batal', $item) }}" method="POST"
-                                          onsubmit="return confirm('Batalkan pembelian {{ $item->nomor_pembelian }}? Stok akan ditarik kembali.')">
+                                          data-konfirmasi="Batalkan pembelian {{ $item->nomor_pembelian }}? Stok akan ditarik kembali."
+                                          onsubmit="return confirm(this.dataset.konfirmasi)">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tombol merah kecil">Batalkan</button>

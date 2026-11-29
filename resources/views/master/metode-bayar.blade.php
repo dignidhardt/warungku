@@ -76,7 +76,8 @@
 
                                         @if ($item->kode !== 'tunai')
                                             <form action="{{ route('master.metode-bayar.hapus', $item) }}" method="POST"
-                                                  onsubmit="return confirm('Hapus metode {{ $item->nama }}? Transaksi lama tetap terbaca.')">
+                                                  data-konfirmasi="Hapus metode {{ $item->nama }}? Transaksi lama tetap terbaca."
+                                                  onsubmit="return confirm(this.dataset.konfirmasi)">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="tombol kecil merah">Hapus</button>

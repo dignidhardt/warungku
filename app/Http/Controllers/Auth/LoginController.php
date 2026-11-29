@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Warung;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -62,6 +63,9 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         Auth::logout();
+
+        // Penanda verifikasi daftar warung ikut dibuang agar tidak mengendap.
+        Warung::bersihkanVerifikasi();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

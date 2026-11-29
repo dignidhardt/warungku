@@ -140,7 +140,8 @@
                                         @endif
 
                                         <form action="{{ route('master.supplier.hapus', $item) }}" method="POST"
-                                              onsubmit="return confirm('Hapus pemasok {{ $item->nama }}?')">
+                                              data-konfirmasi="Hapus pemasok {{ $item->nama }}?"
+                                              onsubmit="return confirm(this.dataset.konfirmasi)">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="tombol-minus" aria-label="Hapus {{ $item->nama }}" title="Hapus">−</button>
@@ -237,7 +238,7 @@
             const jendela = window.open(urlGmail, '_blank', 'width=700,height=600');
 
             if (!jendela) {
-                window.location = 'mailto:' + email
+                window.location = 'mailto:' + encodeURIComponent(email)
                     + '?subject=' + encodeURIComponent(subjek)
                     + '&body=' + encodeURIComponent(isi);
             }

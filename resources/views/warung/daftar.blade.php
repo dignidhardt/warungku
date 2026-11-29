@@ -145,12 +145,14 @@
         });
 
         // --- Verifikasi email lewat popup Google ---
+        var jendelaPopup = null;
+
         tombolVerifEmail.addEventListener('click', function () {
             var lebar = 520;
             var tinggi = 640;
             var kiri = (window.screen.width - lebar) / 2;
             var atas = (window.screen.height - tinggi) / 2;
-            window.open(
+            jendelaPopup = window.open(
                 '{{ route('warung.google.verifikasi') }}',
                 'verifikasi-google',
                 'width=' + lebar + ',height=' + tinggi + ',left=' + kiri + ',top=' + atas
@@ -158,9 +160,14 @@
         });
 
         // Popup mengirim hasil lewat postMessage. Hanya terima dari origin
-        // aplikasi ini, dan hanya payload yang bentuknya dikenal.
+        // aplikasi ini, DAN dari jendela popup yang kita buka sendiri, serta
+        // hanya payload yang bentuknya dikenal.
         window.addEventListener('message', function (event) {
             if (event.origin !== window.location.origin) {
+                return;
+            }
+
+            if (jendelaPopup === null || event.source !== jendelaPopup) {
                 return;
             }
 

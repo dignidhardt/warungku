@@ -63,7 +63,8 @@
 
     <div class="kartu tanpa-cetak">
         <form action="{{ route('pembelian.batal', $pembelian) }}" method="POST"
-              onsubmit="return confirm('Batalkan pembelian {{ $pembelian->nomor_pembelian }}? Stok akan ditarik kembali.')">
+              data-konfirmasi="Batalkan pembelian {{ $pembelian->nomor_pembelian }}? Stok akan ditarik kembali."
+              onsubmit="return confirm(this.dataset.konfirmasi)">
             @csrf
             @method('DELETE')
             <button type="submit" class="tombol merah">Batalkan Pembelian</button>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pembelian;
+use App\Models\Stok;
+use App\Rules\MilikWarungRule;
 use App\Services\LaporanService;
 use App\Services\PembelianService;
 use Illuminate\Http\Request;
@@ -45,7 +47,7 @@ class PembelianController extends Controller
             'tanggal' => ['required', 'date'],
             'keterangan' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id' => ['required', 'integer', 'exists:stok,id'],
+            'items.*.id' => ['required', 'integer', new MilikWarungRule(Stok::class)],
             'items.*.qty' => ['required', 'integer', 'min:1'],
             'items.*.harga_beli' => ['required', 'integer', 'min:0'],
             'items.*.satuan' => ['nullable', 'string'],

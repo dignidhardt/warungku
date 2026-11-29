@@ -116,7 +116,8 @@
                             <td class="angka">{{ uang($item->jumlah) }}</td>
                             <td class="kanan">
                                 <form action="{{ route('keuangan.pengeluaran.hapus', $item) }}" method="POST"
-                                      onsubmit="return confirm('Hapus pengeluaran {{ $item->kategori }} {{ uang($item->jumlah) }}?')">
+                                      data-konfirmasi="Hapus pengeluaran {{ $item->kategori }} {{ uang($item->jumlah) }}?"
+                                      onsubmit="return confirm(this.dataset.konfirmasi)">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="tombol merah kecil">Hapus</button>

@@ -125,6 +125,7 @@ class ReturService
                 $produk->save();
 
                 StokMutasi::create([
+                    'warung_id' => $produk->warung_id,
                     'stok_id' => $produk->id,
                     'jenis' => StokMutasi::JENIS_MASUK,
                     'jumlah' => $qty,

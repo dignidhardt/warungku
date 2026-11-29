@@ -72,12 +72,12 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:100',
-                Rule::unique('kategoris', 'nama'),
+                Rule::unique('kategoris', 'nama')->where('warung_id', currentWarung()?->getKey()),
             ],
             'kode_barang' => [
                 'nullable', 'string', 'min:3', 'max:3',
                 'regex:/^[A-Za-z0-9]{3}$/',
-                Rule::unique('kategoris', 'kode_barang'),
+                Rule::unique('kategoris', 'kode_barang')->where('warung_id', currentWarung()?->getKey()),
             ],
         ], [
             'kode_barang.regex' => 'Kode Barang harus 3 karakter (angka dan huruf), mis. AAA.',
@@ -109,12 +109,16 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:100',
-                Rule::unique('kategoris', 'nama')->ignore($kategori->id),
+                Rule::unique('kategoris', 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($kategori->id),
             ],
             'kode_barang' => [
                 'nullable', 'string', 'min:3', 'max:3',
                 'regex:/^[A-Za-z0-9]{3}$/',
-                Rule::unique('kategoris', 'kode_barang')->ignore($kategori->id),
+                Rule::unique('kategoris', 'kode_barang')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($kategori->id),
             ],
         ], [
             'kode_barang.regex' => 'Kode Barang harus 3 karakter (angka dan huruf), mis. AAA.',
@@ -260,7 +264,7 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:50',
-                Rule::unique($tabel, 'nama'),
+                Rule::unique($tabel, 'nama')->where('warung_id', currentWarung()?->getKey()),
             ],
         ], [
             'nama.unique' => "{$istilah} dengan nama ini sudah ada.",
@@ -292,7 +296,9 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:50',
-                Rule::unique($tabel, 'nama')->ignore($model->id),
+                Rule::unique($tabel, 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($model->id),
             ],
         ], [
             'nama.unique' => "{$istilah} dengan nama ini sudah ada.",
@@ -349,7 +355,7 @@ class MasterDataController extends Controller
         $this->normalisasiNama($request);
 
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pengeluarans', 'nama')],
+            'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pengeluarans', 'nama')->where('warung_id', currentWarung()?->getKey())],
         ], [
             'nama.unique' => 'Kategori pengeluaran ini sudah ada.',
             'nama.max' => 'Nama terlalu panjang.',
@@ -373,7 +379,9 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:60',
-                Rule::unique('kategori_pengeluarans', 'nama')->ignore($kategoriPengeluaran->id),
+                Rule::unique('kategori_pengeluarans', 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($kategoriPengeluaran->id),
             ],
         ], [
             'nama.unique' => 'Kategori pengeluaran ini sudah ada.',
@@ -427,7 +435,7 @@ class MasterDataController extends Controller
         $this->normalisasiNama($request);
 
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pemasukans', 'nama')],
+            'nama' => ['required', 'string', 'max:60', Rule::unique('kategori_pemasukans', 'nama')->where('warung_id', currentWarung()?->getKey())],
         ], [
             'nama.unique' => 'Kategori pemasukan ini sudah ada.',
             'nama.max' => 'Nama terlalu panjang.',
@@ -447,7 +455,9 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'nama' => [
                 'required', 'string', 'max:60',
-                Rule::unique('kategori_pemasukans', 'nama')->ignore($kategoriPemasukan->id),
+                Rule::unique('kategori_pemasukans', 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($kategoriPemasukan->id),
             ],
         ], [
             'nama.unique' => 'Kategori pemasukan ini sudah ada.',
@@ -610,7 +620,9 @@ class MasterDataController extends Controller
         $aturan = [
             'nama' => [
                 'required', 'string', 'max:50',
-                Rule::unique('metode_bayars', 'nama')->ignore($metodeBayar?->id),
+                Rule::unique('metode_bayars', 'nama')
+                    ->where('warung_id', currentWarung()?->getKey())
+                    ->ignore($metodeBayar?->id),
             ],
             'tipe' => ['nullable', Rule::in([MetodeBayar::TIPE_TUNAI, MetodeBayar::TIPE_QRIS])],
             'deskripsi' => ['nullable', 'string', 'max:255'],
@@ -623,7 +635,7 @@ class MasterDataController extends Controller
         if ($metodeBayar === null) {
             $aturan['kode'] = [
                 'nullable', 'string', 'max:20', 'regex:/^[a-z0-9_-]+$/',
-                Rule::unique('metode_bayars', 'kode'),
+                Rule::unique('metode_bayars', 'kode')->where('warung_id', currentWarung()?->getKey()),
             ];
         }
 

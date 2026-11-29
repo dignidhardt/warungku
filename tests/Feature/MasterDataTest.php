@@ -934,6 +934,37 @@ class MasterDataTest extends TestCase
     }
 
     /**
+     * Nama pemasok yang mengandung tanda kutip tidak boleh memecah atribut
+     * `data-konfirmasi` (XSS atribut). Pesan konfirmasi ditaruh di atribut
+     * data, bukan disisipkan mentah ke `onsubmit="confirm('...')"`.
+     */
+    public function test_nama_pemasok_dengan_kutip_tidak_memecah_atribut_konfirmasi(): void
+    {
+        $nama = 'Toko "Jaya" <script>alert(1)</script>';
+
+        \App\Models\Supplier::create([
+            'nama' => $nama,
+            'kode' => \App\Models\Supplier::kodeBerikutnya(),
+        ]);
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.supplier'))
+            ->assertOk()
+            ->getContent();
+
+        // Pesan konfirmasi memakai pola data-attribute.
+        $this->assertStringContainsString('data-konfirmasi=', $html);
+        $this->assertStringContainsString('onsubmit="return confirm(this.dataset.konfirmasi)"', $html);
+
+        // Kutip di dalam nama WAJIB ter-escape sehingga atribut tidak pecah
+        // dan tidak ada tag <script> mentah yang lolos.
+        $this->assertStringContainsString('&quot;Jaya&quot;', $html);
+        $this->assertStringNotContainsString('Toko "Jaya"', $html);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringNotContainsString("confirm('", $html);
+    }
+
+    /**
      * Baris dasar yang biasanya disediakan migrasi.
      */
     private function buatMetodeDasar(): void

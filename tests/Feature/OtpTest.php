@@ -103,7 +103,8 @@ class OtpTest extends TestCase
         $this->assertNotNull($baris, 'Baris OTP harus tersimpan.');
         $this->assertSame('6281234567890', $baris->tujuan);
         $this->assertSame('daftar-warung', $baris->konteks);
-        $this->assertSame(hash('sha256', $otp), $baris->kode_hash);
+        // Hash diikat ke app.key (HMAC), bukan hash polos.
+        $this->assertSame(hash_hmac('sha256', $otp, (string) config('app.key')), $baris->kode_hash);
         $this->assertNull($baris->verified_at);
         $this->assertSame(0, (int) $baris->attempts);
         // Expiry = sekarang + 5 menit.

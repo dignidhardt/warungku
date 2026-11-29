@@ -45,7 +45,8 @@
 
                                     @if ($user->id !== auth()->id())
                                         <form action="{{ route('users.destroy', $user) }}" method="POST"
-                                              onsubmit="return confirm('Hapus akun {{ $user->name }}?')">
+                                              data-konfirmasi="Hapus akun {{ $user->name }}?"
+                                              onsubmit="return confirm(this.dataset.konfirmasi)">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="tombol kecil merah">Hapus</button>

@@ -78,7 +78,8 @@
                                            class="tombol kecil"
                                            title="Kembalikan sebagian barang dari nota ini">Retur</a>
                                         <form action="{{ route('transaksi.batal', $trx) }}" method="POST"
-                                              onsubmit="return confirm('Batalkan transaksi {{ $trx->nomor_transaksi }}? Stok akan dikembalikan.')">
+                                              data-konfirmasi="Batalkan transaksi {{ $trx->nomor_transaksi }}? Stok akan dikembalikan."
+                                              onsubmit="return confirm(this.dataset.konfirmasi)">
                                             @csrf
                                             <button type="submit" class="tombol kecil merah">Batal</button>
                                         </form>

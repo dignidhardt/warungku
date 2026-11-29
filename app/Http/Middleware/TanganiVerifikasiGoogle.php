@@ -69,7 +69,7 @@ class TanganiVerifikasiGoogle
 
         $dataGoogle = (array) $akunGoogle->getRaw();
 
-        if (($dataGoogle['verified_email'] ?? false) !== true) {
+        if (! self::emailTerverifikasi($dataGoogle)) {
             return self::halamanPopup(null, 'Email Google belum terverifikasi. Gunakan akun Google yang sudah diverifikasi.');
         }
 
@@ -82,6 +82,25 @@ class TanganiVerifikasiGoogle
         Warung::tandaiEmailTerverifikasi($email);
 
         return self::halamanPopup($email, null);
+    }
+
+    /**
+     * Cek penanda email terverifikasi dari payload mentah Google.
+     *
+     * Terima `verified_email` ATAU `email_verified`, boolean maupun string
+     * ("true"/"1"). Selain itu dianggap belum terverifikasi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function emailTerverifikasi(array $data): bool
+    {
+        foreach (['verified_email', 'email_verified'] as $kunci) {
+            if (filter_var($data[$kunci] ?? false, FILTER_VALIDATE_BOOL)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

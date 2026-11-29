@@ -213,7 +213,17 @@ class TransaksiHalamanTest extends TestCase
      */
     public function test_semua_view_dasar_bisa_dirender_tanpa_error_blade(): void
     {
-        $admin = User::factory()->admin()->create();
+        // Kelola user ter-scope panel warung aktif, jadi admin view-harness ini
+        // ditempelkan ke sebuah warung supaya `users.index/create` merender
+        // (tanpa warung panel: 403).
+        $warung = \App\Models\Warung::create([
+            'nama' => 'Warung Uji',
+            'telepon' => '6281110000001',
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+        $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
 
         $halaman = [
             'home' => route('home'),

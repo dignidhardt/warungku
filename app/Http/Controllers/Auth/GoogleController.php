@@ -67,7 +67,7 @@ class GoogleController extends Controller
         // Google dengan email orang lain dan mengambil alih akun warung.
         $dataGoogle = (array) $akunGoogle->getRaw();
 
-        if (($dataGoogle['verified_email'] ?? false) !== true) {
+        if (! $this->emailTerverifikasi($dataGoogle)) {
             return $this->gagal('Email Google belum terverifikasi. Gunakan akun Google yang sudah diverifikasi.');
         }
 
@@ -112,14 +112,24 @@ class GoogleController extends Controller
 
         if ($user->google_id === null) {
             try {
-                // `google_id` sengaja tidak fillable (hanya controller ini
-                // yang boleh mengubahnya), jadi pakai forceFill.
-                $user->forceFill(['google_id' => $googleId])->save();
+                // Update KONDISIONAL `whereNull('google_id')`: dua login
+                // bersamaan yang sama-sama melihat ikatan kosong tidak boleh
+                // saling menimpa — yang kalah (0 baris terubah) ditolak.
+                // `google_id` sengaja tidak fillable, jadi pakai query builder.
+                $terikat = User::withoutGlobalScope('warung')
+                    ->whereKey($user->getKey())
+                    ->whereNull('google_id')
+                    ->update(['google_id' => $googleId]);
             } catch (QueryException) {
-                // Dua login bersamaan bisa lolos pengecekan di atas; unique
-                // index yang menangkapnya.
+                // Unique index yang menangkap sisa race.
                 return $this->gagal('Akun Google ini sudah terikat ke pengguna lain.');
             }
+
+            if ($terikat < 1) {
+                return $this->gagal('Akun Google ini sudah terikat ke pengguna lain.');
+            }
+
+            $user->refresh();
         }
 
         Auth::login($user);
@@ -128,6 +138,27 @@ class GoogleController extends Controller
         // Tujuan yang sama seperti login biasa: URL yang tadi dicegat
         // middleware auth, atau /home bila tidak ada.
         return redirect()->intended(route('home'));
+    }
+
+    /**
+     * Cek penanda email terverifikasi dari payload mentah Google.
+     *
+     * Payload bisa memakai `verified_email` atau `email_verified`, dan
+     * nilainya bisa boolean maupun string "true"/"1" tergantung endpoint
+     * Google. Semua varian itu diterima; selain itu dianggap TIDAK
+     * terverifikasi (gagal aman).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function emailTerverifikasi(array $data): bool
+    {
+        foreach (['verified_email', 'email_verified'] as $kunci) {
+            if (filter_var($data[$kunci] ?? false, FILTER_VALIDATE_BOOL)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

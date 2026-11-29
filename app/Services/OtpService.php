@@ -127,6 +127,11 @@ class OtpService
      * pernah terpakai (single-use), dan sisa percobaan masih ada. Setiap kode
      * yang salah menambah hitungan percobaan; setelah MAKS_PERCOBAAN, kode
      * dianggap hangus.
+     *
+     * Penandaan `verified_at` bersifat ATOMIK: UPDATE hanya berhasil bila
+     * baris masih `verified_at IS NULL`. Dua request bersamaan dengan kode
+     * yang sama tidak bisa sama-sama lolos (yang kalah mendapat 0 baris
+     * terubah dan dianggap gagal) — bukan pola check-then-update.
      */
     public function verifikasi(string $tujuan, string $kode): bool
     {
@@ -159,7 +164,7 @@ class OtpService
             return false;
         }
 
-        if (! hash_equals((string) $baris->kode_hash, hash('sha256', $kode))) {
+        if (! hash_equals((string) $baris->kode_hash, $this->hashKode($kode))) {
             DB::table('otp_verifikasis')
                 ->where('id', $baris->id)
                 ->increment('attempts');
@@ -167,11 +172,13 @@ class OtpService
             return false;
         }
 
-        DB::table('otp_verifikasis')
+        $terubah = DB::table('otp_verifikasis')
             ->where('id', $baris->id)
+            ->whereNull('verified_at')
             ->update(['verified_at' => now(), 'updated_at' => now()]);
 
-        return true;
+        // 0 baris berarti request lain sudah memverifikasi kode ini lebih dulu.
+        return $terubah > 0;
     }
 
     /**
@@ -228,7 +235,7 @@ class OtpService
 
         DB::table('otp_verifikasis')->insert([
             'tujuan' => $e164,
-            'kode_hash' => hash('sha256', $otp),
+            'kode_hash' => $this->hashKode($otp),
             'konteks' => self::KONTEKS_DAFTAR_WARUNG,
             'verified_at' => null,
             'expires_at' => now()->addMinutes(self::BERLAKU_MENIT),
@@ -300,6 +307,18 @@ class OtpService
     private function kodeBaru(): string
     {
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Hash kode OTP dengan HMAC-SHA256 yang diikat ke `app.key`.
+     *
+     * HMAC (bukan hash polos) membuat hash tidak bisa dicocokkan lintas
+     * aplikasi: penyerang yang memperoleh dump tabel tanpa kunci aplikasi
+     * tidak bisa memverifikasi tebakan kode secara offline.
+     */
+    private function hashKode(string $kode): string
+    {
+        return hash_hmac('sha256', $kode, (string) config('app.key'));
     }
 
     /**

@@ -375,4 +375,127 @@ class TenantScopingTest extends TestCase
             PembelianItem::withoutGlobalScope('warung')->where('pembelian_id', $pembelian->id)->pluck('warung_id')->all()
         );
     }
+
+    /**
+     * Rule::unique data tenant berlaku PER WARUNG: warung A dan B boleh punya
+     * kategori bernama sama (dan kode barang sama) tanpa ditolak validasi.
+     */
+    public function test_dua_warung_boleh_punya_nama_kategori_sama(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $adminA = $this->buatUser($warungA, 'admin-a');
+        $adminB = $this->buatUser($warungB, 'admin-b');
+
+        $this->actingAs($adminA)->post(route('master.kategori.simpan'), [
+            'nama' => 'Sembako',
+            'kode_barang' => 'SMB',
+        ])->assertRedirect(route('master.kategori'));
+
+        // Nama & kode SAMA, tetapi warung berbeda: tidak boleh ditolak.
+        $this->actingAs($adminB)->post(route('master.kategori.simpan'), [
+            'nama' => 'Sembako',
+            'kode_barang' => 'SMB',
+        ])->assertRedirect(route('master.kategori'));
+
+        $this->assertSame(
+            1,
+            Kategori::withoutGlobalScope('warung')->where('warung_id', $warungA->id)->where('nama', 'Sembako')->count()
+        );
+        $this->assertSame(
+            1,
+            Kategori::withoutGlobalScope('warung')->where('warung_id', $warungB->id)->where('nama', 'Sembako')->count()
+        );
+    }
+
+    /**
+     * Aturan validasi master data yang unik juga menolak duplikat DI DALAM
+     * warung yang sama (bukan longgar karena `where('warung_id', ...)`).
+     */
+    public function test_nama_kategori_ganda_dalam_satu_warung_ditolak(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $adminA = $this->buatUser($warungA, 'admin-a');
+
+        $this->actingAs($adminA)->post(route('master.kategori.simpan'), [
+            'nama' => 'Sembako',
+            'kode_barang' => 'SMB',
+        ])->assertRedirect(route('master.kategori'));
+
+        $this->actingAs($adminA)->post(route('master.kategori.simpan'), [
+            'nama' => 'Sembako',
+            'kode_barang' => 'SMB',
+        ])->assertSessionHasErrors('nama');
+    }
+
+    /**
+     * `exists:` yang di-scope: id master data milik warung LAIN harus ditolak
+     * saat dipakai menyimpan produk di warung aktif.
+     */
+    public function test_simpan_produk_menolak_kategori_dan_supplier_warung_lain(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        // Master data lengkap milik warung B (bukan warung aktif).
+        $produkB = $this->buatProduk($warungB, 'BBB');
+
+        // Master data milik warung A, supaya warung A punya satuan valid.
+        $satuanA = Satuan::create([
+            'warung_id' => $warungA->id,
+            'nama' => 'Kilogram',
+        ]);
+
+        $adminA = $this->buatUser($warungA, 'admin-a');
+
+        $this->actingAs($adminA)->post(route('stok.store'), [
+            'barcode' => 'X-WARUNG',
+            'nama_produk' => 'Produk Curian',
+            'satuan' => $satuanA->id,
+            'kategori_id' => $produkB->kategori_id,
+            'supplier_id' => $produkB->supplier_id,
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 1,
+            'stok_minimal' => 1,
+        ])->assertSessionHasErrors(['kategori_id', 'supplier_id']);
+
+        $this->assertDatabaseMissing('stok', ['barcode' => 'X-WARUNG']);
+    }
+
+    /**
+     * Barcode produk juga unik per warung: warung A dan B boleh memakai
+     * barcode yang sama.
+     */
+    public function test_dua_warung_boleh_punya_barcode_produk_sama(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $kategoriA = Kategori::create(['warung_id' => $warungA->id, 'nama' => 'Minuman', 'kode_barang' => 'MIN']);
+        $supplierA = Supplier::create(['warung_id' => $warungA->id, 'nama' => 'Toko A', 'kode' => 'SUP-A']);
+        $satuanA = Satuan::create(['warung_id' => $warungA->id, 'nama' => 'Pcs']);
+
+        $adminA = $this->buatUser($warungA, 'admin-a');
+        $produkB = $this->buatProduk($warungB, 'BBB');
+
+        $this->actingAs($adminA)->post(route('stok.store'), [
+            'barcode' => 'BRG-BBB', // sama dengan produk warung B
+            'nama_produk' => 'Produk Sama Barcode',
+            'satuan' => $satuanA->id,
+            'kategori_id' => $kategoriA->id,
+            'supplier_id' => $supplierA->id,
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 1,
+            'stok_minimal' => 1,
+        ])->assertRedirect(route('stok.index'));
+
+        $this->assertSame('BRG-BBB', $produkB->barcode);
+        $this->assertSame(
+            1,
+            Stok::withoutGlobalScope('warung')->where('warung_id', $warungA->id)->where('barcode', 'BRG-BBB')->count()
+        );
+    }
 }

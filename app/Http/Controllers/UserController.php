@@ -12,18 +12,27 @@ class UserController extends Controller
     public function index()
     {
         return view('users.index', [
-            'users' => User::orderBy('role')->orderBy('name')->get(),
+            'users' => User::where('warung_id', $this->warungAktif()->getKey())
+                ->orderBy('role')
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 
     public function create()
     {
+        $this->warungAktif();
+
         return view('users.create', ['user' => new User(['role' => User::ROLE_KASIR])]);
     }
 
     public function store(Request $request)
     {
+        $warung = $this->warungAktif();
         $data = $this->validasi($request);
+
+        // Eksplisit: jangan bergantung pada hook global `MilikWarung` saja.
+        $data['warung_id'] = $warung->getKey();
 
         $user = User::create($data);
 
@@ -34,11 +43,14 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        $user = $this->userWarung($user);
+
         return view('users.edit', ['user' => $user]);
     }
 
     public function update(Request $request, User $user)
     {
+        $user = $this->userWarung($user);
         $data = $this->validasi($request, $user);
 
         // Password hanya diubah kalau diisi; kalau kosong, jangan sentuh.
@@ -63,12 +75,17 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user)
     {
+        $warung = $this->warungAktif();
+        $user = $this->userWarung($user);
+
         if ($user->id === $request->user()->id) {
             return back()->with('error', 'Tidak bisa menghapus akun sendiri.');
         }
 
         // Jangan sampai tidak ada admin tersisa sama sekali.
-        if ($user->isAdmin() && User::where('role', User::ROLE_ADMIN)->count() <= 1) {
+        if ($user->isAdmin() && User::where('warung_id', $warung->getKey())
+            ->where('role', User::ROLE_ADMIN)
+            ->count() <= 1) {
             return back()->with('error', 'Minimal harus ada satu akun admin.');
         }
 
@@ -78,6 +95,37 @@ class UserController extends Controller
         return redirect()
             ->route('users.index')
             ->with('success', "Akun '{$nama}' berhasil dihapus.");
+    }
+
+    /**
+     * Warung panel aktif; 403 bila user tidak terikat warung.
+     *
+     * Kelola user SELALU ter-scope panel aktif, termasuk untuk pemilik
+     * platform (warung_id NULL) — mereka boleh login ke panel mana pun, tetapi
+     * hanya mengelola user warung panel itu, bukan lintas warung.
+     */
+    private function warungAktif(): \App\Models\Warung
+    {
+        abort_unless(currentWarung() !== null, 403, 'Tidak terikat warung.');
+
+        return currentWarung();
+    }
+
+    /**
+     * Pastikan user milik warung panel aktif. Model `User` disaring global
+     * scope, tetapi route model binding bisa melewatkan id warung lain; cek
+     * eksplisit di sini menutup celah itu dengan 404.
+     */
+    private function userWarung(User $user): User
+    {
+        $warung = $this->warungAktif();
+
+        abort_unless(
+            $user->warung_id !== null && (int) $user->warung_id === (int) $warung->getKey(),
+            404
+        );
+
+        return $user;
     }
 
     /**

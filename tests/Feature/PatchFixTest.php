@@ -281,7 +281,15 @@ class PatchFixTest extends TestCase
 
     public function test_admin_bisa_membuat_akun_dengan_peran_gudang(): void
     {
-        $admin = $this->admin();
+        // Kelola user ter-scope panel warung aktif (tanpa warung panel: 403).
+        $warung = \App\Models\Warung::create([
+            'nama' => 'Warung Uji',
+            'telepon' => '6281110000001',
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+        $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
 
         $this->actingAs($admin)->post(route('users.store'), [
             'name' => 'Budi Gudang',
@@ -300,7 +308,16 @@ class PatchFixTest extends TestCase
 
     public function test_form_akun_menawarkan_opsi_gudang(): void
     {
-        $html = $this->actingAs($this->admin())->get(route('users.create'))->assertOk()->getContent();
+        $warung = \App\Models\Warung::create([
+            'nama' => 'Warung Uji',
+            'telepon' => '6281110000001',
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+        $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
+
+        $html = $this->actingAs($admin)->get(route('users.create'))->assertOk()->getContent();
 
         $this->assertStringContainsString('value="gudang"', $html);
         $this->assertStringContainsString('Gudang', $html);

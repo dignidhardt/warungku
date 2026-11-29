@@ -49,7 +49,12 @@ Route::redirect('/', '/login');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+    // Cap per-IP di atas kuota per-akun 5/menit di controller: menahan
+    // credential spraying lintas banyak username dari satu IP. Limiter
+    // bernama `login` didefinisikan di bootstrap/app.php (kunci IP).
+    Route::post('/login', [LoginController::class, 'login'])
+        ->middleware('throttle:login')
+        ->name('login.attempt');
 
     Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('auth.google');
 });
@@ -76,8 +81,9 @@ Route::middleware(RedirectIfWarung::class)->group(function () {
     Route::get('/warung/masuk', [WarungAuthController::class, 'showMasuk'])->name('warung.masuk');
     // Cap per-IP tambahan di atas kuota per-akun 5/menit di controller:
     // menahan credential spraying lintas banyak nama warung dari satu IP.
+    // Limiter bernama `warung-masuk` didefinisikan di bootstrap/app.php.
     Route::post('/warung/masuk', [WarungAuthController::class, 'masuk'])
-        ->middleware('throttle:30,1,warung-masuk')
+        ->middleware('throttle:warung-masuk')
         ->name('warung.masuk.attempt');
     Route::get('/warung/daftar', [WarungAuthController::class, 'showDaftar'])->name('warung.daftar');
     Route::post('/warung/daftar', [WarungAuthController::class, 'daftar'])->name('warung.daftar.simpan');
@@ -101,7 +107,7 @@ Route::middleware('throttle:10,1')->group(function () {
 Route::get('/warung/user/login', [WarungAuthController::class, 'showUserLogin'])
     ->name('warung.user.login');
 Route::post('/warung/user/login', [WarungAuthController::class, 'userLogin'])
-    ->middleware('throttle:30,1,warung-user-login')
+    ->middleware('throttle:warung-user-login')
     ->name('warung.user.login.attempt');
 
 Route::post('/warung/keluar', [WarungAuthController::class, 'keluar'])->name('warung.keluar');

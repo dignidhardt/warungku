@@ -73,6 +73,12 @@ class WarungAuthController extends Controller
 
         RateLimiter::clear($kunci);
 
+        // Admin/pegawai warung LAIN yang kebetulan masih login di guard `web`
+        // tidak boleh ikut masuk ke panel warung ini. Keluarkan sesi web itu
+        // (hanya guard web, bukan invalidate seluruh sesi) supaya izin panel
+        // tidak tercampur. User platform (warung_id NULL) dibiarkan.
+        $this->keluarkanSesiWebWarungLain($request, $warung);
+
         // Tanpa "remember": tabel warungs sengaja tidak punya kolom
         // remember_token (identitas tenant, bukan akun perangkat). Sesi
         // warung hidup selama sesi peramban berlangsung.
@@ -207,6 +213,9 @@ class WarungAuthController extends Controller
         // pendaftaran berikutnya dalam sesi yang sama.
         Warung::bersihkanVerifikasi();
 
+        // Sesi web warung LAIN tidak boleh menumpang ke panel warung baru.
+        $this->keluarkanSesiWebWarungLain($request, $warung);
+
         Auth::guard('warung')->login($warung);
         $request->session()->regenerate();
 
@@ -236,13 +245,49 @@ class WarungAuthController extends Controller
     /**
      * Logout warung. Hanya guard `warung` yang dikeluarkan; sesi user (guard
      * web) dibiarkan supaya admin yang sedang bekerja tidak ikut terlempar.
+     *
+     * Penanda verifikasi daftar ikut dibersihkan agar tidak "mengendap" di
+     * session setelah keluar.
      */
     public function keluar(Request $request)
     {
         Auth::guard('warung')->logout();
+        Warung::bersihkanVerifikasi();
         $request->session()->regenerate();
 
         return redirect()->route('warung.masuk');
+    }
+
+    /**
+     * Keluarkan sesi guard `web` bila user yang aktif terikat ke warung LAIN.
+     *
+     * Tujuan: admin warung A yang masih login di /login tidak membawa sesi
+     * webnya ke panel warung B. User platform (`warung_id` NULL) dibiarkan,
+     * dan user yang memang milik warung target tetap login.
+     *
+     * Hanya guard web yang di-logout — jangan `session()->invalidate()`,
+     * karena sesi itu juga memuat penanda lain yang belum tentu milik user.
+     */
+    private function keluarkanSesiWebWarungLain(Request $request, Warung $warung): void
+    {
+        $guard = Auth::guard('web');
+
+        if (! $guard->check()) {
+            return;
+        }
+
+        $user = $guard->user();
+
+        if ($user === null || $user->warung_id === null) {
+            return;
+        }
+
+        if ((int) $user->warung_id === (int) $warung->getKey()) {
+            return;
+        }
+
+        $guard->logout();
+        $request->attributes->remove('__warung_aktif');
     }
 
     // ---------- OTP untuk form daftar ----------

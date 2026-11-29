@@ -122,6 +122,7 @@ class PembelianService
                 $produk->save();
 
                 StokMutasi::create([
+                    'warung_id' => $produk->warung_id,
                     'stok_id' => $produk->id,
                     'jenis' => StokMutasi::JENIS_MASUK,
                     'jumlah' => $qtyDasar,
@@ -162,6 +163,7 @@ class PembelianService
                 $produk->save();
 
                 StokMutasi::create([
+                    'warung_id' => $produk->warung_id,
                     'stok_id' => $produk->id,
                     'jenis' => StokMutasi::JENIS_KELUAR,
                     'jumlah' => $item->qty,

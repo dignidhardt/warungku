@@ -12,9 +12,13 @@ use App\Http\Controllers\StokController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\Warung\Auth\GoogleVerifikasiController;
+use App\Http\Controllers\Warung\Auth\WarungAuthController;
 use App\Http\Middleware\EnsureUserIsAdminOrKasir;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\IsAdminOrGudang;
+use App\Http\Middleware\RedirectIfWarung;
+use App\Http\Middleware\TanganiVerifikasiGoogle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -55,8 +59,46 @@ Route::middleware('guest')->group(function () {
 // guest akan memantulkannya ke /home sebelum callback sempat diproses,
 // sehingga login Google "tidak terjadi apa-apa". Controller sendiri yang
 // memutuskan akun mana yang dipakai.
+//
+// TanganiVerifikasiGoogle berjalan lebih dulu: bila callback ini berasal dari
+// popup verifikasi email daftar warung (state=verifikasi-daftar), middleware
+// itu menangani dan mengembalikan halaman popup TANPA login. Selain itu
+// request diteruskan ke controller login seperti biasa.
 Route::get('/auth/google/callback', [GoogleController::class, 'handleCallback'])
+    ->middleware(TanganiVerifikasiGoogle::class)
     ->name('auth.google.callback');
+
+// ---------- Warung (multi-tenant S3a) ----------
+// Laman 1: Masuk/Daftar warung (publik; yang sudah login warung dipantulkan
+// ke laman Login User Warung). Login memakai nama + kata sandi.
+Route::middleware(RedirectIfWarung::class)->group(function () {
+    Route::get('/warung/masuk', [WarungAuthController::class, 'showMasuk'])->name('warung.masuk');
+    Route::post('/warung/masuk', [WarungAuthController::class, 'masuk'])->name('warung.masuk.attempt');
+    Route::get('/warung/daftar', [WarungAuthController::class, 'showDaftar'])->name('warung.daftar');
+    Route::post('/warung/daftar', [WarungAuthController::class, 'daftar'])->name('warung.daftar.simpan');
+});
+
+// Verifikasi email warung lewat popup OAuth Google (tidak login). Callback-nya
+// memakai rute /auth/google/callback yang sama, ditangani TanganiVerifikasiGoogle.
+Route::get('/auth/google/verifikasi', [GoogleVerifikasiController::class, 'redirect'])
+    ->name('warung.google.verifikasi');
+
+// OTP WhatsApp untuk form daftar warung. Pengiriman memakai rute /otp/kirim
+// yang sudah ada (service memaksa konteks daftar-warung). Periksa memakai
+// endpoint di bawah karena ia juga menandai nomor terverifikasi di session.
+// OTP TIDAK pernah dikembalikan di respons; mode dev menulisnya ke log.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/warung/otp/periksa', [WarungAuthController::class, 'otpPeriksa'])->name('warung.otp.periksa');
+});
+
+// Laman 2: Login User Warung — butuh warung sudah login (dijaga di controller).
+// Panel log di kanan tetap tampil setelah user berhasil login.
+Route::get('/warung/user/login', [WarungAuthController::class, 'showUserLogin'])
+    ->name('warung.user.login');
+Route::post('/warung/user/login', [WarungAuthController::class, 'userLogin'])
+    ->name('warung.user.login.attempt');
+
+Route::post('/warung/keluar', [WarungAuthController::class, 'keluar'])->name('warung.keluar');
 
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth')

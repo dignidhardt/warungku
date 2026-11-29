@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Models\Warung;
 
 return [
 
@@ -42,6 +43,14 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Guard akun warung (tenant) — S3a. Login memakai NAMA warung +
+        // kata sandi. Terpisah dari guard `web` (user admin/kasir/gudang)
+        // supaya sesi warung tetap hidup saat user memilih login.
+        'warung' => [
+            'driver' => 'session',
+            'provider' => 'warungs',
+        ],
     ],
 
     /*
@@ -65,6 +74,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'warungs' => [
+            'driver' => 'eloquent',
+            'model' => Warung::class,
         ],
 
         // 'users' => [

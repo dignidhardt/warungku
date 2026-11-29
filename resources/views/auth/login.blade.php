@@ -122,6 +122,17 @@
             </div>
         @endif
 
+        {{-- Notice multi-tenant: bila belum ada sesi warung dan user belum
+             login, sarankan memilih warung dulu. TIDAK memaksa — admin lama
+             tetap boleh login langsung (dianggap warung dari users.warung_id). --}}
+        @if (! auth()->check() && ! auth()->guard('warung')->check())
+            <div class="pesan info">
+                Pilih/masuk warung dulu lewat
+                <a href="{{ route('warung.masuk') }}">halaman warung</a>.
+                Admin lama tetap bisa login langsung di sini.
+            </div>
+        @endif
+
         <form action="{{ route('login.attempt') }}" method="POST">
             @csrf
 

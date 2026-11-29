@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -46,6 +47,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'warung_id',
     ];
 
     /**
@@ -70,6 +72,17 @@ class User extends Authenticatable
     public function transaksis(): HasMany
     {
         return $this->hasMany(Transaksi::class);
+    }
+
+    /**
+     * Warung tempat user ini bernaung (fondasi multi-tenant S3a).
+     *
+     * Nullable: user hasil migrasi lama dilekatkan ke "Warung Dev", tetapi
+     * akun yang belum punya warung tidak boleh membuat halaman 500.
+     */
+    public function warung(): BelongsTo
+    {
+        return $this->belongsTo(Warung::class);
     }
 
     public function isAdmin(): bool

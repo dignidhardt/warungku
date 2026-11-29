@@ -16,24 +16,45 @@ use Throwable;
  * callback verifikasi dan callback login berbagi rute
  * `/auth/google/callback`. Middleware ini berjalan SEBELUM controller login
  * dan hanya mengambil alih request yang jelas berasal dari popup verifikasi:
- * state OAuth = `verifikasi-daftar` (dikirim GoogleVerifikasiController lewat
- * `with(['state' => 'verifikasi-daftar'])`). Request lain diteruskan apa
- * adanya ke controller login.
+ * state OAuth berawalan `verifikasi-daftar:` (dikirim GoogleVerifikasiController
+ * lewat `with(['state' => ...])`). Request lain diteruskan apa adanya ke
+ * controller login.
  *
  * Jalur verifikasi: ambil email Google yang TERVERIFIKASI, simpan ke session
  * (5 menit), lalu kembalikan halaman popup yang mengirim `postMessage` ke
  * window pembuka dan menutup diri. Yang TIDAK dilakukan: login siapa pun.
  *
- * Alur verifikasi memakai Socialite `stateless()` karena `state` sengaja
- * dipakai sebagai penanda alur (bukan token anti-CSRF acak); dengan state
- * tetap, Socialite akan menolak karena nilai session `state` berbeda.
+ * Alur verifikasi memakai Socialite `stateless()` karena `state` dipakai
+ * sebagai penanda alur SEKALIGUS token anti-CSRF yang diikat ke session:
+ * GoogleVerifikasiController menaruh state acak (prefix STATE_PREFIX +
+ * Str::random(32)) di session saat membuka popup, lalu middleware di sini
+ * mencocokkannya dengan hash_equals. State yang tidak cocok ditolak dan
+ * dihapus, sehingga callback tidak bisa dipakai menanam email lintas browser.
  */
 class TanganiVerifikasiGoogle
 {
+    /** Prefix state OAuth untuk membedakan callback verifikasi dari login biasa. */
+    public const STATE_PREFIX = 'verifikasi-daftar:';
+
+    /** Kunci session penyimpan state acak popup verifikasi. */
+    public const SESSION_STATE = 'google_verifikasi_state';
+
     public function handle(Request $request, Closure $next): Response
     {
-        if ((string) $request->input('state', '') !== 'verifikasi-daftar') {
+        $state = (string) $request->input('state', '');
+
+        if (! str_starts_with($state, self::STATE_PREFIX)) {
             return $next($request);
+        }
+
+        $stateSesi = (string) session(self::SESSION_STATE, '');
+        session()->forget(self::SESSION_STATE);
+
+        // State stateless ini satu-satunya ikatan ke browser yang membuka
+        // popup. Bila tidak ada di session atau tidak sama persis, tolak:
+        // jangan pernah mempercayai email dari callback tanpa ikatan itu.
+        if ($stateSesi === '' || ! hash_equals($stateSesi, $state)) {
+            return self::halamanPopup(null, 'Sesi verifikasi tidak valid. Buka ulang popup verifikasi.');
         }
 
         if ($request->filled('error')) {

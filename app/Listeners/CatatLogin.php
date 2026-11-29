@@ -6,6 +6,7 @@ use App\Models\LoginLog;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Catat setiap login SUKSES ke `login_logs` (S3a).
@@ -63,16 +64,22 @@ class CatatLogin
 
     private function simpan(int $warungId, ?int $userId, string $role): void
     {
-        $request = request();
-        $userAgent = $request?->userAgent();
+        try {
+            $request = request();
+            $userAgent = $request?->userAgent();
 
-        LoginLog::create([
-            'warung_id' => $warungId,
-            'user_id' => $userId,
-            'role' => $role,
-            'ip' => (string) ($request?->ip() ?? '0.0.0.0'),
-            'user_agent' => $userAgent !== null ? mb_substr((string) $userAgent, 0, 255) : null,
-            'logged_in_at' => now(),
-        ]);
+            LoginLog::create([
+                'warung_id' => $warungId,
+                'user_id' => $userId,
+                'role' => $role,
+                'ip' => (string) ($request?->ip() ?? '0.0.0.0'),
+                'user_agent' => $userAgent !== null ? mb_substr((string) $userAgent, 0, 255) : null,
+                'logged_in_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            // Pencatatan log adalah efek samping: kegagalan DB (blip, lock
+            // timeout) TIDAK boleh menggagalkan login yang sebenarnya sah.
+            Log::warning('login_logs gagal: '.$e->getMessage());
+        }
     }
 }

@@ -61,9 +61,10 @@ Route::middleware('guest')->group(function () {
 // memutuskan akun mana yang dipakai.
 //
 // TanganiVerifikasiGoogle berjalan lebih dulu: bila callback ini berasal dari
-// popup verifikasi email daftar warung (state=verifikasi-daftar), middleware
-// itu menangani dan mengembalikan halaman popup TANPA login. Selain itu
-// request diteruskan ke controller login seperti biasa.
+// popup verifikasi email daftar warung (state berawalan `verifikasi-daftar:`
+// dan cocok dengan penanda acak di session), middleware itu menangani dan
+// mengembalikan halaman popup TANPA login. Selain itu request diteruskan ke
+// controller login seperti biasa.
 Route::get('/auth/google/callback', [GoogleController::class, 'handleCallback'])
     ->middleware(TanganiVerifikasiGoogle::class)
     ->name('auth.google.callback');
@@ -73,7 +74,11 @@ Route::get('/auth/google/callback', [GoogleController::class, 'handleCallback'])
 // ke laman Login User Warung). Login memakai nama + kata sandi.
 Route::middleware(RedirectIfWarung::class)->group(function () {
     Route::get('/warung/masuk', [WarungAuthController::class, 'showMasuk'])->name('warung.masuk');
-    Route::post('/warung/masuk', [WarungAuthController::class, 'masuk'])->name('warung.masuk.attempt');
+    // Cap per-IP tambahan di atas kuota per-akun 5/menit di controller:
+    // menahan credential spraying lintas banyak nama warung dari satu IP.
+    Route::post('/warung/masuk', [WarungAuthController::class, 'masuk'])
+        ->middleware('throttle:30,1,warung-masuk')
+        ->name('warung.masuk.attempt');
     Route::get('/warung/daftar', [WarungAuthController::class, 'showDaftar'])->name('warung.daftar');
     Route::post('/warung/daftar', [WarungAuthController::class, 'daftar'])->name('warung.daftar.simpan');
 });
@@ -96,6 +101,7 @@ Route::middleware('throttle:10,1')->group(function () {
 Route::get('/warung/user/login', [WarungAuthController::class, 'showUserLogin'])
     ->name('warung.user.login');
 Route::post('/warung/user/login', [WarungAuthController::class, 'userLogin'])
+    ->middleware('throttle:30,1,warung-user-login')
     ->name('warung.user.login.attempt');
 
 Route::post('/warung/keluar', [WarungAuthController::class, 'keluar'])->name('warung.keluar');

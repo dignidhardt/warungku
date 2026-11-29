@@ -11,7 +11,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // Percayai reverse proxy hanya bila daftarnya diisi lewat env
+        // TRUSTED_PROXIES (dipisah koma). Tanpa isi, hasilnya array kosong =
+        // tidak mempercayai proxy apa pun, sehingga request->ip() tetap
+        // berasal dari koneksi langsung (aman untuk deploy tanpa proxy).
+        $middleware->trustProxies(
+            at: array_values(array_filter(
+                array_map('trim', explode(',', (string) env('TRUSTED_PROXIES')))
+            ))
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

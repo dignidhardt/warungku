@@ -281,6 +281,42 @@ class WarungAuthTest extends TestCase
         $this->assertDatabaseMissing('warungs', ['nama' => 'Warung Pendek']);
     }
 
+    public function test_flag_verifikasi_dibersihkan_setelah_daftar_sukses(): void
+    {
+        // Daftar pertama sukses memakai penanda verifikasi yang ada.
+        $this->withVerifikasi()
+            ->post('/warung/daftar', [
+                'nama' => 'Warung Pertama',
+                'telepon' => '081234567890',
+                'email' => '',
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
+            ])->assertRedirect(route('warung.user.login'))
+            ->assertSessionMissing([
+                'warung.verifikasi.telepon',
+                'warung.verifikasi.telepon_at',
+                'warung.verifikasi.email',
+                'warung.verifikasi.email_at',
+            ]);
+
+        // Keluar dulu: daftar sukses tadi ikut login-kan warung, dan rute
+        // daftar dijaga RedirectIfWarung. Setelah keluar, replay diuji sebagai
+        // tamu — penanda verifikasi tetap sudah hilang.
+        $this->post('/warung/keluar')->assertRedirect(route('warung.masuk'));
+
+        // Replay: mendaftar lagi tanpa verifikasi baru harus DITOLAK, karena
+        // penanda sekali pakai sudah dibersihkan (bukan dipakai ulang).
+        $this->post('/warung/daftar', [
+            'nama' => 'Warung Kedua',
+            'telepon' => '081234567891',
+            'email' => '',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertSessionHasErrors('telepon');
+
+        $this->assertDatabaseMissing('warungs', ['nama' => 'Warung Kedua']);
+    }
+
     // ---------- Login warung ----------
 
     public function test_login_warung_benar_membuat_baris_log_role_warung(): void
@@ -311,6 +347,36 @@ class WarungAuthTest extends TestCase
         ])->assertSessionHasErrors('nama');
 
         $this->assertGuest('warung');
+    }
+
+    public function test_login_warung_tidak_ikut_login_guard_web(): void
+    {
+        $this->buatWarung();
+
+        $this->post('/warung/masuk', [
+            'nama' => 'Warung Adi',
+            'password' => 'rahasia123',
+        ])->assertRedirect(route('warung.user.login'));
+
+        // Guard terpisah: sukses di `warung` tidak boleh mengisi sesi `web`.
+        $this->assertAuthenticated('warung');
+        $this->assertGuest('web');
+    }
+
+    public function test_login_user_biasa_tidak_ikut_login_guard_warung(): void
+    {
+        $warung = $this->buatWarung();
+        $user = User::factory()->create(['warung_id' => $warung->id]);
+
+        $this->post('/login', [
+            'identifier' => $user->username,
+            'password' => 'password',
+        ])->assertRedirect(route('home'));
+
+        // Sisi sebaliknya: login /login (guard web) tidak menyentuh `warung`.
+        $this->assertAuthenticated('web');
+        $this->assertGuest('warung');
+        $this->assertDatabaseHas('login_logs', ['user_id' => $user->id, 'role' => $user->role]);
     }
 
     public function test_warung_nonaktif_tidak_bisa_login(): void
@@ -407,6 +473,69 @@ class WarungAuthTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_login_user_sukses_tidak_mengeluarkan_guard_warung(): void
+    {
+        $warung = $this->buatWarung();
+
+        User::factory()->create([
+            'username' => 'kasir-isolasi',
+            'role' => User::ROLE_KASIR,
+            'warung_id' => $warung->id,
+        ]);
+
+        $this->actingAs($warung, 'warung')
+            ->post('/warung/user/login', [
+                'identifier' => 'kasir-isolasi',
+                'password' => 'password',
+            ])->assertRedirect(route('home'));
+
+        // Sesi warung tetap hidup; guard web terisi user.
+        $this->assertAuthenticated('warung');
+        $this->assertAuthenticated('web');
+    }
+
+    public function test_user_warung_lain_ditolak_login_dari_panel_warung_ini(): void
+    {
+        $warungA = $this->buatWarung(['nama' => 'Warung A', 'telepon' => '6281111111111']);
+        $warungB = $this->buatWarung(['nama' => 'Warung B', 'telepon' => '6282222222222']);
+
+        User::factory()->create([
+            'username' => 'kasirB',
+            'role' => User::ROLE_KASIR,
+            'warung_id' => $warungB->id,
+        ]);
+
+        // User milik warung B mencoba masuk lewat panel warung A.
+        $this->actingAs($warungA, 'warung')
+            ->post('/warung/user/login', [
+                'identifier' => 'kasirB',
+                'password' => 'password',
+            ])->assertSessionHasErrors('identifier');
+
+        $this->assertGuest('web');
+
+        // Tidak ada baris log palsu untuk tenant A maupun B.
+        $this->assertSame(0, LoginLog::query()->count());
+    }
+
+    public function test_login_warung_dibatasi_throttle_per_ip(): void
+    {
+        // throttle:30,1 per (prefix|IP). Percobaan ke-31 dalam semenit → 429.
+        // Nama warung sengaja berbeda tiap kali supaya kuota per-akun 5/menit
+        // di controller tidak ikut campur; yang diuji murni throttle per-IP.
+        for ($i = 0; $i < 30; $i++) {
+            $this->post('/warung/masuk', [
+                'nama' => 'Warung Tidak Ada '.$i,
+                'password' => 'apa-saja',
+            ])->assertStatus(302); // validasi lolos, login gagal wajar (redirect balik)
+        }
+
+        $this->post('/warung/masuk', [
+            'nama' => 'Warung Tidak Ada 30',
+            'password' => 'apa-saja',
+        ])->assertStatus(429);
+    }
+
     // ---------- Backfill ----------
 
     public function test_user_lama_mendapat_warung_id_melalui_backfill(): void
@@ -435,10 +564,18 @@ class WarungAuthTest extends TestCase
     {
         $this->tiruSocialite($this->akunGoogle('verif@contoh.com'));
 
-        $response = $this->get('/auth/google/callback?state=verifikasi-daftar');
+        // State acak disimpan di session saat popup dibuka; callback harus
+        // membawa state yang sama persis (ikatan ke browser ini).
+        $state = 'verifikasi-daftar:'.str_repeat('a', 32);
+
+        $response = $this->withSession(['google_verifikasi_state' => $state])
+            ->get('/auth/google/callback?state='.urlencode($state));
 
         $response->assertOk();
         $response->assertSessionHas('warung.verifikasi.email', 'verif@contoh.com');
+
+        // State sekali pakai: dihapus setelah dipakai.
+        $response->assertSessionMissing('google_verifikasi_state');
 
         // JANGAN login siapa pun: ini murni verifikasi email.
         $this->assertGuest('web');
@@ -449,10 +586,30 @@ class WarungAuthTest extends TestCase
     {
         $this->tiruSocialite($this->akunGoogle('noverif@contoh.com', terverifikasi: false));
 
-        $this->get('/auth/google/callback?state=verifikasi-daftar')->assertOk();
+        $state = 'verifikasi-daftar:'.str_repeat('b', 32);
+
+        $this->withSession(['google_verifikasi_state' => $state])
+            ->get('/auth/google/callback?state='.urlencode($state))
+            ->assertOk();
 
         $this->assertNull(session('warung.verifikasi.email'));
         $this->assertGuest('web');
+    }
+
+    public function test_callback_verifikasi_ditolak_bila_state_tidak_cocok_session(): void
+    {
+        // Simulasi penanaman lintas browser: penyerang memegang state/code
+        // valid miliknya, tetapi browser korban TIDAK punya state itu di
+        // session-nya. Email tidak boleh masuk ke session korban.
+        $this->tiruSocialite($this->akunGoogle('penyerang@contoh.com'));
+
+        $stateSerang = 'verifikasi-daftar:'.str_repeat('c', 32);
+
+        $this->get('/auth/google/callback?state='.urlencode($stateSerang))->assertOk();
+
+        $this->assertNull(session('warung.verifikasi.email'));
+        $this->assertGuest('web');
+        $this->assertGuest('warung');
     }
 
     public function test_callback_login_biasa_tetap_menangani_login_tanpa_parameter_verifikasi(): void

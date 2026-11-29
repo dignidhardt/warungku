@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Warung\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\TanganiVerifikasiGoogle;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
 /**
  * Popup verifikasi email saat daftar warung (S3a).
  *
- * Membuka OAuth Google dengan `state=verifikasi-daftar` dalam mode stateless
- * (Socialite tidak menyimpan state acak yang akan bentrok). Callback-nya
+ * Membuka OAuth Google dengan state acak berawalan `verifikasi-daftar:` dalam
+ * mode stateless, lalu menyimpan state itu di session agar callback bisa
+ * dicocokkan ke browser ini (anti-CSRF). Callback-nya
  * memakai rute yang SAMA dengan login Google (/auth/google/callback), tetapi
  * jalur verifikasi ditangani lebih dulu oleh middleware
  * TanganiVerifikasiGoogle: middleware itu membaca email Google terverifikasi,
@@ -30,9 +32,16 @@ class GoogleVerifikasiController extends Controller
             );
         }
 
+        // State acak per popup, disimpan di session lalu dibandingkan di
+        // callback (hash_equals). Ini mengikat callback ke browser yang
+        // membuka popup, sehingga pihak lain tidak bisa menanamkan email
+        // terverifikasi miliknya ke sesi korban lewat tautan callback.
+        $state = TanganiVerifikasiGoogle::STATE_PREFIX.Str::random(32);
+        session([TanganiVerifikasiGoogle::SESSION_STATE => $state]);
+
         return Socialite::driver('google')
             ->stateless()
-            ->with(['state' => 'verifikasi-daftar'])
+            ->with(['state' => $state])
             ->redirect();
     }
 }

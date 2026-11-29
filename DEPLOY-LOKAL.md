@@ -61,6 +61,7 @@ docker compose logs -f app  # lihat log
 
 ## 4. Catatan penting
 
+- **Di balik reverse proxy (nginx/Caddy):** set `TRUSTED_PROXIES` di `.env` dengan IP proxy-nya (pisahkan koma bila lebih dari satu, mis. `TRUSTED_PROXIES=172.18.0.1`). Tanpa ini `request->ip()` akan mencatat IP proxy untuk semua baris, sehingga kolom IP di panel log tidak berguna untuk audit. Kosongkan bila app diakses langsung tanpa proxy (default: tidak mempercayai proxy apa pun).
 - Kode di-mount dari folder host: edit file langsung terlihat di browser, tidak perlu rebuild.
 - Port 8010 (app) dan 3309 (MySQL) sengaja tidak standar supaya tidak bentrok dengan project lain.
 - Sudah ada layanan **backup otomatis** harian ke folder `backups/` (retensi 14 hari).

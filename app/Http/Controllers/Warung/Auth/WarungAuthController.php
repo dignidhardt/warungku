@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoginLog;
 use App\Models\Warung;
 use App\Services\OtpService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -153,14 +154,23 @@ class WarungAuthController extends Controller
             }
         }
 
-        $warung = Warung::create([
-            'nama' => $nama,
-            'telepon' => $e164,
-            'email' => $email,
-            'email_terverifikasi' => $email !== null,
-            'password' => $data['password'],
-            'aktif' => true,
-        ]);
+        // Cek duplikat di atas rawan race: dua pendaftaran serentak bisa lolos
+        // pengecekan lalu bertabrakan di unique index. Tangkap itu dan
+        // kembalikan sebagai pesan validasi, bukan 500.
+        try {
+            $warung = Warung::create([
+                'nama' => $nama,
+                'telepon' => $e164,
+                'email' => $email,
+                'email_terverifikasi' => $email !== null,
+                'password' => $data['password'],
+                'aktif' => true,
+            ]);
+        } catch (QueryException) {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama/telepon sudah dipakai.',
+            ]);
+        }
 
         // Penanda verifikasi sekali pakai: jangan sampai dipakai ulang untuk
         // pendaftaran berikutnya dalam sesi yang sama.
@@ -278,10 +288,14 @@ class WarungAuthController extends Controller
         // Guard `web` disebut eksplisit: default guard bisa saja bukan `web`
         // (mis. saat guard warung dipakai actingAs di test), dan login user
         // harus selalu memeriksa tabel users.
-        if (! Auth::guard('web')->attempt(
-            [$field => $identifier, 'password' => $data['password']],
-            $request->boolean('remember')
-        )) {
+        //
+        // Kredensial divalidasi dulu lewat validate() — bukan attempt() —
+        // supaya penolakan lintas-tenant di bawah tidak sempat memicu event
+        // Login dan menulis baris login_logs palsu untuk tenant yang salah.
+        $guard = Auth::guard('web');
+        $kredensial = [$field => $identifier, 'password' => $data['password']];
+
+        if (! $guard->validate($kredensial)) {
             RateLimiter::hit($kunci);
 
             throw ValidationException::withMessages([
@@ -289,7 +303,26 @@ class WarungAuthController extends Controller
             ]);
         }
 
+        $user = $guard->getLastAttempted();
+
+        // Isolasi tenant: user yang terikat ke warung LAIN tidak boleh masuk
+        // lewat panel warung ini. Tanpa cek ini, user warung B bisa login dari
+        // panel A dan baris log-nya jatuh ke warung B (panel A tidak melihatnya).
+        $warungSesi = Auth::guard('warung')->id();
+
+        if ($user !== null && $user->warung_id !== null && (int) $user->warung_id !== (int) $warungSesi) {
+            // Pastikan tidak ada sesi web yang tertinggal dari percobaan lain.
+            if ($guard->check()) {
+                $guard->logout();
+            }
+
+            throw ValidationException::withMessages([
+                'identifier' => 'Akun ini terikat warung lain. Masuk dari panel warung yang benar.',
+            ]);
+        }
+
         RateLimiter::clear($kunci);
+        $guard->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('home'));

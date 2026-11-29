@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Warung\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\LoginLog;
 use App\Models\Warung;
+use App\Models\User;
 use App\Services\OtpService;
 use App\Services\SeedMasterWarung;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -178,6 +180,29 @@ class WarungAuthController extends Controller
         // dipakai — dilakukan sebelum login agar `warung_id` eksplisit.
         app(SeedMasterWarung::class)->untuk($warung);
 
+        // Akun admin pertama warung: username dari nama warung (slug, dijamin
+        // unik), email warung bila ada, password sama dengan akun warung.
+        // Tanpa ini, warung baru tidak punya satu pun user — laman login user
+        // bengong (ditemukan E2E 29 Nov).
+        $username = $this->usernameAdminPertama($nama);
+
+        try {
+            User::create([
+                'name' => $nama,
+                'username' => $username,
+                // kolom email NOT NULL + unique: warung tanpa email dapat
+                // placeholder internal yang pasti unik (username-nya unik).
+                'email' => $email ?? $username.'@warung.local',
+                'password' => $data['password'],
+                'role' => 'admin',
+                'warung_id' => $warung->id,
+            ]);
+        } catch (QueryException $e) {
+            // Warung sudah dibuat — jangan gagalkan pendaftaran karena nama
+            // user bentrok; admin bisa dibuat manual dari panel karyawan.
+            Log::warning('Buat admin pertama gagal: '.$e->getMessage());
+        }
+
         // Penanda verifikasi sekali pakai: jangan sampai dipakai ulang untuk
         // pendaftaran berikutnya dalam sesi yang sama.
         Warung::bersihkanVerifikasi();
@@ -187,7 +212,25 @@ class WarungAuthController extends Controller
 
         return redirect()
             ->route('warung.user.login')
-            ->with('success', 'Warung berhasil didaftarkan.');
+            ->with('success', 'Warung berhasil didaftarkan.')
+            ->with('username_admin_pertama', $username);
+    }
+
+    /**
+     * Username admin pertama: slug nama warung, diberi akhiran bila bentrok.
+     */
+    private function usernameAdminPertama(string $nama): string
+    {
+        $dasar = Str::slug($nama, '-') ?: 'warung';
+        $dasar = substr($dasar, 0, 40);
+        $username = $dasar;
+        $i = 2;
+
+        while (User::withoutGlobalScope('warung')->where('username', $username)->exists()) {
+            $username = $dasar.'-'.$i++;
+        }
+
+        return $username;
     }
 
     /**

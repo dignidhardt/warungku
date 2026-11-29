@@ -22,7 +22,13 @@
             <p class="sub">Masuk sebagai admin, kasir, atau gudang</p>
 
             @if (session('success'))
-                <div class="pesan sukses">{{ session('success') }}</div>
+                <div class="pesan sukses">
+                    {{ session('success') }}
+                    @if (session('username_admin_pertama'))
+                        <br>Akun admin pertama: <strong>{{ session('username_admin_pertama') }}</strong>
+                        (password = password warung).
+                    @endif
+                </div>
             @endif
 
             @if ($errors->any())

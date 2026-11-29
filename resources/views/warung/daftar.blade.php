@@ -37,7 +37,7 @@
                 <span class="badge-verif" id="badge-telepon" @if (! $teleponTerverifikasi) hidden @endif>&#10003; terverifikasi</span>
 
                 <div class="baris-otp" id="baris-otp" hidden>
-                    <input type="text" id="kode-otp" inputmode="numeric" maxlength="6" placeholder="Kode OTP 6 digit">
+                    <input type="text" id="kode-otp" name="kode" inputmode="numeric" maxlength="6" placeholder="Kode OTP 6 digit">
                     <button type="button" class="tombol kecil" id="tombol-periksa-otp">Periksa OTP</button>
                 </div>
                 <div class="bantuan" id="pesan-otp"></div>

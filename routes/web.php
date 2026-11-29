@@ -71,7 +71,7 @@ Route::middleware('guest')->group(function () {
 // mengembalikan halaman popup TANPA login. Selain itu request diteruskan ke
 // controller login seperti biasa.
 Route::get('/auth/google/callback', [GoogleController::class, 'handleCallback'])
-    ->middleware(TanganiVerifikasiGoogle::class)
+    ->middleware([TanganiVerifikasiGoogle::class, 'throttle:30,1'])
     ->name('auth.google.callback');
 
 // ---------- Warung (multi-tenant S3a) ----------

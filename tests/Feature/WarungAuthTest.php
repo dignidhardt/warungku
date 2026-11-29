@@ -317,6 +317,80 @@ class WarungAuthTest extends TestCase
         $this->assertDatabaseMissing('warungs', ['nama' => 'Warung Kedua']);
     }
 
+    public function test_daftar_menyemai_master_data_bawaan_untuk_warung_baru(): void
+    {
+        $this->withVerifikasi()
+            ->post('/warung/daftar', [
+                'nama' => 'Warung Bersemi',
+                'telepon' => '081234567890',
+                'email' => '',
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
+            ])->assertRedirect(route('warung.user.login'));
+
+        $warung = Warung::query()->where('nama', 'Warung Bersemi')->firstOrFail();
+
+        // Dropdown satuan tidak kosong.
+        $this->assertTrue(
+            \App\Models\Satuan::withoutGlobalScope('warung')
+                ->where('warung_id', $warung->id)
+                ->whereIn('nama', ['Pcs', 'Buah', 'Paket'])
+                ->count() === 3,
+            'Satuan dasar bawaan harus tersedia.'
+        );
+
+        $this->assertTrue(
+            \App\Models\SatuanKemasan::withoutGlobalScope('warung')
+                ->where('warung_id', $warung->id)
+                ->whereIn('nama', ['Karton', 'Pak'])
+                ->count() === 2,
+            'Satuan kemasan bawaan harus tersedia.'
+        );
+
+        // Kategori keuangan: pemasukan & pengeluaran tidak kosong.
+        $this->assertTrue(
+            \App\Models\KategoriPemasukan::withoutGlobalScope('warung')
+                ->where('warung_id', $warung->id)
+                ->exists()
+        );
+        $this->assertTrue(
+            \App\Models\KategoriPengeluaran::withoutGlobalScope('warung')
+                ->where('warung_id', $warung->id)
+                ->where('nama', 'Prive')
+                ->where('adalah_prive', true)
+                ->exists(),
+            'Kategori Prive harus ditandai prive.'
+        );
+
+        // QRIS default aktif & terkunci; Tunai aktif; Transfer/Debit nonaktif.
+        $qris = \App\Models\MetodeBayar::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->id)
+            ->where('kode', 'qris')
+            ->first();
+
+        $this->assertNotNull($qris, 'Metode QRIS default wajib ada agar draft QRIS tidak 422.');
+        $this->assertTrue($qris->aktif);
+        $this->assertTrue($qris->is_default);
+
+        $this->assertTrue(
+            \App\Models\MetodeBayar::withoutGlobalScope('warung')
+                ->where('warung_id', $warung->id)
+                ->where('kode', 'tunai')
+                ->where('aktif', true)
+                ->exists()
+        );
+
+        foreach (['transfer', 'debit'] as $kode) {
+            $this->assertFalse(
+                (bool) \App\Models\MetodeBayar::withoutGlobalScope('warung')
+                    ->where('warung_id', $warung->id)
+                    ->where('kode', $kode)
+                    ->value('aktif'),
+                "Metode {$kode} harus non-aktif."
+            );
+        }
+    }
+
     // ---------- Login warung ----------
 
     public function test_login_warung_benar_membuat_baris_log_role_warung(): void

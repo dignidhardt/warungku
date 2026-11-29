@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Warung;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
@@ -129,6 +130,44 @@ class GoogleLoginTest extends TestCase
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('google-123', $user->fresh()->google_id);
+    }
+
+    /**
+     * Sesi panel warung A tidak boleh menyaring lookup user: email milik
+     * warung B harus tetap ditemukan, dan panel warung A ikut dibersihkan.
+     */
+    public function test_login_google_user_warung_lain_sukses_saat_panel_warung_aktif(): void
+    {
+        $warungA = Warung::create([
+            'nama' => 'Warung A',
+            'telepon' => '6281111111111',
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+        $warungB = Warung::create([
+            'nama' => 'Warung B',
+            'telepon' => '6282222222222',
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+
+        $userB = $this->buatUser([
+            'email' => 'budi@warung.test',
+            'role' => User::ROLE_ADMIN,
+            'warung_id' => $warungB->id,
+        ]);
+
+        $this->tiruSocialite($this->akunGoogle('google-1', 'budi@warung.test'));
+
+        $this->actingAs($warungA, 'warung');
+        $this->app['auth']->shouldUse('web');
+        $this->get('/auth/google/callback')
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($userB, 'web');
+        $this->assertGuest('warung');
     }
 
     public function test_email_lama_berhuruf_besar_tetap_bisa_login_google(): void

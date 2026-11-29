@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoginLog;
 use App\Models\Warung;
 use App\Services\OtpService;
+use App\Services\SeedMasterWarung;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -171,6 +172,11 @@ class WarungAuthController extends Controller
                 'nama' => 'Nama/telepon sudah dipakai.',
             ]);
         }
+
+        // Warung baru belum punya master data (satuan, kategori keuangan,
+        // metode bayar). Seed bawaan supaya form produk & QRIS langsung bisa
+        // dipakai — dilakukan sebelum login agar `warung_id` eksplisit.
+        app(SeedMasterWarung::class)->untuk($warung);
 
         // Penanda verifikasi sekali pakai: jangan sampai dipakai ulang untuk
         // pendaftaran berikutnya dalam sesi yang sama.

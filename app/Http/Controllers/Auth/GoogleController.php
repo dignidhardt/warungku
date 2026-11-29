@@ -78,6 +78,12 @@ class GoogleController extends Controller
             return $this->gagal('Email Google ini belum terdaftar. Hubungi admin warung.');
         }
 
+        // Sesi panel warung A menyaring query user (global scope `MilikWarung`
+        // ke warung A), sehingga user warung lain/tanpa warung tampak "belum
+        // terdaftar". Lepaskan dulu sesi panel; login Google tidak membutuhkan
+        // konteks warung.
+        $this->lepaskanSesiWarung($request);
+
         // Email warung bisa tersimpan dengan kapitalisasi lama, jadi cari
         // tanpa membedakan huruf besar/kecil lalu pastikan lagi dari kedua
         // sisi sebelum mengikat akun.
@@ -122,6 +128,21 @@ class GoogleController extends Controller
         // Tujuan yang sama seperti login biasa: URL yang tadi dicegat
         // middleware auth, atau /home bila tidak ada.
         return redirect()->intended(route('home'));
+    }
+
+    /**
+     * Keluarkan sesi panel warung yang mungkin aktif, lalu buang cache
+     * `currentWarung()` pada request ini.
+     */
+    private function lepaskanSesiWarung(Request $request): void
+    {
+        $guard = Auth::guard('warung');
+
+        if ($guard->check()) {
+            $guard->logout();
+        }
+
+        $request->attributes->remove('__warung_aktif');
     }
 
     /**

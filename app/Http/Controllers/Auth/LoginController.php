@@ -30,6 +30,12 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        // Sesi panel warung A menyaring query user (global scope `MilikWarung`
+        // ke warung A), sehingga user warung lain/tanpa warung tampak "tidak
+        // ditemukan" dan login gagal "kata sandi salah". Lepaskan dulu sesi
+        // panel; login /login memang tidak membutuhkan konteks warung.
+        $this->lepaskanSesiWarung($request);
+
         $this->cekBatasPercobaan($request);
 
         $identifier = trim($kredensial['identifier']);
@@ -61,6 +67,21 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /**
+     * Keluarkan sesi panel warung yang mungkin aktif, lalu buang cache
+     * `currentWarung()` pada request ini.
+     */
+    private function lepaskanSesiWarung(Request $request): void
+    {
+        $guard = Auth::guard('warung');
+
+        if ($guard->check()) {
+            $guard->logout();
+        }
+
+        $request->attributes->remove('__warung_aktif');
     }
 
     private function cekBatasPercobaan(Request $request): void

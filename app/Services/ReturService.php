@@ -103,6 +103,15 @@ class ReturService
                 'user_id' => $oleh?->id,
             ]);
 
+            // Baris item WAJIB ikut warung header: hook `MilikWarung` mengisi
+            // dari `currentWarung()` (bisa berbeda/tidak ada pada alur
+            // script), sedangkan nilai eksplisit di sini selalu sama dengan
+            // parent-nya.
+            $baris = array_map(
+                fn (array $item) => $item + ['warung_id' => $retur->warung_id],
+                $baris
+            );
+
             $retur->items()->createMany($baris);
 
             foreach ($kembaliKeStok as [$id, $qty]) {

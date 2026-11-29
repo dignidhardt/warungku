@@ -9,7 +9,9 @@ use App\Models\Stok;
 use App\Models\Supplier;
 use App\Models\Transaksi;
 use App\Models\User;
+use App\Models\PembelianItem;
 use App\Models\Warung;
+use App\Services\PembelianService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -279,5 +281,98 @@ class TenantScopingTest extends TestCase
         $dilihat = MetodeBayar::where('kode', 'tunai')->get();
 
         $this->assertSame([$metodeA->id], $dilihat->pluck('id')->all(), 'Pencarian by kode harus hanya melihat metode warung aktif.');
+    }
+
+    /**
+     * Login /login TIDAK boleh disaring oleh sesi panel warung yang kebetulan
+     * aktif: user warung LAIN harus tetap bisa masuk dan sesi panel warung
+     * lama ikut dibersihkan.
+     */
+    public function test_login_user_warung_lain_sukses_saat_panel_warung_aktif(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $userB = User::factory()->create([
+            'username' => 'kasir-b',
+            'warung_id' => $warungB->id,
+        ]);
+
+        $this->actingAs($warungA, 'warung');
+        // actingAs() memanggil shouldUse('warung') yang mengubah guard default
+        // sesi uji — perilaku produksi tetap guard web (dari config), jadi
+        // pulihkan supaya middleware/rute melihat kondisi browser nyata.
+        $this->app['auth']->shouldUse('web');
+
+        $this->post('/login', [
+            'identifier' => 'kasir-b',
+            'password' => 'password',
+        ])->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($userB, 'web');
+        $this->assertGuest('warung');
+    }
+
+    /**
+     * User tanpa warung (warung_id NULL) tetap bisa login saat panel warung
+     * aktif — global scope user sempat menyaringnya.
+     */
+    public function test_login_user_tanpa_warung_sukses_saat_panel_warung_aktif(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+
+        $tanpaWarung = User::factory()->create([
+            'username' => 'tanpa-warung',
+            'warung_id' => null,
+        ]);
+
+        $this->actingAs($warungA, 'warung');
+        $this->app['auth']->shouldUse('web');
+
+        $this->post('/login', [
+            'identifier' => 'tanpa-warung',
+            'password' => 'password',
+        ])->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($tanpaWarung, 'web');
+        $this->assertGuest('warung');
+    }
+
+    /**
+     * Item pembelian WAJIB sewarung dengan header-nya — service menempelkan
+     * `warung_id` header secara eksplisit ke tiap baris (menang atas hook
+     * `MilikWarung` yang membaca currentWarung()).
+     */
+    public function test_item_pembelian_sewarung_dengan_header(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $userA = User::factory()->create(['warung_id' => $warungA->id]);
+
+        $this->actingAs($userA);
+        $this->app['auth']->shouldUse('web');
+
+        $stok = Stok::create([
+            'barcode' => 'SC-1',
+            'nama_produk' => 'Gula Pasir',
+            'satuan' => 'kg',
+            'kategori' => 'Sembako',
+            'harga_beli' => 2000,
+            'harga_jual' => 5000,
+            'stok' => 10,
+            'stok_minimal' => 1,
+        ]);
+
+        $pembelian = app(PembelianService::class)->simpan(
+            [['id' => $stok->id, 'qty' => 2, 'harga_beli' => 2000]],
+            now()->toDateString(),
+            'uji scoping',
+            $userA,
+        );
+
+        $this->assertSame($warungA->id, $pembelian->warung_id);
+        $this->assertSame(
+            [$warungA->id],
+            PembelianItem::withoutGlobalScope('warung')->where('pembelian_id', $pembelian->id)->pluck('warung_id')->all()
+        );
     }
 }

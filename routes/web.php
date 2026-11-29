@@ -45,7 +45,7 @@ use Illuminate\Support\Facades\Route;
 | admin, karena di situ terlihat seluruh kondisi keuangan usaha.
 */
 
-Route::redirect('/', '/login');
+Route::redirect('/', '/warung/masuk');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');

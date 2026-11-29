@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
@@ -61,6 +62,15 @@ class GoogleController extends Controller
             return $this->gagal('Gagal memverifikasi akun Google. Coba lagi.');
         }
 
+        // Binding by email hanya aman bila email benar-benar milik pemilik
+        // akun Google tersebut. Tanpa cek ini, siapa pun bisa membuat akun
+        // Google dengan email orang lain dan mengambil alih akun warung.
+        $dataGoogle = (array) $akunGoogle->getRaw();
+
+        if (($dataGoogle['verified_email'] ?? false) !== true) {
+            return $this->gagal('Email Google belum terverifikasi. Gunakan akun Google yang sudah diverifikasi.');
+        }
+
         $email = mb_strtolower(trim((string) $akunGoogle->getEmail()));
         $googleId = trim((string) $akunGoogle->getId());
 
@@ -68,9 +78,14 @@ class GoogleController extends Controller
             return $this->gagal('Email Google ini belum terdaftar. Hubungi admin warung.');
         }
 
-        $user = User::query()->where('email', $email)->first();
+        // Email warung bisa tersimpan dengan kapitalisasi lama, jadi cari
+        // tanpa membedakan huruf besar/kecil lalu pastikan lagi dari kedua
+        // sisi sebelum mengikat akun.
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
 
-        if ($user === null) {
+        if ($user === null || mb_strtolower(trim((string) $user->email)) !== $email) {
             return $this->gagal('Email Google ini belum terdaftar. Hubungi admin warung.');
         }
 
@@ -90,8 +105,15 @@ class GoogleController extends Controller
         }
 
         if ($user->google_id === null) {
-            $user->google_id = $googleId;
-            $user->save();
+            try {
+                // `google_id` sengaja tidak fillable (hanya controller ini
+                // yang boleh mengubahnya), jadi pakai forceFill.
+                $user->forceFill(['google_id' => $googleId])->save();
+            } catch (QueryException) {
+                // Dua login bersamaan bisa lolos pengecekan di atas; unique
+                // index yang menangkapnya.
+                return $this->gagal('Akun Google ini sudah terikat ke pengguna lain.');
+            }
         }
 
         Auth::login($user);

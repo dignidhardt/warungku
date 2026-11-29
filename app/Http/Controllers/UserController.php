@@ -87,7 +87,16 @@ class UserController extends Controller
     {
         $sedangEdit = $user !== null;
 
-        return $request->validate([
+        // Email dinormalkan ke huruf kecil SEBELUM divalidasi: aturan unique
+        // lalu memeriksa nilai yang benar-benar akan disimpan, dan pencocokan
+        // dengan login Google (yang membandingkan lowercase dua sisi) sama.
+        if ($request->filled('email')) {
+            $request->merge([
+                'email' => mb_strtolower(trim((string) $request->input('email'))),
+            ]);
+        }
+
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => [
                 'required', 'string', 'max:50', 'alpha_dash',
@@ -114,5 +123,7 @@ class UserController extends Controller
             'username.alpha_dash' => 'Username hanya boleh huruf, angka, garis bawah, dan tanda hubung.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
+
+        return $data;
     }
 }

@@ -34,13 +34,16 @@ class User extends Authenticatable
      * kedua kolom diam-diam saat User::create(), sehingga user baru tersimpan
      * tanpa username (query gagal) atau selalu berperan kasir.
      *
+     * `google_id` sengaja TIDAK fillable: hanya GoogleController yang boleh
+     * mengikatnya, lewat forceFill(), supaya tidak bisa diisi dari input
+     * massal.
+     *
      * @var list<string>
      */
     protected $fillable = [
         'name',
         'username',
         'email',
-        'google_id',
         'password',
         'role',
     ];

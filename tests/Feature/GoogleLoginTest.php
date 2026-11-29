@@ -15,6 +15,7 @@ use Tests\TestCase;
  *
  * Yang dijaga:
  * - Binding by email: email Google cocok -> login + google_id tersimpan.
+ * - Email Google yang belum terverifikasi ditolak (cegah account takeover).
  * - Email tak terdaftar ditolak dengan pesan yang bisa dibaca pengguna
  *   (bukan halaman error 500).
  * - Akun Google yang sudah terikat ke user lain tidak boleh menimpa ikatan.
@@ -27,14 +28,30 @@ class GoogleLoginTest extends TestCase
     /**
      * Objek akun Google tiruan: hanya method yang dipakai controller.
      */
-    private function akunGoogle(string $id, ?string $email): object
+    private function akunGoogle(string $id, ?string $email, bool $terverifikasi = true): object
     {
         $akun = Mockery::mock();
         $akun->shouldReceive('getId')->andReturn($id);
         $akun->shouldReceive('getEmail')->andReturn($email);
         $akun->shouldReceive('getName')->andReturn('Nama Google');
+        $akun->shouldReceive('getRaw')->andReturn(['verified_email' => $terverifikasi]);
 
         return $akun;
+    }
+
+    /**
+     * `google_id` tidak fillable (hanya GoogleController yang boleh mengikat),
+     * jadi penyiapan data uji memakai forceFill.
+     */
+    private function buatUser(array $atribut = [], ?string $googleId = null): User
+    {
+        $user = User::factory()->create($atribut);
+
+        if ($googleId !== null) {
+            $user->forceFill(['google_id' => $googleId])->save();
+        }
+
+        return $user;
     }
 
     /**
@@ -98,9 +115,8 @@ class GoogleLoginTest extends TestCase
 
     public function test_email_cocok_login_dan_google_id_tersimpan(): void
     {
-        $user = User::factory()->create([
+        $user = $this->buatUser([
             'email' => 'budi@warung.test',
-            'google_id' => null,
             'role' => User::ROLE_ADMIN,
         ]);
 
@@ -115,11 +131,46 @@ class GoogleLoginTest extends TestCase
         $this->assertSame('google-123', $user->fresh()->google_id);
     }
 
+    public function test_email_lama_berhuruf_besar_tetap_bisa_login_google(): void
+    {
+        // Data lama bisa tersimpan dengan kapitalisasi campur; pencocokan
+        // harus tetap tidak membedakan huruf besar/kecil.
+        $user = $this->buatUser([
+            'email' => 'Budi@Warung.Test',
+        ]);
+
+        $this->tiruSocialite($this->akunGoogle('google-321', 'budi@warung.test'));
+
+        $this->get('/auth/google/callback')
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('google-321', $user->fresh()->google_id);
+    }
+
+    public function test_email_google_belum_terverifikasi_ditolak_dan_google_id_tidak_tersimpan(): void
+    {
+        $user = $this->buatUser([
+            'email' => 'target@warung.test',
+            'role' => User::ROLE_ADMIN,
+        ]);
+
+        $this->tiruSocialite($this->akunGoogle('google-tak-verif', 'target@warung.test', terverifikasi: false));
+
+        $response = $this->get('/auth/google/callback');
+
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors('identifier');
+        $this->assertGuest();
+        // Ikatan tidak boleh dibuat dari email yang belum dipastikan milik
+        // pemilik akun Google.
+        $this->assertNull($user->fresh()->google_id);
+    }
+
     public function test_login_google_menghormati_intended_url(): void
     {
-        User::factory()->create([
+        $this->buatUser([
             'email' => 'kasir@warung.test',
-            'google_id' => null,
             'role' => User::ROLE_KASIR,
         ]);
 
@@ -149,15 +200,13 @@ class GoogleLoginTest extends TestCase
     public function test_akun_google_yang_sudah_terikat_user_lain_ditolak(): void
     {
         // Akun Google 'google-555' sudah dipakai pemilik akun lain.
-        User::factory()->create([
+        $this->buatUser([
             'email' => 'lama@warung.test',
-            'google_id' => 'google-555',
-        ]);
+        ], 'google-555');
 
         // Email ini terdaftar, tetapi mengarah ke akun Google yang sama.
-        $userBaru = User::factory()->create([
+        $userBaru = $this->buatUser([
             'email' => 'baru@warung.test',
-            'google_id' => null,
         ]);
 
         $this->tiruSocialite($this->akunGoogle('google-555', 'baru@warung.test'));
@@ -172,10 +221,9 @@ class GoogleLoginTest extends TestCase
 
     public function test_user_yang_sudah_terikat_ke_google_lain_tidak_bisa_ditimpa(): void
     {
-        $user = User::factory()->create([
+        $user = $this->buatUser([
             'email' => 'tetap@warung.test',
-            'google_id' => 'google-asli',
-        ]);
+        ], 'google-asli');
 
         $this->tiruSocialite($this->akunGoogle('google-palsu', 'tetap@warung.test'));
 

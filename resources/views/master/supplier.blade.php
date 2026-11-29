@@ -49,7 +49,7 @@
                             <th>Telepon</th>
                             <th>Alamat</th>
                             <th class="tengah">Produk</th>
-                            <th class="tengah">Hapus</th>
+                            <th class="tengah">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -84,12 +84,68 @@
 
                                 <td class="tengah">{{ $item->produk_count }}</td>
                                 <td class="tengah">
-                                    <form action="{{ route('master.supplier.hapus', $item) }}" method="POST"
-                                          onsubmit="return confirm('Hapus pemasok {{ $item->nama }}?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="tombol-minus" aria-label="Hapus {{ $item->nama }}" title="Hapus">−</button>
-                                    </form>
+                                    @php
+                                        // Nomor E.164 hanya bisa disusun dari dua pola baku
+                                        // formatTelepon(): "+62-XXX-XXXX-XXXX" dan "0XXX-XXXX-XXXX".
+                                        // Pola lain (mis. panjang aneh) -> tombol WA disembunyikan.
+                                        $teleponBaku = $item->telepon ? formatTelepon($item->telepon) : '';
+                                        $digit = preg_replace('/\D+/', '', $teleponBaku);
+                                        $e164 = null;
+
+                                        if (str_starts_with($teleponBaku, '+62-')) {
+                                            $e164 = $digit;
+                                        } elseif (strlen($digit) === 12 && str_starts_with($digit, '0')) {
+                                            $e164 = '62'.substr($digit, 1);
+                                        }
+
+                                        $menipis = $produkMenipis[$item->id] ?? [];
+                                        $barisProduk = [];
+
+                                        foreach ($menipis as $produk) {
+                                            $barisProduk[] = '- '.$produk['nama_produk']
+                                                .' ('.$produk['stok'].' tersisa) — mohon siapkan ±'.$produk['qty'];
+                                        }
+
+                                        if ($barisProduk === []) {
+                                            $barisProduk[] = '(belum ada produk yang perlu direstock)';
+                                        }
+
+                                        $isiPesan = 'Assalamualaikum '.$item->nama.', saya dari '.config('app.name').".\n"
+                                            ."Saya ingin memesan ulang barang berikut:\n"
+                                            .implode("\n", $barisProduk)."\n"
+                                            .'Terima kasih.';
+
+                                        $tautanWa = $e164
+                                            ? 'https://wa.me/'.$e164.'?text='.rawurlencode($isiPesan)
+                                            : null;
+
+                                        $subjekEmail = 'Restock '.$item->nama;
+                                    @endphp
+
+                                    <div class="aksi-pemasok">
+                                        @if ($tautanWa)
+                                            <a href="{{ $tautanWa }}" target="_blank" rel="noopener"
+                                               class="tombol-ikon wa"
+                                               aria-label="Kirim WhatsApp ke {{ $item->nama }}"
+                                               title="Minta restok via WhatsApp">WA</a>
+                                        @endif
+
+                                        @if ($item->email)
+                                            <button type="button" class="tombol-ikon email"
+                                                    data-email="{{ $item->email }}"
+                                                    data-subjek="{{ $subjekEmail }}"
+                                                    data-isi="{{ $isiPesan }}"
+                                                    aria-label="Kirim email ke {{ $item->nama }}"
+                                                    title="Minta restok via Email">✉</button>
+                                        @endif
+
+                                        <form action="{{ route('master.supplier.hapus', $item) }}" method="POST"
+                                              onsubmit="return confirm('Hapus pemasok {{ $item->nama }}?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="tombol-minus" aria-label="Hapus {{ $item->nama }}" title="Hapus">−</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -156,6 +212,37 @@
 
         return body;
     }
+
+    /*
+     * Tombol Email: buka jendela compose Gmail. Bila popup diblokir
+     * (window.open mengembalikan null), jatuh ke aplikasi mail bawaan
+     * lewat `mailto:` supaya pemilik tetap bisa mengirim pesan.
+     */
+    document.querySelectorAll('.tabel-pemasok').forEach(function (tabel) {
+        tabel.addEventListener('click', function (e) {
+            const tombol = e.target.closest('.tombol-ikon.email');
+            if (!tombol) {
+                return;
+            }
+
+            const email = tombol.dataset.email;
+            const subjek = tombol.dataset.subjek || '';
+            const isi = tombol.dataset.isi || '';
+
+            const urlGmail = 'https://mail.google.com/mail/?view=cm&fs=1'
+                + '&to=' + encodeURIComponent(email)
+                + '&su=' + encodeURIComponent(subjek)
+                + '&body=' + encodeURIComponent(isi);
+
+            const jendela = window.open(urlGmail, '_blank', 'width=700,height=600');
+
+            if (!jendela) {
+                window.location = 'mailto:' + email
+                    + '?subject=' + encodeURIComponent(subjek)
+                    + '&body=' + encodeURIComponent(isi);
+            }
+        });
+    });
 
     /*
      * Klik pena: sel berubah menjadi input inline, fokus langsung ke sana.

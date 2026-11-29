@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Stok;
 use App\Models\Supplier;
 use App\Rules\EmailGmail;
 use Illuminate\Http\Request;
@@ -40,7 +41,49 @@ class SupplierController extends Controller
         return view('master.supplier', [
             'daftar' => $daftar,
             'cari' => $cari,
+            'produkMenipis' => $this->produkMenipisPerSupplier($daftar->pluck('id')->all()),
         ]);
+    }
+
+    /**
+     * Produk milik tiap pemasok yang stoknya sudah menyentuh ambang aman
+     * (`stok <= stok_minimal`), dikelompokkan per supplier_id.
+     *
+     * Dipakai tombol WhatsApp/Email di tabel pemasok untuk menyusun pesan
+     * permintaan restok. Qty saran dihitung di sini supaya view tinggal
+     * menampilkan: butuh mengisi ulang sampai ambang, lalu dikali dua
+     * sebagai pembulatan pesanan warung.
+     *
+     * @param  array<int, int>  $idSupplier
+     * @return array<int, array<int, array{nama_produk: string, stok: int, label_satuan: string, qty: int}>>
+     */
+    private function produkMenipisPerSupplier(array $idSupplier): array
+    {
+        if ($idSupplier === []) {
+            return [];
+        }
+
+        $hasil = [];
+
+        $produk = Stok::with('satuanRelasi')
+            ->whereIn('supplier_id', $idSupplier)
+            ->whereColumn('stok', '<=', 'stok_minimal')
+            ->orderBy('nama_produk')
+            ->get(['supplier_id', 'nama_produk', 'stok', 'stok_minimal', 'satuan', 'satuan_id']);
+
+        foreach ($produk as $item) {
+            $ambang = (int) $item->stok_minimal;
+            $stok = (int) $item->stok;
+
+            $hasil[$item->supplier_id][] = [
+                'nama_produk' => $item->nama_produk,
+                'stok' => $stok,
+                'label_satuan' => $item->nama_satuan,
+                'qty' => max(1, $ambang - $stok) * 2,
+            ];
+        }
+
+        return $hasil;
     }
 
     public function create()

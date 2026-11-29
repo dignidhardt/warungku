@@ -1560,3 +1560,47 @@ table.tabel tfoot td {
     box-shadow: 0 0 0 3px var(--tint);
     outline: none;
 }
+
+/* Kolom aksi pemasok: WA, Email, Hapus berdampingan. */
+.aksi-pemasok {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Tombol ikon kecil: teks/emoji, tanpa gambar/CDN. */
+.tombol-ikon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+}
+
+.tombol-ikon.wa {
+    background: #25d366;
+    border-color: #1ebe5b;
+    color: #fff;
+}
+
+.tombol-ikon.wa:hover {
+    background: #1ebe5b;
+    text-decoration: none;
+}
+
+.tombol-ikon.email {
+    background: #334155;
+    border-color: #1e293b;
+    color: #fff;
+}
+
+.tombol-ikon.email:hover { background: #1e293b; }

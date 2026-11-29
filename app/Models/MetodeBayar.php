@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 
 class MetodeBayar extends Model
 {
+    use MilikWarung;
+
     public const TIPE_TUNAI = 'tunai';
 
     public const TIPE_QRIS = 'qris';
@@ -13,6 +16,7 @@ class MetodeBayar extends Model
     protected $table = 'metode_bayars';
 
     protected $fillable = [
+        'warung_id',
         'nama',
         'kode',
         'tipe',

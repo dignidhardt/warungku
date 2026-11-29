@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StokMutasi extends Model
 {
+    use MilikWarung;
+
     public const JENIS_MASUK = 'masuk';
 
     public const JENIS_KELUAR = 'keluar';
@@ -16,6 +19,7 @@ class StokMutasi extends Model
     protected $table = 'stok_mutasis';
 
     protected $fillable = [
+        'warung_id',
         'stok_id',
         'jenis',
         'jumlah',

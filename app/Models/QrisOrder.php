@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class QrisOrder extends Model
 {
+    use MilikWarung;
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_PAID = 'paid';
@@ -30,6 +33,7 @@ class QrisOrder extends Model
     protected $table = 'qris_orders';
 
     protected $fillable = [
+        'warung_id',
         'nomor_draft',
         'metode_kode',
         'jumlah',

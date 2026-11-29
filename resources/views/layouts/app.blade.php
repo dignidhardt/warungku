@@ -31,6 +31,25 @@
 <div class="kerangka">
     <nav class="sidebar" id="sidebar">
         @php
+            // Nama warung aktif (tenant) di atas menu. Sumbernya sama dengan
+            // global scope data: sesi guard `warung` atau warung milik user
+            // yang sedang login. Tanpa warung, tampilkan peringatan supaya
+            // pengguna tidak bingung melihat daftar yang kosong.
+            $warungAktif = currentWarung();
+        @endphp
+
+        @if ($warungAktif !== null)
+            <div class="warung-aktif" title="Warung aktif">
+                <span class="label">Warung</span>
+                <strong>{{ $warungAktif->nama }}</strong>
+            </div>
+        @else
+            <div class="pesan galat warung-null" style="margin:8px;font-size:12px;">
+                Tidak terikat warung
+            </div>
+        @endif
+
+        @php
             // Menu utama berbeda per peran:
             // - Admin: Beranda, Kasir, Laporan (Laporan khusus admin).
             // - Kasir: Beranda, Kasir.

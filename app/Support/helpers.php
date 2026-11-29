@@ -120,6 +120,107 @@ if (! function_exists('formatTelepon')) {
     }
 }
 
+if (! function_exists('currentWarung')) {
+    /**
+     * Warung (tenant) yang sedang aktif, atau null bila tidak ada.
+     *
+     * Dipakai global scope `MilikWarung` sehingga SEMUA query data inti
+     * otomatis ter-scope ke warung ini tanpa mengubah satu per satu.
+     *
+     * Urutan sumber:
+     * 1. Sesi guard `warung` (login panel warung / laman Login User Warung).
+     * 2. `warung_id` user guard `web` yang sedang login — jalur `/login`
+     *    biasa tidak membuka sesi guard `warung`, tetapi user hasil backfill
+     *    sudah terikat ke "Warung Dev" (S3a), sehingga data dev tetap
+     *    terbaca.
+     * 3. CLI non-test (tinker/seed): "Warung Dev", supaya seed idempoten
+     *    terhadap baris yang sudah di-backfill. Test dan HTTP TIDAK memakai
+     *    jalur ini.
+     *
+     * Null berarti "tidak ada warung aktif" — global scope lalu hanya
+     * melihat baris `warung_id IS NULL` (lihat `MilikWarung`). Untuk user
+     * yang login tapi belum terikat warung, itu berarti daftar kosong.
+     *
+     * Penjaga rekursi: membaca user guard `web` memicu query `users`, yang
+     * global scopenya memanggil helper ini lagi. Selama resolusi berjalan,
+     * helper mengembalikan null sehingga query user tidak ikut ter-scope
+     * (autentikasi harus tetap menemukan akun).
+     *
+     * Hasil di-cache pada objek `Request` (bukan container/static): satu
+     * request selalu mendapat objek baru, sehingga login/logout berikutnya
+     * tidak memakai nilai basi walau proses PHP dipakai ulang (test client).
+     */
+    function currentWarung(): ?\App\Models\Warung
+    {
+        static $kedalaman = 0;
+
+        if ($kedalaman > 0) {
+            return null;
+        }
+
+        $request = app()->bound('request') ? request() : null;
+        $kunci = '__warung_aktif';
+
+        if ($request !== null && $request->attributes->has($kunci)) {
+            return $request->attributes->get($kunci);
+        }
+
+        $kedalaman++;
+
+        try {
+            $warung = warungAktifDariSesi();
+        } catch (\Throwable) {
+            // Guard belum terdaftar / container sangat awal — anggap tidak ada
+            // warung aktif daripada membuat halaman 500.
+            $warung = null;
+        } finally {
+            $kedalaman--;
+        }
+
+        if ($request !== null) {
+            $request->attributes->set($kunci, $warung);
+        }
+
+        return $warung;
+    }
+}
+
+if (! function_exists('warungAktifDariSesi')) {
+    /**
+     * Resolusi warung aktif dari sesi login (tanpa cache/penjaga rekursi).
+     *
+     * @internal dipakai `currentWarung()`.
+     */
+    function warungAktifDariSesi(): ?\App\Models\Warung
+    {
+        // CLI non-test (tinker/seed): jadikan "Warung Dev" warung aktif supaya
+        // baris baru ikut ter-backfill. Dicek LEBIH DULU, sebelum menyentuh
+        // guard: di console tidak ada session, sehingga membaca guard bisa
+        // melempar exception dan membuat data seed jatuh tanpa warung.
+        // Request HTTP berjalan di SAPI `cli-server` (bukan `cli`), jadi
+        // cabang ini tidak aktif untuk web.
+        if (app()->runningInConsole() && ! app()->environment('testing')) {
+            return \App\Models\Warung::query()->where('nama', 'Warung Dev')->first();
+        }
+
+        $panel = \Illuminate\Support\Facades\Auth::guard('warung')->user();
+
+        if ($panel !== null) {
+            return $panel;
+        }
+
+        $user = \Illuminate\Support\Facades\Auth::guard('web')->user();
+
+        if ($user !== null) {
+            return $user->warung_id !== null
+                ? \App\Models\Warung::query()->find($user->warung_id)
+                : null;
+        }
+
+        return null;
+    }
+}
+
 if (! function_exists('huruf_awal_besar')) {
     /**
      * "toko adi" -> "Toko Adi", "dus" -> "Dus", "botol" -> "Botol".

@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Pemasukan extends Model
 {
+    use MilikWarung;
+
     protected $table = 'pemasukans';
 
     protected $fillable = [
+        'warung_id',
         'kategori_id',
         'kategori',
         'tanggal',

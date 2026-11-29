@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReturItem extends Model
 {
+    use MilikWarung;
+
     protected $table = 'retur_items';
 
     protected $fillable = [
+        'warung_id',
         'retur_id',
         'stok_id',
         'nama_produk',

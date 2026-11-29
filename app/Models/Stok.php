@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,13 +10,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Stok extends Model
 {
-    use HasFactory;
+    use HasFactory, MilikWarung;
 
     public const SATUAN_PILIHAN = ['pcs', 'kg', 'gram', 'liter', 'ml', 'bungkus', 'botol', 'sachet'];
 
     protected $table = 'stok';
 
     protected $fillable = [
+        'warung_id',
         'barcode',
         'nama_produk',
         'satuan',

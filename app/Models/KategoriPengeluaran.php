@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -14,9 +15,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class KategoriPengeluaran extends Model
 {
+    use MilikWarung;
+
     protected $table = 'kategori_pengeluarans';
 
     protected $fillable = [
+        'warung_id',
         'nama',
         'adalah_prive',
     ];

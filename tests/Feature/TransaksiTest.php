@@ -205,7 +205,17 @@ class TransaksiTest extends TestCase
      */
     public function test_metode_nonaktif_ditolak_saat_ada_metode_aktif_lain(): void
     {
-        // Seed: tunai tetap aktif, transfer dinonaktifkan — tanpa INSERT duplikat.
+        // Fixture tanpa warung (warung_id NULL) adalah baris yang terlihat saat
+        // tidak ada warung aktif — sama seperti sisa test lain. Baris migrasi
+        // sudah di-backfill ke "Warung Dev" sehingga tidak ikut ter-scope di sini.
+        MetodeBayar::firstOrCreate(
+            ['kode' => 'tunai'],
+            ['nama' => 'Tunai', 'tipe' => MetodeBayar::TIPE_TUNAI, 'aktif' => true]
+        );
+        MetodeBayar::firstOrCreate(
+            ['kode' => 'transfer'],
+            ['nama' => 'Transfer', 'tipe' => MetodeBayar::TIPE_TUNAI, 'aktif' => false]
+        );
         MetodeBayar::where('kode', 'tunai')->update(['aktif' => true]);
         MetodeBayar::where('kode', 'transfer')->update(['aktif' => false]);
 

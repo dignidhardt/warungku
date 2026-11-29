@@ -1,0 +1,283 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Kategori;
+use App\Models\MetodeBayar;
+use App\Models\Satuan;
+use App\Models\Stok;
+use App\Models\Supplier;
+use App\Models\Transaksi;
+use App\Models\User;
+use App\Models\Warung;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * S3b — scoping data per warung.
+ *
+ * Yang dijaga:
+ * - Dua warung tidak bisa saling melihat data (daftar, find, URL langsung).
+ * - Create baru otomatis memakai warung aktif.
+ * - User tanpa warung melihat daftar kosong + banner "Tidak terikat warung".
+ * - Data legacy (warung_id NULL) tetap terbaca saat belum ada warung aktif,
+ *   sehingga test lama tidak ikut rusak.
+ */
+class TenantScopingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function buatWarung(string $nama, string $telepon): Warung
+    {
+        return Warung::create([
+            'nama' => $nama,
+            'telepon' => $telepon,
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+    }
+
+    private function buatUser(Warung $warung, string $username): User
+    {
+        return User::factory()->admin()->create([
+            'username' => $username,
+            'warung_id' => $warung->id,
+        ]);
+    }
+
+    /**
+     * Satu set master data + satu produk milik warung tertentu.
+     */
+    private function buatProduk(Warung $warung, string $kode): Stok
+    {
+        $kategori = Kategori::create([
+            'warung_id' => $warung->id,
+            'nama' => 'Kategori '.$kode,
+            'kode_barang' => $kode,
+        ]);
+
+        $supplier = Supplier::create([
+            'warung_id' => $warung->id,
+            'nama' => 'Pemasok '.$kode,
+            'kode' => 'SUP-'.$kode,
+        ]);
+
+        $satuan = Satuan::create([
+            'warung_id' => $warung->id,
+            'nama' => 'Satuan '.$kode,
+        ]);
+
+        return Stok::create([
+            'warung_id' => $warung->id,
+            'barcode' => 'BRG-'.$kode,
+            'nama_produk' => 'Produk '.$kode,
+            'satuan' => 'Satuan '.$kode,
+            'satuan_id' => $satuan->id,
+            'kategori' => 'Kategori '.$kode,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 10,
+            'stok_minimal' => 2,
+        ]);
+    }
+
+    private function buatTransaksi(Warung $warung, User $kasir, string $nomor): Transaksi
+    {
+        return Transaksi::create([
+            'warung_id' => $warung->id,
+            'user_id' => $kasir->id,
+            'nomor_transaksi' => $nomor,
+            'detail_produk' => [],
+            'diskon' => 0,
+            'grand_total' => 5000,
+            'bayar' => 5000,
+            'kembali' => 0,
+            'metode_bayar' => Transaksi::METODE_TUNAI,
+        ]);
+    }
+
+    public function test_user_warung_a_tidak_melihat_produk_warung_b(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $produkA = $this->buatProduk($warungA, 'AAA');
+        $this->buatProduk($warungB, 'BBB');
+
+        $userA = $this->buatUser($warungA, 'admin-a');
+
+        $response = $this->actingAs($userA)->get(route('stok.index'))->assertOk();
+
+        $response->assertSee($produkA->nama_produk);
+        $response->assertDontSee('Produk BBB');
+        $response->assertViewHas('produk', fn ($produk) => $produk->total() === 1);
+    }
+
+    public function test_akses_url_langsung_id_warung_lain_menghasilkan_404(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $this->buatProduk($warungA, 'AAA');
+        $produkB = $this->buatProduk($warungB, 'BBB');
+
+        $userA = $this->buatUser($warungA, 'admin-a');
+
+        $this->actingAs($userA)
+            ->get(route('stok.show', $produkB))
+            ->assertNotFound();
+    }
+
+    public function test_find_model_lintas_warung_mengembalikan_null(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $produkB = $this->buatProduk($warungB, 'BBB');
+        $userA = $this->buatUser($warungA, 'admin-a');
+
+        $this->actingAs($userA);
+
+        $this->assertNull(Stok::find($produkB->id));
+        $this->assertNotNull(Stok::withoutGlobalScope('warung')->find($produkB->id));
+    }
+
+    public function test_transaksi_warung_lain_tidak_muncul_di_riwayat(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $userA = $this->buatUser($warungA, 'admin-a');
+        $userB = $this->buatUser($warungB, 'admin-b');
+
+        $this->buatTransaksi($warungA, $userA, 'TRX-A-1');
+        $this->buatTransaksi($warungB, $userB, 'TRX-B-1');
+
+        $response = $this->actingAs($userA)
+            ->get(route('transaksi.riwayat'))
+            ->assertOk();
+
+        $response->assertSee('TRX-A-1');
+        $response->assertDontSee('TRX-B-1');
+    }
+
+    public function test_create_produk_otomatis_ber_warung_user_aktif(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $this->buatWarung('Warung B', '6282222222222');
+
+        $userA = $this->buatUser($warungA, 'admin-a');
+
+        $kategori = Kategori::create([
+            'warung_id' => $warungA->id,
+            'nama' => 'Kategori Baru',
+            'kode_barang' => 'NEW',
+        ]);
+        $supplier = Supplier::create([
+            'warung_id' => $warungA->id,
+            'nama' => 'Pemasok Baru',
+            'kode' => 'SUP-NEW',
+        ]);
+        $satuan = Satuan::create([
+            'warung_id' => $warungA->id,
+            'nama' => 'Satuan Baru',
+        ]);
+
+        $this->actingAs($userA)->post(route('stok.store'), [
+            'barcode' => 'BRG-BARU',
+            'nama_produk' => 'Produk Baru',
+            'satuan' => $satuan->id,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 0,
+            'stok_minimal' => 1,
+        ])->assertRedirect(route('stok.index'));
+
+        $produk = Stok::withoutGlobalScope('warung')
+            ->where('barcode', 'BRG-BARU')
+            ->firstOrFail();
+
+        $this->assertSame($warungA->id, (int) $produk->warung_id);
+    }
+
+    public function test_user_tanpa_warung_mendapat_banner_dan_daftar_kosong(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $this->buatProduk($warungA, 'AAA');
+
+        // Akun lama yang belum terikat warung (warung_id NULL).
+        $tanpaWarung = User::factory()->admin()->create([
+            'username' => 'tanpa-warung',
+            'warung_id' => null,
+        ]);
+
+        $response = $this->actingAs($tanpaWarung)->get(route('stok.index'))->assertOk();
+
+        $response->assertSee('Tidak terikat warung');
+        $response->assertDontSee('Produk AAA');
+        $response->assertViewHas('produk', fn ($produk) => $produk->total() === 0);
+    }
+
+    public function test_relasi_produk_ikut_ter_scope(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $produkA = $this->buatProduk($warungA, 'AAA');
+        $this->buatProduk($warungB, 'BBB');
+
+        $userA = $this->buatUser($warungA, 'admin-a');
+        $this->actingAs($userA);
+
+        $kategoriA = Kategori::findOrFail($produkA->kategori_id);
+
+        $this->assertSame(
+            [$produkA->id],
+            $kategoriA->produk()->pluck('id')->all(),
+            'Relasi kategori->produk harus hanya berisi produk warung aktif.'
+        );
+    }
+
+    /**
+     * Keunikan master data berlaku PER WARUNG, bukan global.
+     *
+     * Dua warung boleh sama-sama punya metode bayar bernama "Tunai" (dan kode
+     * yang sama) tanpa menabrak indeks unik. Pencarian by kode saat berada di
+     * warung A hanya mengembalikan metode milik A, tidak pernah milik B.
+     */
+    public function test_dua_warung_boleh_punya_metode_bayar_kode_sama(): void
+    {
+        $warungA = $this->buatWarung('Warung A', '6281111111111');
+        $warungB = $this->buatWarung('Warung B', '6282222222222');
+
+        $metodeA = MetodeBayar::create([
+            'warung_id' => $warungA->id,
+            'nama' => 'Tunai',
+            'kode' => 'tunai',
+            'tipe' => MetodeBayar::TIPE_TUNAI,
+            'aktif' => true,
+        ]);
+
+        $metodeB = MetodeBayar::create([
+            'warung_id' => $warungB->id,
+            'nama' => 'Tunai',
+            'kode' => 'tunai',
+            'tipe' => MetodeBayar::TIPE_TUNAI,
+            'aktif' => true,
+        ]);
+
+        $this->assertNotSame($metodeA->id, $metodeB->id);
+
+        $userA = $this->buatUser($warungA, 'admin-a');
+        $this->actingAs($userA);
+
+        $dilihat = MetodeBayar::where('kode', 'tunai')->get();
+
+        $this->assertSame([$metodeA->id], $dilihat->pluck('id')->all(), 'Pencarian by kode harus hanya melihat metode warung aktif.');
+    }
+}

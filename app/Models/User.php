@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -12,7 +12,18 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, MilikWarung, Notifiable;
+
+    /**
+     * Login user berjalan SEBELUM warung aktif (password di /login dan
+     * callback Google), jadi query autentikasi tidak boleh disaring
+     * `warung_id IS NULL`. Begitu warung aktif, global scope tetap
+     * menyaring daftar/detail user sesuai warungnya.
+     */
+    public static function scopeWarungSaatTanpaWarung(): bool
+    {
+        return false;
+    }
 
     public const ROLE_ADMIN = 'admin';
 
@@ -72,17 +83,6 @@ class User extends Authenticatable
     public function transaksis(): HasMany
     {
         return $this->hasMany(Transaksi::class);
-    }
-
-    /**
-     * Warung tempat user ini bernaung (fondasi multi-tenant S3a).
-     *
-     * Nullable: user hasil migrasi lama dilekatkan ke "Warung Dev", tetapi
-     * akun yang belum punya warung tidak boleh membuat halaman 500.
-     */
-    public function warung(): BelongsTo
-    {
-        return $this->belongsTo(Warung::class);
     }
 
     public function isAdmin(): bool

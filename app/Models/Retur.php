@@ -2,15 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Retur extends Model
 {
+    use MilikWarung;
+
     protected $table = 'returs';
 
     protected $fillable = [
+        'warung_id',
         'nomor_retur',
         'transaksi_id',
         'tanggal',

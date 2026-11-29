@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikWarung;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Transaksi extends Model
 {
-    use HasFactory;
+    use HasFactory, MilikWarung;
 
     public const METODE_TUNAI = 'tunai';
 
@@ -22,6 +23,7 @@ class Transaksi extends Model
     protected $table = 'transaksis';
 
     protected $fillable = [
+        'warung_id',
         'user_id',
         'tutup_buku_id',
         'nomor_transaksi',

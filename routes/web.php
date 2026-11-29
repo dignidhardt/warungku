@@ -62,6 +62,44 @@ Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
+// ---------- OTP WhatsApp (Fonnte) untuk form daftar warung S3a ----------
+// Publik (belum login): dipakai tombol "Verifikasi" di samping kolom
+// Telepon. Dibatasi 10 permintaan/menit per IP agar tidak jadi alat spam.
+// OTP TIDAK pernah dikembalikan di respons; mode dev menulisnya ke log.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/otp/kirim', function (\Illuminate\Http\Request $request, \App\Services\OtpService $otp) {
+        $data = $request->validate([
+            'telepon' => ['required', 'string', 'max:30'],
+            'konteks' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $hasil = $otp->kirim($data['telepon'], $data['konteks'] ?? 'daftar-warung');
+
+        return response()->json($hasil, $hasil['success'] ? 200 : 422);
+    })->name('otp.kirim');
+
+    Route::post('/otp/verifikasi', function (\Illuminate\Http\Request $request, \App\Services\OtpService $otp) {
+        $data = $request->validate([
+            'telepon' => ['required', 'string', 'max:30'],
+            'kode' => ['required', 'string', 'max:10'],
+            'konteks' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $sah = $otp->verifikasi(
+            $data['telepon'],
+            $data['kode'],
+            $data['konteks'] ?? 'daftar-warung'
+        );
+
+        return response()->json([
+            'success' => $sah,
+            'message' => $sah
+                ? 'Nomor berhasil diverifikasi.'
+                : 'Kode verifikasi salah atau sudah kedaluwarsa.',
+        ], $sah ? 200 : 422);
+    })->name('otp.verifikasi');
+});
+
 Route::middleware('auth')->group(function () {
 
     // ---------- Dashboard ----------

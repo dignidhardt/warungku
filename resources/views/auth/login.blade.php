@@ -48,6 +48,66 @@
             color: #475569;
         }
         .ingat input { width: 16px; height: 16px; }
+        .pemisah {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 20px 0 16px;
+            color: var(--abu);
+            font-size: 12px;
+        }
+        .pemisah::before,
+        .pemisah::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--garis);
+        }
+        .tombol-google {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            height: 44px;
+            border: 1px solid var(--garis);
+            border-radius: var(--radius-tombol);
+            background: #fff;
+            color: #1f2937;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background .15s, border-color .15s, box-shadow .15s;
+        }
+        .tombol-google:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+            text-decoration: none;
+        }
+        /* Ikon "G" memakai teks berwarna di dalam bulatan: tidak butuh
+           gambar maupun CDN, sehingga login tetap ringan dan offline-safe. */
+        .tombol-google .ikon-g {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 1px solid #e2e8f0;
+            background: #f1f5f9;
+            color: #4285f4;
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1;
+        }
+        .petunjuk-google {
+            margin-top: 12px;
+            text-align: center;
+            color: var(--abu);
+            font-size: 12px;
+            line-height: 1.5;
+        }
     </style>
 </head>
 <body>
@@ -94,6 +154,14 @@
 
             <button type="submit" class="tombol blok masuk">Masuk</button>
         </form>
+
+        <div class="pemisah">atau</div>
+
+        <a href="{{ route('auth.google') }}" class="tombol-google">
+            <span class="ikon-g" aria-hidden="true">G</span>
+            Login dengan Google
+        </a>
+        <p class="petunjuk-google">Login cepat pakai akun Google yang emailnya terdaftar.</p>
     </div>
 </body>
 </html>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeuanganController;
@@ -45,7 +46,17 @@ Route::redirect('/', '/login');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+
+    Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('auth.google');
 });
+
+// Callback Google sengaja di LUAR middleware guest: bila sesi pengguna
+// setengah jadi (mis. sudah login dari percobaan sebelumnya), middleware
+// guest akan memantulkannya ke /home sebelum callback sempat diproses,
+// sehingga login Google "tidak terjadi apa-apa". Controller sendiri yang
+// memutuskan akun mana yang dipakai.
+Route::get('/auth/google/callback', [GoogleController::class, 'handleCallback'])
+    ->name('auth.google.callback');
 
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth')

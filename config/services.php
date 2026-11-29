@@ -28,6 +28,22 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    /*
+    | Google OAuth (Socialite) — "Login dengan Google".
+    |
+    | Kredensial diisi pemilik lewat .env.docker (GOOGLE_CLIENT_ID /
+    | GOOGLE_CLIENT_SECRET). Redirect default menunjuk ke aplikasi dev
+    | (http://127.0.0.1:8010) dan HARUS sama persis dengan Authorized
+    | redirect URI yang didaftarkan di Google Console; bila berbeda Google
+    | menolak dengan "redirect_uri_mismatch". Di produksi cukup set
+    | GOOGLE_REDIRECT_URI=https://warungku.dignidhardt-node.com/auth/google/callback.
+    */
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', 'http://127.0.0.1:8010/auth/google/callback'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

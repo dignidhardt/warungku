@@ -6,62 +6,47 @@ use App\Services\OtpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
  * OTP WhatsApp (Fonnte) — S2.5.
  *
  * Semua panggilan jaringan memakai Http::fake; tidak ada request sungguhan ke
- * Fonnte. Token dibaca lewat env('FONNTE_TOKEN') di service, jadi test di sini
- * menyetel/mengosongkan env langsung dan memulihkannya di tearDown.
+ * Fonnte. Token dibaca lewat config('services.fonnte.token') di service, jadi
+ * test di sini menyetel/mengosongkan config dan memulihkannya di tearDown.
  */
 class OtpTest extends TestCase
 {
     use RefreshDatabase;
 
-    private ?string $tokenAsli = null;
+    private mixed $tokenAsli = null;
+
+    private string $envAsli = 'testing';
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->tokenAsli = $this->bacaToken();
-        $this->setToken(null);
+        // Simpan nilai config asli (bisa null) lalu kosongkan agar default
+        // mayoritas test berada di mode dev tanpa jaringan.
+        $this->tokenAsli = config('services.fonnte.token');
+        config(['services.fonnte.token' => null]);
+
+        $this->envAsli = (string) $this->app['env'];
     }
 
     protected function tearDown(): void
     {
-        $this->setToken($this->tokenAsli);
+        config(['services.fonnte.token' => $this->tokenAsli]);
+        $this->app['env'] = $this->envAsli;
 
         parent::tearDown();
     }
 
-    /**
-     * Baca token dari semua sumber yang dibaca Env (putenv, $_ENV, $_SERVER).
-     */
-    private function bacaToken(): ?string
-    {
-        foreach ([getenv('FONNTE_TOKEN'), $_ENV['FONNTE_TOKEN'] ?? null, $_SERVER['FONNTE_TOKEN'] ?? null] as $nilai) {
-            if (is_string($nilai) && $nilai !== '') {
-                return $nilai;
-            }
-        }
-
-        return null;
-    }
-
     private function setToken(?string $token): void
     {
-        if ($token === null || $token === '') {
-            putenv('FONNTE_TOKEN');
-            unset($_ENV['FONNTE_TOKEN'], $_SERVER['FONNTE_TOKEN']);
-
-            return;
-        }
-
-        putenv('FONNTE_TOKEN='.$token);
-        $_ENV['FONNTE_TOKEN'] = $token;
-        $_SERVER['FONNTE_TOKEN'] = $token;
+        config(['services.fonnte.token' => $token]);
     }
 
     /**
@@ -148,7 +133,7 @@ class OtpTest extends TestCase
 
         $this->assertTrue($pertama['success']);
         $this->assertFalse($kedua['success']);
-        $this->assertStringContainsString('Tunggu', $kedua['message']);
+        $this->assertStringContainsString('Coba lagi dalam', $kedua['message']);
         $this->assertSame(1, DB::table('otp_verifikasis')->count());
     }
 
@@ -247,6 +232,20 @@ class OtpTest extends TestCase
         $this->assertFalse($this->layanan()->verifikasi('081234567890', '123456'));
     }
 
+    public function test_kode_tidak_bisa_dipakai_ulang_setelah_verifikasi(): void
+    {
+        $this->setToken('token-uji');
+        $otp = null;
+        $this->fakeFonnte($otp);
+
+        $this->layanan()->kirim('081234567890');
+        $this->assertNotNull($otp);
+
+        $this->assertTrue($this->layanan()->verifikasi('081234567890', $otp));
+        // Replay dengan kode sama harus gagal (single-use).
+        $this->assertFalse($this->layanan()->verifikasi('081234567890', $otp));
+    }
+
     public function test_nomor_tidak_valid_ditolak(): void
     {
         $this->fakeFonnte();
@@ -257,6 +256,43 @@ class OtpTest extends TestCase
         $this->assertSame('Nomor tidak valid.', $hasil['message']);
         $this->assertSame(0, DB::table('otp_verifikasis')->count());
         Http::assertNothingSent();
+    }
+
+    public function test_varian_prefix_00_dan_aneh_ditolak(): void
+    {
+        $this->fakeFonnte();
+
+        foreach (['006281234567890', '00 62 812 3456 7890', '00123456789', 'aneh-xyz!'] as $nomor) {
+            $hasil = $this->layanan()->kirim($nomor);
+
+            $this->assertFalse($hasil['success'], "Nomor '{$nomor}' harus ditolak.");
+            $this->assertSame('Nomor tidak valid.', $hasil['message']);
+        }
+
+        $this->assertSame(0, DB::table('otp_verifikasis')->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_varian_e164_valid_dinormalisasi_ke_62(): void
+    {
+        $this->setToken('token-uji');
+        $this->fakeFonnte();
+
+        $kasus = [
+            '+62-812-3456-7890' => '6281234567890',
+            '0812 3456 7891' => '6281234567891',
+            '6281234567892' => '6281234567892',
+        ];
+
+        foreach ($kasus as $masukan => $harapan) {
+            $hasil = $this->layanan()->kirim($masukan);
+
+            $this->assertTrue($hasil['success'], "Nomor '{$masukan}' harus diterima.");
+            $this->assertSame(
+                $harapan,
+                DB::table('otp_verifikasis')->orderByDesc('id')->first()->tujuan
+            );
+        }
     }
 
     public function test_token_kosong_masuk_mode_dev_tanpa_memanggil_fonnte(): void
@@ -271,6 +307,46 @@ class OtpTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_produksi_tanpa_token_gagal_fast_tanpa_fallback_dev(): void
+    {
+        $this->setToken(null);
+        $this->app['env'] = 'production';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('FONNTE_TOKEN');
+
+        $this->layanan()->kirim('081234567890');
+    }
+
+    public function test_fonnte_status_false_gagal_rapi_dan_menyertakan_cooldown(): void
+    {
+        $this->setToken('token-uji');
+        $otp = null;
+        $this->fakeFonnte($otp, false);
+
+        $hasil = $this->layanan()->kirim('081234567890');
+
+        $this->assertFalse($hasil['success']);
+        $this->assertStringContainsString('Gagal mengirim kode verifikasi', $hasil['message']);
+        $this->assertStringContainsString('Coba lagi dalam', $hasil['message']);
+        // Baris tetap tersimpan sebelum pengiriman (riwayat untuk batas).
+        $this->assertSame(1, DB::table('otp_verifikasis')->count());
+    }
+
+    public function test_fonnte_exception_gagal_rapi(): void
+    {
+        $this->setToken('token-uji');
+        Http::fake(fn () => throw new RuntimeException('jaringan Fonnte mati'));
+
+        $hasil = $this->layanan()->kirim('081234567890');
+
+        $this->assertFalse($hasil['success']);
+        $this->assertStringContainsString('Gagal mengirim kode verifikasi', $hasil['message']);
+        // Detail exception tidak bocor ke pemanggil.
+        $this->assertStringNotContainsString('jaringan Fonnte mati', $hasil['message']);
+        $this->assertSame(1, DB::table('otp_verifikasis')->count());
+    }
+
     public function test_rute_kirim_tidak_membocorkan_otp(): void
     {
         $this->setToken('token-uji');
@@ -282,6 +358,39 @@ class OtpTest extends TestCase
         $response->assertOk()->assertJson(['success' => true]);
         $this->assertNotNull($otp);
         $this->assertStringNotContainsString($otp, $response->getContent(), 'OTP tidak boleh bocor di respons.');
+    }
+
+    public function test_rute_mengabaikan_konteks_dari_klien(): void
+    {
+        // Mode dev: tanpa jaringan.
+        $this->fakeFonnte();
+
+        // Konteks acak tidak boleh mengubah kunci cooldown/batas.
+        $this->postJson('/otp/kirim', ['telepon' => '081234567890', 'konteks' => 'acak-1'])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->postJson('/otp/kirim', ['telepon' => '081234567890', 'konteks' => 'acak-2'])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        $this->assertSame(1, DB::table('otp_verifikasis')->count());
+        $this->assertSame('daftar-warung', DB::table('otp_verifikasis')->first()->konteks);
+    }
+
+    public function test_rute_dibatasi_throttle_sepuluh_per_menit(): void
+    {
+        // Mode dev: tanpa jaringan; nomor berbeda supaya tiap kirim lolos
+        // cooldown dan yang membatasi murni throttle per IP.
+        $this->fakeFonnte();
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/otp/kirim', ['telepon' => '08123456789'.$i])
+                ->assertStatus(200);
+        }
+
+        $this->postJson('/otp/kirim', ['telepon' => '081234567899'])
+            ->assertStatus(429);
     }
 
     public function test_rute_verifikasi_benar_dan_salah(): void

@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * Layanan OTP WhatsApp lewat Fonnte (fondasi verifikasi nomor telepon
@@ -15,17 +18,30 @@ use Illuminate\Support\Facades\Log;
  * - Kode TIDAK pernah disimpan mentah; yang disimpan hanya hash SHA-256.
  * - Nomor selalu dinormalisasi ke E.164 (mis. 6281234567890) sebelum
  *   disimpan/dicari, supaya pembatasan per nomor konsisten.
+ * - Konteks OTP DIPAKSA konstanta server (KONTEKS_DAFTAR_WARUNG). Klien
+ *   tidak boleh memilih konteks: kalau boleh, penyerang bisa memakai konteks
+ *   acak untuk melewati cooldown/batas dan menjadikannya alat spam.
  * - Pengiriman dibatasi: cooldown 60 detik dan maksimal 3 kali per jam per
  *   nomor+konteks. Riwayat baris sengaja dipertahankan karena dipakai untuk
  *   menghitung batas tersebut; kode lama "digantikan" dengan cara
  *   mengekspirasi baris lama yang belum terverifikasi saat kode baru dibuat,
  *   dan verifikasi selalu membaca baris TERBARU.
- * - Bila FONNTE_TOKEN kosong, layanan masuk mode DEV: tidak memanggil
- *   Fonnte, kode ditulis ke log, dan pemanggil tetap menerima sukses supaya
- *   form bisa dites tanpa kredensial.
+ * - Alur cek-batas + simpan dibungkus Cache::lock per nomor agar dua request
+ *   bersamaan tidak sama-sama lolos cek (anti-TOCTOU) lalu kirim ganda.
+ * - Kode bersifat sekali pakai: baris yang sudah punya verified_at tidak
+ *   bisa diverifikasi ulang.
+ * - Token Fonnte dibaca lewat config('services.fonnte.token') (bukan env()
+ *   runtime) supaya tetap benar saat `config:cache` di produksi.
+ * - Mode DEV (tanpa token, kode ditulis ke log) HANYA boleh di environment
+ *   local/testing. Di produksi tanpa token, layanan gagal-fast dengan
+ *   RuntimeException — tidak pernah jatuh ke mode dev dan tidak pernah
+ *   menulis OTP ke log.
  */
 class OtpService
 {
+    /** Konteks tetap untuk form daftar warung (tidak bisa diubah klien). */
+    public const KONTEKS_DAFTAR_WARUNG = 'daftar-warung';
+
     /** Masa berlaku kode (menit). */
     public const BERLAKU_MENIT = 5;
 
@@ -43,91 +59,76 @@ class OtpService
     /**
      * Kirim OTP ke nomor tujuan.
      *
+     * Konteks tidak diterima dari pemanggil; selalu KONTEKS_DAFTAR_WARUNG.
+     *
      * @return array{success: bool, message: string}
+     *
+     * @throws RuntimeException bila di luar local/testing dan token kosong.
      */
-    public function kirim(string $tujuan, string $konteks = 'daftar-warung'): array
+    public function kirim(string $tujuan): array
     {
+        $token = trim((string) config('services.fonnte.token', ''));
+        $dev = $token === '';
+
+        // Fail-fast: produksi tanpa token TIDAK boleh fallback ke mode dev.
+        // Tanpa guard ini, `config:cache` yang mengosongkan env akan diam-diam
+        // mengaktifkan mode dev di produksi dan menulis OTP ke log.
+        if ($dev && ! app()->environment('local', 'testing')) {
+            throw new RuntimeException(
+                'FONNTE_TOKEN belum diset. Layanan OTP tidak dapat mengirim kode di environment ini.'
+            );
+        }
+
         $e164 = $this->normalisasi($tujuan);
 
         if ($e164 === null) {
             return ['success' => false, 'message' => 'Nomor tidak valid.'];
         }
 
-        // Cooldown: kirim terakhir < 60 detik lalu ditolak.
-        $terakhir = DB::table('otp_verifikasis')
-            ->where('tujuan', $e164)
-            ->where('konteks', $konteks)
-            ->orderByDesc('id')
-            ->first();
-
-        if ($terakhir !== null) {
-            // Selisih = sekarang - waktu kirim (positif bila sudah lewat).
-            $dibuat = Carbon::parse($terakhir->created_at);
-            $selisih = (int) $dibuat->diffInSeconds(now(), false);
-
-            if ($selisih < self::COOLDOWN_DETIK) {
-                return [
-                    'success' => false,
-                    'message' => 'Tunggu '.(self::COOLDOWN_DETIK - $selisih).' detik sebelum mengirim ulang.',
-                ];
-            }
+        try {
+            $hasil = Cache::lock("otp:kirim:{$e164}", 5)->block(
+                5,
+                fn (): array => $this->prosesKirim($e164)
+            );
+        } catch (LockTimeoutException) {
+            return ['success' => false, 'message' => 'Permintaan sedang diproses. Coba lagi.'];
         }
 
-        // Batas maksimal 3 kirim per jam untuk nomor+konteks yang sama.
-        $jumlahJamIni = DB::table('otp_verifikasis')
-            ->where('tujuan', $e164)
-            ->where('konteks', $konteks)
-            ->where('created_at', '>=', now()->subHour())
-            ->count();
-
-        if ($jumlahJamIni >= self::MAKS_PER_JAM) {
-            return [
-                'success' => false,
-                'message' => 'Batas '.self::MAKS_PER_JAM.' kali per jam tercapai. Coba lagi nanti.',
-            ];
+        if (! $hasil['berhasil']) {
+            return ['success' => false, 'message' => $hasil['pesan']];
         }
 
-        $otp = $this->kodeBaru();
+        $otp = $hasil['otp'];
 
-        // Kode lama untuk nomor+konteks ini sudah tidak berlaku: ekspirasi
-        // baris yang belum terverifikasi (riwayat tetap disimpan untuk
-        // penghitungan batas kirim).
-        DB::table('otp_verifikasis')
-            ->where('tujuan', $e164)
-            ->where('konteks', $konteks)
-            ->whereNull('verified_at')
-            ->update(['expires_at' => now()]);
-
-        DB::table('otp_verifikasis')->insert([
-            'tujuan' => $e164,
-            'kode_hash' => hash('sha256', $otp),
-            'konteks' => $konteks,
-            'verified_at' => null,
-            'expires_at' => now()->addMinutes(self::BERLAKU_MENIT),
-            'attempts' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $token = (string) env('FONNTE_TOKEN', '');
-
-        if (trim($token) === '') {
+        if ($dev) {
+            // Log::info OTP plaintext HANYA di mode dev; guard di atas membuat
+            // jalur ini mustahil tercapai di produksi.
             Log::info('OTP (mode dev) untuk '.$e164.': '.$otp);
 
             return ['success' => true, 'message' => '(mode dev) kode dikirim ke log'];
         }
 
-        return $this->kirimKeFonnte($token, $e164, $otp);
+        $respons = $this->kirimKeFonnte($token, $e164, $otp);
+
+        // Baris OTP sudah tersimpan sebelum pengiriman, jadi meski Fonnte
+        // gagal pengguna tetap terkena cooldown. Sampaikan sisanya secara
+        // eksplisit supaya tidak mengira bisa langsung coba lagi.
+        if (! $respons['success']) {
+            $respons['message'] .= ' Coba lagi dalam '.$this->sisaCooldown($e164).' detik.';
+        }
+
+        return $respons;
     }
 
     /**
-     * Verifikasi kode OTP untuk nomor+konteks.
+     * Verifikasi kode OTP untuk nomor.
      *
-     * Mengembalikan true hanya bila kode cocok, belum kedaluwarsa, dan sisa
-     * percobaan masih ada. Setiap kode yang salah menambah hitungan
-     * percobaan; setelah MAKS_PERCOBAAN, kode dianggap hangus.
+     * Mengembalikan true hanya bila kode cocok, belum kedaluwarsa, belum
+     * pernah terpakai (single-use), dan sisa percobaan masih ada. Setiap kode
+     * yang salah menambah hitungan percobaan; setelah MAKS_PERCOBAAN, kode
+     * dianggap hangus.
      */
-    public function verifikasi(string $tujuan, string $kode, string $konteks = 'daftar-warung'): bool
+    public function verifikasi(string $tujuan, string $kode): bool
     {
         $e164 = $this->normalisasi($tujuan);
 
@@ -137,11 +138,16 @@ class OtpService
 
         $baris = DB::table('otp_verifikasis')
             ->where('tujuan', $e164)
-            ->where('konteks', $konteks)
+            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
             ->orderByDesc('id')
             ->first();
 
         if ($baris === null) {
+            return false;
+        }
+
+        // Single-use: baris yang sudah terverifikasi tidak boleh dipakai lagi.
+        if ($baris->verified_at !== null) {
             return false;
         }
 
@@ -169,17 +175,111 @@ class OtpService
     }
 
     /**
+     * Cek batas + simpan baris OTP baru. Dijalankan di dalam Cache::lock per
+     * nomor supaya cek cooldown/batas dan insert tidak berlomba (TOCTOU).
+     *
+     * @return array{berhasil: bool, pesan?: string, otp?: string}
+     */
+    private function prosesKirim(string $e164): array
+    {
+        // Cooldown: kirim terakhir < 60 detik lalu ditolak.
+        $terakhir = DB::table('otp_verifikasis')
+            ->where('tujuan', $e164)
+            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($terakhir !== null) {
+            // Selisih = sekarang - waktu kirim (positif bila sudah lewat).
+            $dibuat = Carbon::parse($terakhir->created_at);
+            $selisih = (int) $dibuat->diffInSeconds(now(), false);
+
+            if ($selisih < self::COOLDOWN_DETIK) {
+                $sisa = self::COOLDOWN_DETIK - $selisih;
+
+                return ['berhasil' => false, 'pesan' => "Coba lagi dalam {$sisa} detik."];
+            }
+        }
+
+        // Batas maksimal 3 kirim per jam untuk nomor+konteks yang sama.
+        $jumlahJamIni = DB::table('otp_verifikasis')
+            ->where('tujuan', $e164)
+            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->where('created_at', '>=', now()->subHour())
+            ->count();
+
+        if ($jumlahJamIni >= self::MAKS_PER_JAM) {
+            return [
+                'berhasil' => false,
+                'pesan' => 'Batas '.self::MAKS_PER_JAM.' kali per jam tercapai. Coba lagi nanti.',
+            ];
+        }
+
+        $otp = $this->kodeBaru();
+
+        // Kode lama untuk nomor+konteks ini sudah tidak berlaku: ekspirasi
+        // baris yang belum terverifikasi (riwayat tetap disimpan untuk
+        // penghitungan batas kirim).
+        DB::table('otp_verifikasis')
+            ->where('tujuan', $e164)
+            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->whereNull('verified_at')
+            ->update(['expires_at' => now()]);
+
+        DB::table('otp_verifikasis')->insert([
+            'tujuan' => $e164,
+            'kode_hash' => hash('sha256', $otp),
+            'konteks' => self::KONTEKS_DAFTAR_WARUNG,
+            'verified_at' => null,
+            'expires_at' => now()->addMinutes(self::BERLAKU_MENIT),
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return ['berhasil' => true, 'otp' => $otp];
+    }
+
+    /**
+     * Sisa cooldown (detik) berdasarkan baris OTP terakhir untuk nomor.
+     * Dipakai hanya untuk pesan setelah kegagalan kirim.
+     */
+    private function sisaCooldown(string $e164): int
+    {
+        $terakhir = DB::table('otp_verifikasis')
+            ->where('tujuan', $e164)
+            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($terakhir === null) {
+            return self::COOLDOWN_DETIK;
+        }
+
+        $selisih = (int) Carbon::parse($terakhir->created_at)->diffInSeconds(now(), false);
+
+        return max(0, self::COOLDOWN_DETIK - $selisih);
+    }
+
+    /**
      * Normalisasi nomor ke E.164 Indonesia (hanya digit, diawali "62").
      *
-     * Aturan: `0` di depan -> `62`; `+62`/`62` -> tetap `62`. Hasil wajib
-     * cocok pola 62 diikuti 8–11 digit (total 10–13 digit). Selain itu
-     * dianggap tidak valid.
+     * Aturan: `0` di depan -> `62`; `+62`/`62` -> tetap `62`. Awalan `00`
+     * (format internasional) ditolak karena tidak didukung. Hasil wajib cocok
+     * pola 62 diikuti 8–11 digit (total 10–13 digit). Selain itu dianggap
+     * tidak valid.
      */
     private function normalisasi(string $tujuan): ?string
     {
         $digit = preg_replace('/\D+/', '', formatTelepon($tujuan));
 
         if ($digit === '') {
+            return null;
+        }
+
+        // `00…` adalah awalan nomor internasional (bukan lokal): tolak sebelum
+        // dikonversi, supaya tidak salah dibaca sebagai `0` lokal.
+        if (str_starts_with($digit, '00')) {
             return null;
         }
 
@@ -221,13 +321,13 @@ class OtpService
         } catch (\Throwable $e) {
             Log::warning('OTP: pengiriman Fonnte gagal (exception): '.$e->getMessage());
 
-            return ['success' => false, 'message' => 'Gagal mengirim kode verifikasi. Coba lagi nanti.'];
+            return ['success' => false, 'message' => 'Gagal mengirim kode verifikasi.'];
         }
 
         if (! $respon->successful() || $respon->json('status') !== true) {
             Log::warning('OTP: Fonnte menolak pengiriman (HTTP '.$respon->status().').');
 
-            return ['success' => false, 'message' => 'Gagal mengirim kode verifikasi. Coba lagi nanti.'];
+            return ['success' => false, 'message' => 'Gagal mengirim kode verifikasi.'];
         }
 
         return ['success' => true, 'message' => 'Kode verifikasi telah dikirim ke WhatsApp.'];

@@ -44,6 +44,18 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', 'http://127.0.0.1:8010/auth/google/callback'),
     ],
 
+    /*
+    | Fonnte (WhatsApp gateway) — OTP verifikasi nomor telepon.
+    |
+    | Dibaca lewat config('services.fonnte.token') di OtpService, bukan env()
+    | runtime, supaya nilainya tetap benar setelah `config:cache` di produksi.
+    | Token kosong HANYA mengaktifkan mode dev di local/testing; di produksi
+    | layanan gagal-fast (RuntimeException) alih-alih diam-diam memakai dev.
+    */
+    'fonnte' => [
+        'token' => env('FONNTE_TOKEN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

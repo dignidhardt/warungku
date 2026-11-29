@@ -66,14 +66,15 @@ Route::post('/logout', [LoginController::class, 'logout'])
 // Publik (belum login): dipakai tombol "Verifikasi" di samping kolom
 // Telepon. Dibatasi 10 permintaan/menit per IP agar tidak jadi alat spam.
 // OTP TIDAK pernah dikembalikan di respons; mode dev menulisnya ke log.
+// `konteks` TIDAK diterima dari klien: service memakai konstanta server
+// supaya cooldown/batas tidak bisa dilewati dengan konteks acak.
 Route::middleware('throttle:10,1')->group(function () {
     Route::post('/otp/kirim', function (\Illuminate\Http\Request $request, \App\Services\OtpService $otp) {
         $data = $request->validate([
             'telepon' => ['required', 'string', 'max:30'],
-            'konteks' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $hasil = $otp->kirim($data['telepon'], $data['konteks'] ?? 'daftar-warung');
+        $hasil = $otp->kirim($data['telepon']);
 
         return response()->json($hasil, $hasil['success'] ? 200 : 422);
     })->name('otp.kirim');
@@ -82,14 +83,9 @@ Route::middleware('throttle:10,1')->group(function () {
         $data = $request->validate([
             'telepon' => ['required', 'string', 'max:30'],
             'kode' => ['required', 'string', 'max:10'],
-            'konteks' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $sah = $otp->verifikasi(
-            $data['telepon'],
-            $data['kode'],
-            $data['konteks'] ?? 'daftar-warung'
-        );
+        $sah = $otp->verifikasi($data['telepon'], $data['kode']);
 
         return response()->json([
             'success' => $sah,

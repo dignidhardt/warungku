@@ -13,6 +13,7 @@
                 <h1>Halo, {{ auth('pengguna')->user()->nama }}</h1>
                 <p>Satu akun untuk semua warungmu.</p>
                 <div class="hero-landing-aksi">
+                    {{-- href placeholder: rute /warungku baru dibuat di sesi S4. --}}
                     <a href="{{ url('/warungku') }}" class="tombol-putih">Buka Warungku</a>
                 </div>
             @else

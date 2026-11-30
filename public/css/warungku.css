@@ -19,6 +19,9 @@
        --hijau diarahkan ke toska gelap: dipakai status sukses dan oleh
        skrip kasir untuk warna kembalian. */
     --merah: #dc3545;
+    /* Merah untuk TEKS: lebih pekat dari --merah supaya tetap ≥5:1 di atas
+       tint merah maupun putih. --merah tetap dipakai untuk latar/border. */
+    --merah-teks: #b91c1c;
     --hijau: var(--toska-gelap);
 
     /* Turunan netral yang dulu ditulis sebagai hex langsung di komponen:
@@ -54,6 +57,7 @@
     --latar-lembut-2: #253247;
 
     --merah: #F87171;
+    --merah-teks: #F87171;
     --hijau: #2DD4BF;
 
     --bayang: none;
@@ -204,7 +208,7 @@ a:hover { text-decoration: underline; }
     background: none;
     border: 0;
     border-left: 3px solid transparent;
-    color: var(--merah);
+    color: var(--merah-teks);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -440,7 +444,7 @@ a:hover { text-decoration: underline; }
     align-items: center;
     gap: 6px;
     font-size: 13px;
-    color: var(--merah);
+    color: var(--merah-teks);
     font-weight: 600;
     margin-bottom: 8px;
     cursor: pointer;
@@ -453,7 +457,7 @@ a:hover { text-decoration: underline; }
 
 .bidang .galat {
     font-size: 12px;
-    color: var(--merah);
+    color: var(--merah-teks);
     margin-top: 4px;
 }
 
@@ -522,8 +526,8 @@ table.tabel tfoot td {
 .lencana.hijau { background: var(--toska-gelap); color: #fff; }
 .lencana.biru { background: var(--toska); color: #fff; }
 .lencana.kuning { background: var(--latar-lembut-2); color: var(--label-tabel); }
-.lencana.merah { background: rgba(220, 53, 69, .18); color: var(--merah); }
-.lencana.abu { background: var(--latar-lembut-2); color: var(--abu); }
+.lencana.merah { background: rgba(220, 53, 69, .18); color: var(--merah-teks); }
+.lencana.abu { background: var(--latar-lembut-2); color: var(--label-tabel); }
 
 /* Pesan: sukses & info memakai tint toska; galat tetap merah. */
 .pesan {
@@ -536,7 +540,7 @@ table.tabel tfoot td {
 }
 
 .pesan.sukses { background: var(--tint); border-color: var(--toska); color: var(--toska-gelap); }
-.pesan.galat { background: rgba(220, 53, 69, .12); border-color: var(--merah); color: var(--merah); }
+.pesan.galat { background: rgba(220, 53, 69, .12); border-color: var(--merah); color: var(--merah-teks); }
 .pesan.info { background: var(--tint); border-color: var(--toska); color: var(--toska-gelap); }
 
 /* Filter bar */
@@ -631,7 +635,7 @@ table.tabel tfoot td {
    rugi / potongan = merah. */
 .tabel-laporan tr.tebal td { font-weight: 700; background: var(--latar-lembut); }
 .tabel-laporan tr.hijau td { color: var(--toska-gelap); }
-.tabel-laporan tr.merah td { color: var(--merah); }
+.tabel-laporan tr.merah td { color: var(--merah-teks); }
 
 .daftar-catatan {
     margin: 0;
@@ -646,7 +650,7 @@ table.tabel tfoot td {
    Kas pas/lebih = toska gelap; kas kurang = merah. */
 .selisih-pas { color: var(--toska-gelap); font-weight: 700; }
 .selisih-lebih { color: var(--toska-gelap); font-weight: 700; }
-.selisih-kurang { color: var(--merah); font-weight: 700; }
+.selisih-kurang { color: var(--merah-teks); font-weight: 700; }
 
 /* Baris barang yang bisa diretur / dibeli. */
 .baris-barang {
@@ -700,6 +704,28 @@ table.tabel tfoot td {
     .sidebar,
     .tanpa-cetak {
         display: none !important;
+    }
+
+    /* Cetak selalu terang: bila tema gelap aktif, variabel gelap ikut berlaku
+       dan teks #E5E7EB di atas putih tak terbaca. Reset variabelnya di sini
+       (bukan mengubah keputusan "print tetap terang"). */
+    :root[data-tema='gelap'] {
+        --teks: #111827;
+        --abu: #64748b;
+        --garis: #E2E8F0;
+        --latar: #fff;
+        --putih: #fff;
+        --latar-lembut: #f8fafc;
+        --latar-lembut-2: #f1f5f9;
+        --teks-lembut: #334155;
+        --label-tabel: #475569;
+        --garis-teguh: #cbd5e1;
+        --toska: #0D9D8D;
+        --toska-gelap: #0B7E72;
+        --tint: #E6F6F3;
+        --merah: #dc3545;
+        --merah-teks: #b91c1c;
+        --hijau: #0B7E72;
     }
 
     .isi { padding: 0; }
@@ -1072,7 +1098,7 @@ table.tabel tfoot td {
 .keranjang-baris-bawah .hapus-item {
     background: none;
     border: 0;
-    color: var(--merah);
+    color: var(--merah-teks);
     cursor: pointer;
     font-size: 18px;
     line-height: 1;
@@ -1165,7 +1191,7 @@ table.tabel tfoot td {
 
 .kembalian {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    color: var(--merah);
+    color: var(--merah-teks);
     font-weight: 700;
     font-size: 16px;
 }
@@ -1299,7 +1325,7 @@ table.tabel tfoot td {
     animation: qr-denyut 1.2s ease-in-out infinite;
 }
 
-.qr-status.gagal { color: var(--merah); }
+.qr-status.gagal { color: var(--merah-teks); }
 .qr-status.gagal .titik { background: var(--merah); animation: none; }
 
 @keyframes qr-denyut {
@@ -1314,7 +1340,7 @@ table.tabel tfoot td {
 }
 
 .qr-peringatan {
-    color: var(--merah);
+    color: var(--merah-teks);
     font-weight: 600;
 }
 
@@ -1439,7 +1465,7 @@ table.tabel tfoot td {
 }
 
 .nilai-selisih.cocok { color: var(--toska-gelap); }
-.nilai-selisih.beda { color: var(--merah); }
+.nilai-selisih.beda { color: var(--merah-teks); }
 
 .daftar-kode {
     display: flex;
@@ -1526,7 +1552,7 @@ table.tabel tfoot td {
 .pesan-notif.galat {
     background: rgba(220, 53, 69, .12);
     border-color: var(--merah);
-    color: var(--merah);
+    color: var(--merah-teks);
 }
 
 .tabel-inline .kolom-no {
@@ -2051,7 +2077,7 @@ body.halaman-auth {
 
 .akun-form { margin: 0; }
 
-.akun-keluar { color: var(--merah); font-weight: 600; }
+.akun-keluar { color: var(--merah-teks); font-weight: 600; }
 
 .akun-keluar:hover { background: rgba(220, 53, 69, .08); }
 

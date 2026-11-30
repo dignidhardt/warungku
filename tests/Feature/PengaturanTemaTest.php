@@ -108,6 +108,34 @@ class PengaturanTemaTest extends TestCase
         $this->get('/masuk')->assertOk()->assertSee('warungku-tema', false);
     }
 
+    public function test_skrip_tema_ada_di_semua_laman_theme_lain(): void
+    {
+        // Tamu: laman daftar pengguna + login lama.
+        $this->get('/daftar')->assertOk()->assertSee('warungku-tema', false);
+        $this->get('/login')->assertOk()->assertSee('warungku-tema', false);
+
+        // Pengguna login: laman Pengaturan.
+        $pengguna = $this->buatPengguna();
+        $this->actingAs($pengguna, 'pengguna')
+            ->get('/pengaturan')
+            ->assertOk()
+            ->assertSee('warungku-tema', false);
+
+        // Login user warung butuh sesi warung (pola sama WarungAuthTest).
+        $warung = Warung::create([
+            'nama' => 'Warung Tema',
+            'telepon' => $this->teleponUnik(),
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($warung, 'warung')
+            ->get('/warung/user/login')
+            ->assertOk()
+            ->assertSee('warungku-tema', false);
+    }
+
     // ---------- 5. Sapaan di Home saat login ----------
 
     public function test_home_menyapa_pengguna_saat_login(): void

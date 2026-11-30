@@ -98,9 +98,14 @@ class WarungkuController extends Controller
         $pengguna = Auth::guard('pengguna')->user();
 
         // Wajib punya baris pivot (peran apa pun) dan warung harus aktif.
-        // Tanpa itu guard `warung` TIDAK boleh diset.
-        if (! $pengguna->aksesWarung((int) $warung->getKey()) || ! $warung->aktif) {
+        // Tanpa itu guard `warung` TIDAK boleh diset. Pesan dibedakan:
+        // tanpa akses vs warung non-aktif (pemilik berhak tahu bedanya).
+        if (! $pengguna->aksesWarung((int) $warung->getKey())) {
             return back()->with('error', 'Kamu tidak punya akses ke warung ini.');
+        }
+
+        if (! $warung->aktif) {
+            return back()->with('error', 'Warung ini tidak aktif.');
         }
 
         app(SesiWarung::class)->masukSesi($request, $warung);
@@ -170,7 +175,9 @@ class WarungkuController extends Controller
                 $warung->getKey() => ['peran' => 'anggota'],
             ]);
         } catch (QueryException $e) {
-            if (($e->errorInfo[1] ?? null) != 23000) {
+            // getCode() = SQLSTATE ('23000' untuk duplikat); errorInfo[1] adalah
+            // kode DRIVER (MySQL 1062 / SQLite 19) — jangan dicampur.
+            if ((string) $e->getCode() !== '23000') {
                 throw $e;
             }
 

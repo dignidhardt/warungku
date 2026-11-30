@@ -16,9 +16,10 @@
     <header class="topbar-landing">
         <a href="{{ url('/') }}" class="brand-landing">Warungku</a>
 
-        {{-- Rute `/warungku` dan `/masuk` belum ada di S1; keduanya dibuat
-             di sesi berikutnya. Sengaja memakai url() (path) bukan route()
-             supaya layout ini berdiri sendiri tanpa error.
+        {{-- Rute `/masuk` & `/daftar` dibuat di S2: sengaja memakai url()
+             (path) supaya layout S1 berdiri sendiri tanpa error. `Warungku`
+             memakai route('warungku.index') karena rutenya sudah ada (S4) —
+             satu sumber kebenaran nama rute.
              Saat pengguna sudah login (guard `pengguna`), tautan Masuk berubah
              menjadi dropdown Akun: nama + UID, Pengaturan, dan Keluar. --}}
         <nav class="menu-tengah" aria-label="Menu utama">

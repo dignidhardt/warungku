@@ -320,7 +320,7 @@ class WarungkuTest extends TestCase
             ->post(route('warungku.pilih', $warung));
 
         $respons->assertRedirect(route('warungku.index'));
-        $respons->assertSessionHas('error', 'Kamu tidak punya akses ke warung ini.');
+        $respons->assertSessionHas('error', 'Warung ini tidak aktif.');
         $this->assertFalse(Auth::guard('warung')->check());
     }
 

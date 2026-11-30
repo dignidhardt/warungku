@@ -3,35 +3,39 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk Warung — {{ config('warungku.nama_toko') }}</title>
+    <title>Masuk — {{ config('warungku.nama_toko') }}</title>
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
 </head>
 <body class="halaman-auth">
     <div class="kotak-auth">
         <h1>{{ config('warungku.nama_toko') }}</h1>
-        <p class="sub">Masuk ke akun warung Anda</p>
+        <p class="sub">Masuk ke akun Anda</p>
 
         @if (session('error'))
             <div class="pesan galat">{{ session('error') }}</div>
+        @endif
+
+        @if (session('success'))
+            <div class="pesan sukses">{{ session('success') }}</div>
         @endif
 
         @if ($errors->any())
             <div class="pesan galat">{{ $errors->first() }}</div>
         @endif
 
-        <form action="{{ route('warung.masuk.attempt') }}" method="POST">
+        <form action="{{ route('pengguna.masuk.attempt') }}" method="POST">
             @csrf
 
             <div class="bidang">
-                <label for="nama">Nama Warung</label>
+                <label for="identifier">Telepon atau Email</label>
                 <input type="text"
-                       id="nama"
-                       name="nama"
-                       value="{{ old('nama') }}"
+                       id="identifier"
+                       name="identifier"
+                       value="{{ old('identifier') }}"
                        required
                        autofocus
-                       autocomplete="organization"
-                       placeholder="Warung Adi">
+                       autocomplete="username"
+                       placeholder="0812 3456 7890 / nama@contoh.com">
             </div>
 
             <div class="bidang">
@@ -50,14 +54,14 @@
         @if (filled(config('services.google.client_id')))
             <div class="pemisah">atau</div>
 
-            <a href="{{ route('warung.google') }}" class="tombol-google">
+            <a href="{{ route('pengguna.google') }}" class="tombol-google">
                 <span class="ikon-g" aria-hidden="true">G</span>
                 Login dengan Google
             </a>
         @endif
 
         <p class="tautan-bawah">
-            Belum punya warung? <a href="{{ route('warung.daftar') }}">Daftar di sini</a>
+            Belum punya akun? <a href="{{ route('pengguna.daftar') }}">Daftar di sini</a>
         </p>
     </div>
 </body>

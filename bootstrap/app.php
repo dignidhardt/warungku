@@ -38,7 +38,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 // Dikunci ke `ip()` (bukan signature default yang memakai id user bila sudah
 // login) supaya batasnya benar-benar per alamat, apa pun status sesinya.
 $app->booted(function () {
-    foreach (['login', 'warung-masuk', 'warung-user-login'] as $nama) {
+    foreach (['login', 'warung-masuk', 'warung-user-login', 'pengguna-masuk', 'pengguna-daftar'] as $nama) {
         RateLimiter::for($nama, fn ($request) => Limit::perMinute(30)->by($request->ip()));
     }
 });

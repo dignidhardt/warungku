@@ -52,9 +52,9 @@ class LandingTest extends TestCase
         $this->get('/')->assertOk()->assertSee('menu-tengah', false);
     }
 
-    public function test_halaman_login_warung_lama_masih_hidup(): void
+    public function test_rute_warung_masuk_lama_dialihkan_ke_masuk(): void
     {
-        // Rute lama tidak disentuh di sesi ini.
-        $this->get('/warung/masuk')->assertOk();
+        // Rute dialihkan ke laman masuk pengguna sejak sesi S2.
+        $this->get('/warung/masuk')->assertRedirect(route('pengguna.masuk'));
     }
 }

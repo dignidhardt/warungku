@@ -2,8 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Http\Controllers\Warung\Auth\WarungAuthController;
-use App\Models\Warung;
+use App\Http\Controllers\Pengguna\Auth\PenggunaAuthController;
+use App\Models\Pengguna;
 use Closure;
 use Illuminate\Http\Request;
 use Laravel\Socialite\Facades\Socialite;
@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Menangani callback Google untuk VERIFIKASI EMAIL saat daftar warung.
+ * Menangani callback Google untuk VERIFIKASI EMAIL saat daftar pengguna.
  *
  * Google Console hanya mengizinkan satu Authorized redirect URI, sehingga
  * callback verifikasi dan callback login berbagi rute
@@ -32,11 +32,11 @@ use Throwable;
  * mencocokkannya dengan hash_equals. State yang tidak cocok ditolak dan
  * dihapus, sehingga callback tidak bisa dipakai menanam email lintas browser.
  *
- * Login warung juga menumpang rute callback yang sama (`login-warung:`).
- * Begitu state-nya jelas milik alur login warung, middleware menyerahkan
- * request ke WarungAuthController::googleCallback yang mencocokkan marker
+ * Login pengguna juga menumpang rute callback yang sama (`login-pengguna:`).
+ * Begitu state-nya jelas milik alur login pengguna, middleware menyerahkan
+ * request ke PenggunaAuthController::googleCallback yang mencocokkan marker
  * acak di session sebelum login. Satu URI terdaftar di Google Console,
- * tiga alur: verifikasi email, login user, login warung.
+ * tiga alur: verifikasi email, login user, login pengguna.
  */
 class TanganiVerifikasiGoogle
 {
@@ -50,11 +50,11 @@ class TanganiVerifikasiGoogle
     {
         $state = (string) $request->input('state', '');
 
-        if (str_starts_with($state, WarungAuthController::GOOGLE_STATE_PREFIX)) {
-            // Intent login warung: controller warung yang mencocokkan marker
-            // sesi (hash_equals) lalu menghapusnya. Middleware tidak
+        if (str_starts_with($state, PenggunaAuthController::GOOGLE_STATE_PREFIX)) {
+            // Intent login pengguna: controller pengguna yang mencocokkan
+            // marker sesi (hash_equals) lalu menghapusnya. Middleware tidak
             // menghapus marker di sini supaya pemeriksaan tetap di controller.
-            return app(WarungAuthController::class)->googleCallback($request);
+            return app(PenggunaAuthController::class)->googleCallback($request);
         }
 
         if (! str_starts_with($state, self::STATE_PREFIX)) {
@@ -93,7 +93,7 @@ class TanganiVerifikasiGoogle
             return self::halamanPopup(null, 'Akun Google tidak memberikan email. Coba akun lain.');
         }
 
-        Warung::tandaiEmailTerverifikasi($email);
+        Pengguna::tandaiEmailTerverifikasi($email);
 
         return self::halamanPopup($email, null);
     }

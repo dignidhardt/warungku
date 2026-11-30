@@ -4,29 +4,38 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Daftar Warung — {{ config('warungku.nama_toko') }}</title>
+    <title>Daftar — {{ config('warungku.nama_toko') }}</title>
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
 </head>
 <body class="halaman-auth">
     <div class="kotak-auth kotak-auth-lebar">
         <h1>{{ config('warungku.nama_toko') }}</h1>
-        <p class="sub">Daftarkan warung baru</p>
+        <p class="sub">Daftar akun pengguna</p>
+
+        @if (session('error'))
+            <div class="pesan galat">{{ session('error') }}</div>
+        @endif
 
         @if ($errors->any())
             <div class="pesan galat">{{ $errors->first() }}</div>
         @endif
 
-        <form action="{{ route('warung.daftar.simpan') }}" method="POST" id="form-daftar">
+        {{-- URL endpoint ditempel di data-* agar skrip tidak perlu
+             menginterpolasi nilai Blade ke dalam string JS. --}}
+        <form action="{{ route('pengguna.daftar.simpan') }}" method="POST" id="form-daftar"
+              data-url-otp-kirim="{{ route('otp.kirim') }}"
+              data-url-otp-periksa="{{ route('pengguna.otp.periksa') }}"
+              data-url-verif-google="{{ route('warung.google.verifikasi') }}">
             @csrf
 
             <div class="bidang">
-                <label for="nama">Nama Warung</label>
+                <label for="nama">Nama</label>
                 <input type="text" id="nama" name="nama" value="{{ old('nama') }}"
-                       required autofocus autocomplete="organization" placeholder="Warung Adi">
+                       required autofocus autocomplete="name" placeholder="Nama lengkap">
             </div>
 
             <div class="bidang">
-                <label for="telepon">Nomor Telepon Warung (WhatsApp)</label>
+                <label for="telepon">Nomor Telepon (WhatsApp)</label>
                 <div class="baris-verifikasi">
                     <input type="tel" id="telepon" name="telepon" value="{{ old('telepon', $teleponTerverifikasi) }}"
                            required autocomplete="tel" placeholder="0812 3456 7890"
@@ -44,27 +53,27 @@
             </div>
 
             <div class="bidang">
-                <label for="email">Email Warung (boleh kosong)</label>
+                <label for="email">Email (boleh kosong)</label>
                 <div class="baris-verifikasi">
                     <input type="email" id="email" name="email" value="{{ old('email', $emailTerverifikasi) }}"
-                           @if ($emailTerverifikasi) readonly @endif autocomplete="email" placeholder="warung@contoh.com">
+                           @if ($emailTerverifikasi) readonly @endif autocomplete="email" placeholder="nama@contoh.com">
                     <button type="button" class="tombol kecil abu" id="tombol-verif-email"
                             @if ($emailTerverifikasi) hidden @endif>Verifikasi</button>
                 </div>
                 <span class="badge-verif" id="badge-email" @if (! $emailTerverifikasi) hidden @endif>&#10003; terverifikasi</span>
-                <div class="bantuan">Verifikasi email lewat akun Google agar ditandai terpercaya.</div>
+                <div class="bantuan">Verifikasi email lewat akun Google (opsional).</div>
             </div>
 
             <div class="baris-form">
                 <div class="bidang">
-                    <label for="password">Password</label>
+                    <label for="password">Kata Sandi</label>
                     <input type="password" id="password" name="password" required
                            autocomplete="new-password" placeholder="Minimal 8 karakter">
                 </div>
                 <div class="bidang">
-                    <label for="password_confirmation">Confirm Password</label>
+                    <label for="password_confirmation">Konfirmasi Kata Sandi</label>
                     <input type="password" id="password_confirmation" name="password_confirmation" required
-                           autocomplete="new-password" placeholder="Ulangi password">
+                           autocomplete="new-password" placeholder="Ulangi kata sandi">
                 </div>
             </div>
 
@@ -72,7 +81,7 @@
         </form>
 
         <p class="tautan-bawah">
-            Sudah punya warung? <a href="{{ route('warung.masuk') }}">Masuk di sini</a>
+            Sudah punya akun? <a href="{{ route('pengguna.masuk') }}">Masuk di sini</a>
         </p>
     </div>
 
@@ -80,7 +89,12 @@
     (function () {
         'use strict';
 
+        var form = document.getElementById('form-daftar');
         var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        var urlOtpKirim = form.dataset.urlOtpKirim;
+        var urlOtpPeriksa = form.dataset.urlOtpPeriksa;
+        var urlVerifGoogle = form.dataset.urlVerifGoogle;
+
         var inputTelepon = document.getElementById('telepon');
         var inputEmail = document.getElementById('email');
         var badgeTelepon = document.getElementById('badge-telepon');
@@ -109,8 +123,10 @@
         // --- OTP telepon ---
         tombolKirim.addEventListener('click', function () {
             pesanOtp.textContent = '';
-            kirimJson('{{ route('otp.kirim') }}', { telepon: inputTelepon.value })
+            kirimJson(urlOtpKirim, { telepon: inputTelepon.value })
                 .then(function (hasil) {
+                    // Pesan server memuat "Coba lagi dalam N detik." saat kena
+                    // cooldown — sama seperti versi lama.
                     pesanOtp.textContent = hasil.data.message || '';
                     if (hasil.ok) {
                         barisOtp.hidden = false;
@@ -122,7 +138,7 @@
 
         tombolPeriksa.addEventListener('click', function () {
             pesanOtp.textContent = '';
-            kirimJson('{{ route('warung.otp.periksa') }}', {
+            kirimJson(urlOtpPeriksa, {
                 telepon: inputTelepon.value,
                 kode: kodeOtp.value
             }).then(function (hasil) {
@@ -153,7 +169,7 @@
             var kiri = (window.screen.width - lebar) / 2;
             var atas = (window.screen.height - tinggi) / 2;
             jendelaPopup = window.open(
-                '{{ route('warung.google.verifikasi') }}',
+                urlVerifGoogle,
                 'verifikasi-google',
                 'width=' + lebar + ',height=' + tinggi + ',left=' + kiri + ',top=' + atas
             );

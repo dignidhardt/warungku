@@ -2285,3 +2285,60 @@ body.halaman-auth {
     flex-wrap: wrap;
     min-width: 0;
 }
+
+/* Pembungkus tiap warung: baris utama + (untuk pemilik) blok anggota di
+   bawahnya, dipisah garis tipis. */
+.item-warung-bungkus {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--garis);
+}
+
+.item-warung-bungkus:last-child { border-bottom: none; }
+
+.item-warung-bungkus .item-warung {
+    padding: 0;
+    border-bottom: none;
+}
+
+/* Blok anggota + undang (hanya pemilik). */
+.blok-anggota {
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: var(--latar-lembut);
+    border: 1px solid var(--garis);
+    border-radius: 12px;
+}
+
+.daftar-anggota {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-bottom: 10px;
+}
+
+.baris-anggota {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--teks-lembut);
+}
+
+.tombol-undang { margin-bottom: 2px; }
+
+/* Form undang: input UID + tombol sejajar. */
+.form-undang { margin-top: 12px; }
+
+.baris-undang {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Bidang UID tumbuh mengisi ruang; label & input tetap rapi. */
+.baris-undang .bidang { flex: 1 1 220px; margin-bottom: 0; }
+
+.baris-undang .tombol { flex-shrink: 0; height: 42px; }
+
+.form-undang .pesan { margin-top: 10px; margin-bottom: 0; }

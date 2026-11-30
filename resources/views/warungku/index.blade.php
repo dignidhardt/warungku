@@ -64,30 +64,86 @@
 
             <div class="daftar-warung">
                 @forelse ($warungs as $warung)
-                    <div class="item-warung">
-                        <div class="info-warung">
-                            <strong>{{ $warung->nama }}</strong>
-                            @if ($warung->pivot->peran === 'pemilik')
-                                <span class="lencana hijau">Pemilik</span>
-                            @else
-                                <span class="lencana abu">Anggota</span>
-                            @endif
-                            @unless ($warung->aktif)
-                                <span class="lencana merah">Non-aktif</span>
-                            @endunless
-                            <span class="kecil redup">{{ $jumlahAnggota[$warung->id] ?? 0 }} anggota</span>
+                    @php($pemilik = $warung->pivot->peran === 'pemilik')
+                    <div class="item-warung-bungkus">
+                        <div class="item-warung">
+                            <div class="info-warung">
+                                <strong>{{ $warung->nama }}</strong>
+                                @if ($pemilik)
+                                    <span class="lencana hijau">Pemilik</span>
+                                @else
+                                    <span class="lencana abu">Anggota</span>
+                                @endif
+                                @unless ($warung->aktif)
+                                    <span class="lencana merah">Non-aktif</span>
+                                @endunless
+                                <span class="kecil redup">{{ $jumlahAnggota[$warung->id] ?? 0 }} anggota</span>
+                            </div>
+
+                            {{-- Gerbang ke alur login lama: pilih warung lalu login user.
+                                 Warung non-aktif tetap tampil (pemilik perlu melihatnya)
+                                 tetapi tombolnya dimatikan agar tidak menuju kegagalan. --}}
+                            <form action="{{ route('warungku.pilih', $warung) }}" method="POST">
+                                @csrf
+                                <button type="submit"
+                                        class="tombol kecil"
+                                        @disabled(! $warung->aktif)
+                                        @unless ($warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @endunless>Buka Panel</button>
+                            </form>
                         </div>
 
-                        {{-- Gerbang ke alur login lama: pilih warung lalu login user.
-                             Warung non-aktif tetap tampil (pemilik perlu melihatnya)
-                             tetapi tombolnya dimatikan agar tidak menuju kegagalan. --}}
-                        <form action="{{ route('warungku.pilih', $warung) }}" method="POST">
-                            @csrf
-                            <button type="submit"
-                                    class="tombol kecil"
-                                    @disabled(! $warung->aktif)
-                                    @unless ($warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @endunless>Buka Panel</button>
-                        </form>
+                        {{-- Daftar anggota & form undang HANYA untuk pemilik.
+                             Anggota biasa tidak melihat daftar/form agar privasi
+                             antar-warung terjaga. --}}
+                        @if ($pemilik)
+                            <div class="blok-anggota">
+                                <div class="daftar-anggota">
+                                    @foreach ($anggotaWarung[$warung->id] ?? [] as $anggota)
+                                        <span class="baris-anggota">
+                                            {{ $anggota['nama'] }}
+                                            @if ($anggota['peran'] === 'pemilik')
+                                                <span class="lencana hijau">Pemilik</span>
+                                            @else
+                                                <span class="lencana abu">Anggota</span>
+                                            @endif
+                                        </span>
+                                    @endforeach
+                                </div>
+
+                                <button type="button"
+                                        class="tombol kecil abu tombol-undang"
+                                        data-undang-toggle="{{ $warung->id }}"
+                                        aria-expanded="false"
+                                        aria-controls="form-undang-{{ $warung->id }}">Undang Anggota</button>
+
+                                <div class="form-undang"
+                                     id="form-undang-{{ $warung->id }}"
+                                     @if (! $errors->has('uid')) hidden @endif>
+                                    <form action="{{ route('warungku.undang', $warung) }}"
+                                          method="POST" class="baris-undang">
+                                        @csrf
+
+                                        <div class="bidang">
+                                            <label for="uid-{{ $warung->id }}">Kode UID</label>
+                                            <input type="text"
+                                                   id="uid-{{ $warung->id }}"
+                                                   class="input-uid"
+                                                   name="uid"
+                                                   required
+                                                   maxlength="12"
+                                                   value="{{ old('uid') }}"
+                                                   placeholder="Kode UID pengguna, mis. AB2C9DXK">
+                                        </div>
+
+                                        <button type="submit" class="tombol kecil">Undang</button>
+                                    </form>
+
+                                    @if ($errors->has('uid'))
+                                        <div class="pesan galat">{{ $errors->first('uid') }}</div>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 @empty
                     <div class="kosong">
@@ -123,6 +179,32 @@
                 atur(false);
             });
         }
+    })();
+    </script>
+
+    {{-- Toggle form undang per warung (pemilik). IIFE terpisah supaya tetap
+         jalan walau form buat warung tidak dirender. --}}
+    <script>
+    (function () {
+        'use strict';
+
+        var tombolUndang = document.querySelectorAll('[data-undang-toggle]');
+
+        Array.prototype.forEach.call(tombolUndang, function (tombol) {
+            var form = document.getElementById('form-undang-' + tombol.getAttribute('data-undang-toggle'));
+            if (!form) return;
+
+            tombol.addEventListener('click', function () {
+                var akanBuka = form.hidden;
+                form.hidden = !akanBuka;
+                tombol.setAttribute('aria-expanded', akanBuka ? 'true' : 'false');
+
+                if (akanBuka) {
+                    var input = form.querySelector('.input-uid');
+                    if (input) input.focus();
+                }
+            });
+        });
     })();
     </script>
 @endsection

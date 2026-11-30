@@ -61,7 +61,7 @@
         }
         .struk .batal {
             border: 2px solid #dc3545;
-            color: #dc3545;
+            color: var(--merah-teks);
             text-align: center;
             font-weight: 700;
             padding: 6px;

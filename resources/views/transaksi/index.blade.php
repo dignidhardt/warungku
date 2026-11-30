@@ -1181,7 +1181,7 @@
         const selisih = bayar - nilaiTotal;
 
         elKembalian.textContent = rupiah(selisih > 0 ? selisih : 0);
-        elKembalian.style.color = (bayar > 0 && selisih < 0) ? 'var(--merah)' : 'var(--hijau)';
+        elKembalian.style.color = (bayar > 0 && selisih < 0) ? 'var(--merah-teks)' : 'var(--hijau)';
         elBayarHidden.value = bayar;
     }
 

@@ -246,7 +246,7 @@
             event.preventDefault();
             inputAlasan.focus();
             bantuanAlasan.textContent = 'Alasan selisih wajib diisi karena uang tidak cocok.';
-            bantuanAlasan.style.color = 'var(--merah)';
+            bantuanAlasan.style.color = 'var(--merah-teks)';
             return;
         }
 

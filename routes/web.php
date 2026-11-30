@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeuanganController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PembelianController;
@@ -45,7 +46,10 @@ use Illuminate\Support\Facades\Route;
 | admin, karena di situ terlihat seluruh kondisi keuangan usaha.
 */
 
-Route::redirect('/', '/warung/masuk');
+// Landing publik: halaman pertama sebelum pengguna masuk ke panel. Menggantikan
+// redirect lama ke laman Warung. Selalu didaftarkan paling atas agar tidak
+// tertimpa rute lain.
+Route::get('/', [LandingController::class, 'home'])->name('landing.home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');

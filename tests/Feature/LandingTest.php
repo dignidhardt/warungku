@@ -1,0 +1,60 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Landing shell publik (Sesi S1): root `/` kini merender halaman landing,
+ * bukan lagi redirect ke laman Warung. Yang diuji hanya struktur yang
+ * dijanjikan sesi ini (top-bar + hero); isi lanjutan menyusul di S2/S4.
+ */
+class LandingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_landing_tampil_dengan_brand_menu_dan_lonceng(): void
+    {
+        $respons = $this->get('/');
+
+        $respons->assertOk();
+
+        // Brand + menu tengah.
+        $respons->assertSee('Warungku', false);
+        $respons->assertSee('Home', false);
+        $respons->assertSee('Masuk', false);
+
+        // Hero: CTA Masuk & Daftar.
+        $respons->assertSee('Daftar', false);
+
+        // Lonceng placeholder (aria-label) beserta teks kosongnya.
+        $respons->assertSee('Notifikasi', false);
+        $respons->assertSee('Belum ada notifikasi', false);
+
+        // Tautan path yang dipakai top-bar/hero (rute menyusul di S2/S4).
+        $respons->assertSee('/masuk', false);
+        $respons->assertSee('/warungku', false);
+    }
+
+    public function test_root_tidak_lagi_redirect_ke_laman_warung(): void
+    {
+        $respons = $this->get('/');
+
+        $respons->assertStatus(200);
+        $respons->assertSee('Satu akun untuk semua warungmu.', false);
+    }
+
+    public function test_topbar_memakai_class_menu_tengah(): void
+    {
+        // Center-aligned dicek lewat CSS; di sisi HTML cukup pastikan class
+        // menu-tengah ada sehingga aturan CSS itu menempel.
+        $this->get('/')->assertOk()->assertSee('menu-tengah', false);
+    }
+
+    public function test_halaman_login_warung_lama_masih_hidup(): void
+    {
+        // Rute lama tidak disentuh di sesi ini.
+        $this->get('/warung/masuk')->assertOk();
+    }
+}

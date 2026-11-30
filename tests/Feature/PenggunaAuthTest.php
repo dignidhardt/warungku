@@ -272,6 +272,35 @@ class PenggunaAuthTest extends TestCase
         $this->assertGuest('pengguna');
     }
 
+    public function test_kuota_masuk_dihitung_per_bentuk_e164_bukan_format_telepon_mentah(): void
+    {
+        // Dimensi yang benar-benar berubah oleh fix kunci throttle: FORMAT
+        // telepon. '0812-…' (mentah, berstrip) dan '+62 812 …' ternormalisasi
+        // ke E.164 yang sama → satu kuota. Pada kunci mentah (baseline), kedua
+        // bentuk menghasilkan kunci berbeda sehingga test ini GAGAL — ia
+        // sengaja mengunci regresi jalur telepon, bukan jalur email.
+        $this->buatPengguna(['telepon' => '6281234500010']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/masuk', [
+                'identifier' => '0812-3450-0010',
+                'password' => 'sandi-salah',
+            ])->assertSessionHasErrors('identifier');
+        }
+
+        $response = $this->post('/masuk', [
+            'identifier' => '+62 812 3450 0010',
+            'password' => 'sandi-salah',
+        ]);
+
+        $response->assertSessionHasErrors('identifier');
+        $response->assertSessionHas('errors', function ($errors) {
+            return str_starts_with((string) $errors->first('identifier'), 'Terlalu banyak percobaan');
+        });
+
+        $this->assertGuest('pengguna');
+    }
+
     // ---------- 3. Rute lama dialihkan ----------
 
     public function test_rute_lama_dialihkan_ke_laman_pengguna(): void

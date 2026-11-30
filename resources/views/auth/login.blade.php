@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Masuk — {{ config('warungku.nama_toko') }}</title>
+    @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
     <style>
         body {
@@ -17,14 +18,14 @@
         .kotak-login {
             width: 100%;
             max-width: 400px;
-            background: #fff;
+            background: var(--putih);
             padding: 36px 32px;
             border-radius: 14px;
             box-shadow: 0 18px 40px rgba(0, 0, 0, .25);
         }
         .kotak-login h1 {
             font-size: 21px;
-            color: #0f172a;
+            color: var(--teks);
             text-align: center;
             margin-bottom: 4px;
         }
@@ -45,7 +46,7 @@
             gap: 8px;
             margin-bottom: 18px;
             font-size: 13px;
-            color: #475569;
+            color: var(--label-tabel);
         }
         .ingat input { width: 16px; height: 16px; }
         .pemisah {
@@ -72,16 +73,16 @@
             height: 44px;
             border: 1px solid var(--garis);
             border-radius: var(--radius-tombol);
-            background: #fff;
-            color: #1f2937;
+            background: var(--putih);
+            color: var(--teks);
             font-size: 14px;
             font-weight: 600;
             text-decoration: none;
             transition: background .15s, border-color .15s, box-shadow .15s;
         }
         .tombol-google:hover {
-            background: #f8fafc;
-            border-color: #cbd5e1;
+            background: var(--latar);
+            border-color: var(--garis-teguh);
             box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
             text-decoration: none;
         }
@@ -94,8 +95,8 @@
             width: 24px;
             height: 24px;
             border-radius: 50%;
-            border: 1px solid #e2e8f0;
-            background: #f1f5f9;
+            border: 1px solid var(--garis);
+            background: var(--latar-lembut-2);
             color: #4285f4;
             font-size: 15px;
             font-weight: 800;

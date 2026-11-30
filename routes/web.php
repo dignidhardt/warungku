@@ -9,6 +9,7 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\Pengguna\Auth\PenggunaAuthController;
+use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\QrisController;
 use App\Http\Controllers\StokController;
 use App\Http\Controllers\SupplierController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Warung\Auth\GoogleVerifikasiController;
 use App\Http\Controllers\Warung\Auth\WarungAuthController;
+use App\Http\Middleware\EnsurePengguna;
 use App\Http\Middleware\EnsureUserIsAdminOrKasir;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\IsAdminOrGudang;
@@ -120,6 +122,14 @@ Route::middleware(RedirectIfPengguna::class)->group(function () {
 // Keluar total (pengguna + warung + web) — satu tombol sesuai keputusan
 // pemilik. Sengaja TANPA middleware auth: logout harus selalu bisa dilakukan.
 Route::post('/keluar', [PenggunaAuthController::class, 'keluar'])->name('pengguna.keluar');
+
+// ---------- Pengaturan akun pengguna (S3) ----------
+// Laman sendiri untuk toggle tema dan info akun. Tamu diarahkan ke /masuk
+// lewat EnsurePengguna (bukan middleware `auth` bawaan yang menuju /login).
+// Rute /warungku (sesi S4) memakai middleware yang sama.
+Route::get('/pengaturan', [PengaturanController::class, 'show'])
+    ->middleware(EnsurePengguna::class)
+    ->name('pengaturan.show');
 
 // ---------- Warung (multi-tenant S3a) ----------
 // Pendaftaran/login akun warung DITUTUP sejak S2: akun platform kini memakai

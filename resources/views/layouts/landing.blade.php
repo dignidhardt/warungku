@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('judul', config('warungku.nama_toko'))</title>
+    @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
     @stack('gaya')
 </head>
@@ -17,14 +18,45 @@
 
         {{-- Rute `/warungku` dan `/masuk` belum ada di S1; keduanya dibuat
              di sesi berikutnya. Sengaja memakai url() (path) bukan route()
-             supaya layout ini berdiri sendiri tanpa error. --}}
+             supaya layout ini berdiri sendiri tanpa error.
+             Saat pengguna sudah login (guard `pengguna`), tautan Masuk berubah
+             menjadi dropdown Akun: nama + UID, Pengaturan, dan Keluar. --}}
         <nav class="menu-tengah" aria-label="Menu utama">
             <a href="{{ url('/') }}"
                class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
             <a href="{{ url('/warungku') }}"
                class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
-            <a href="{{ url('/masuk') }}"
-               class="{{ ($aktif ?? '') === 'masuk' ? 'aktif' : '' }}">Masuk</a>
+
+            @if (auth('pengguna')->check())
+                @php
+                    $penggunaLanding = auth('pengguna')->user();
+                    $namaSingkat = explode(' ', trim((string) $penggunaLanding->nama))[0];
+                @endphp
+                <div class="akun-wrap">
+                    <button type="button"
+                            class="akun-btn {{ ($aktif ?? '') === 'pengaturan' ? 'aktif' : '' }}"
+                            id="akun-btn"
+                            aria-haspopup="true"
+                            aria-expanded="false"
+                            aria-controls="akun-menu">
+                        Akun <span class="akun-nama">{{ $namaSingkat }}</span>
+                    </button>
+                    <div class="akun-menu" id="akun-menu" hidden>
+                        <div class="akun-kepala">
+                            <strong>{{ $penggunaLanding->nama }}</strong>
+                            <span class="akun-uid">UID: {{ $penggunaLanding->uid }}</span>
+                        </div>
+                        <a href="{{ url('/pengaturan') }}" class="akun-item">Pengaturan</a>
+                        <form action="{{ url('/keluar') }}" method="POST" class="akun-form">
+                            @csrf
+                            <button type="submit" class="akun-item akun-keluar">Keluar</button>
+                        </form>
+                    </div>
+                </div>
+            @else
+                <a href="{{ url('/masuk') }}"
+                   class="{{ ($aktif ?? '') === 'masuk' ? 'aktif' : '' }}">Masuk</a>
+            @endif
         </nav>
 
         <div class="lonceng-wrap">
@@ -49,6 +81,41 @@
     </header>
 
     @yield('konten')
+
+    @if (auth('pengguna')->check())
+        {{-- Dropdown Akun: klik tombol membuka/menutup, klik di luar menutup.
+             Hanya dirender saat login (tidak ada tombol Akun bagi tamu).
+             Pola sama dengan dropdown lonceng di bawah. --}}
+        <script>
+            (function () {
+                var btn = document.getElementById('akun-btn');
+                var menu = document.getElementById('akun-menu');
+                if (!btn || !menu) return;
+
+                function tutup() {
+                    menu.hidden = true;
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var akanBuka = menu.hidden;
+                    menu.hidden = !akanBuka;
+                    btn.setAttribute('aria-expanded', akanBuka ? 'true' : 'false');
+                });
+
+                menu.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                });
+
+                document.addEventListener('click', tutup);
+
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') tutup();
+                });
+            })();
+        </script>
+    @endif
 
     {{-- Toggle dropdown lonceng: klik tombol membuka/menutup, klik di luar
          panel menutup. Tanpa backend — murni placeholder visual. --}}

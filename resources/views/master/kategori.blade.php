@@ -70,10 +70,10 @@
                                                 @method('PUT')
                                                 <input type="text" name="nama" value="{{ $item->nama }}" required
                                                        maxlength="100" aria-label="Nama kategori"
-                                                       style="height:30px; padding:0 8px; font-size:12px; border:1px solid #cbd5e1; border-radius:5px; width:140px;">
+                                                       style="height:30px; padding:0 8px; font-size:12px; border:1px solid var(--garis-teguh); border-radius:5px; width:140px;">
                                                 <input type="text" name="kode_barang" value="{{ $item->kode_barang }}"
                                                        maxlength="3" pattern="[A-Za-z0-9]{3}" aria-label="Kode Barang"
-                                                       style="height:30px; padding:0 8px; font-size:12px; border:1px solid #cbd5e1; border-radius:5px; width:80px;">
+                                                       style="height:30px; padding:0 8px; font-size:12px; border:1px solid var(--garis-teguh); border-radius:5px; width:80px;">
                                                 <button type="submit" class="tombol kecil">Simpan</button>
                                             </form>
 

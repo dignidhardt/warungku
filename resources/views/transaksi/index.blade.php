@@ -30,7 +30,7 @@
     .daftar-saran {
         position: fixed;
         z-index: 60;
-        background: #fff;
+        background: var(--putih);
         border: 1px solid var(--garis);
         border-radius: 8px;
         box-shadow: 0 8px 22px rgba(15, 23, 42, .13);
@@ -49,7 +49,7 @@
         border-bottom: 1px solid var(--garis);
     }
     .saran-item:last-child { border-bottom: none; }
-    .saran-item:hover, .saran-item.dipilih { background: #f1f5f9; }
+    .saran-item:hover, .saran-item.dipilih { background: var(--latar-lembut-2); }
     .saran-item .saran-nama { font-size: 14px; }
     .saran-item .saran-meta { font-size: 12px; color: var(--abu); }
     .saran-item .saran-harga { font-size: 13px; font-weight: 600; white-space: nowrap; }

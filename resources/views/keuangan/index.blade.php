@@ -70,7 +70,7 @@
         border: 1px solid transparent;
         border-radius: var(--radius);
         font-size: 14px;
-        color: #334155;
+        color: var(--teks-lembut);
         text-decoration: none;
         white-space: nowrap;
         cursor: pointer;

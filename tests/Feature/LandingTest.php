@@ -2,18 +2,16 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
  * Landing shell publik (Sesi S1): root `/` kini merender halaman landing,
  * bukan lagi redirect ke laman Warung. Yang diuji hanya struktur yang
  * dijanjikan sesi ini (top-bar + hero); isi lanjutan menyusul di S2/S4.
+ * Tanpa RefreshDatabase: landing tidak menyentuh DB sama sekali.
  */
 class LandingTest extends TestCase
 {
-    use RefreshDatabase;
-
     public function test_landing_tampil_dengan_brand_menu_dan_lonceng(): void
     {
         $respons = $this->get('/');
@@ -32,9 +30,11 @@ class LandingTest extends TestCase
         $respons->assertSee('Notifikasi', false);
         $respons->assertSee('Belum ada notifikasi', false);
 
-        // Tautan path yang dipakai top-bar/hero (rute menyusul di S2/S4).
-        $respons->assertSee('/masuk', false);
-        $respons->assertSee('/warungku', false);
+        // Markup href eksplisit (bukan substring longgar) supaya hilangnya
+        // link menu tengah tidak lolos dari asersi. Rute menyusul di S2/S4.
+        $respons->assertSee('href="'.url('/masuk').'"', false);
+        $respons->assertSee('href="'.url('/warungku').'"', false);
+        $respons->assertSee('href="'.url('/daftar').'"', false);
     }
 
     public function test_root_tidak_lagi_redirect_ke_laman_warung(): void

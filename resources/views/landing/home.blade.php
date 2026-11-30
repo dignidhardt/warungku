@@ -10,6 +10,9 @@
             <h1>Warungku</h1>
             <p>Satu akun untuk semua warungmu.</p>
             <div class="hero-landing-aksi">
+                {{-- href sengaja path placeholder (bukan route()): rute
+                     /masuk & /daftar baru terdaftar di sesi S2 — pola sama
+                     dengan komentar menu di layouts/landing.blade.php. --}}
                 <a href="{{ url('/masuk') }}" class="tombol-putih">Masuk</a>
                 <a href="{{ url('/daftar') }}" class="tombol-outline-putih">Daftar</a>
             </div>

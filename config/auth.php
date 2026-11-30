@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Pengguna;
 use App\Models\User;
 use App\Models\Warung;
 
@@ -51,6 +52,14 @@ return [
             'driver' => 'session',
             'provider' => 'warungs',
         ],
+
+        // Guard akun pengguna platform ("orang"), terpisah dari guard warung
+        // (tenant) dan web (staf panel). Login memakai telepon/email + kata
+        // sandi. Default guard TIDAK diubah: tetap `web`.
+        'pengguna' => [
+            'driver' => 'session',
+            'provider' => 'penggunas',
+        ],
     ],
 
     /*
@@ -79,6 +88,11 @@ return [
         'warungs' => [
             'driver' => 'eloquent',
             'model' => Warung::class,
+        ],
+
+        'penggunas' => [
+            'driver' => 'eloquent',
+            'model' => Pengguna::class,
         ],
 
         // 'users' => [

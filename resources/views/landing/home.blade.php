@@ -9,12 +9,11 @@
         <div class="hero-landing-isi">
             @if (auth('pengguna')->check())
                 {{-- Pengguna sudah login: sapaan singkat + pintasan ke tab
-                     Warungku (rute dibuat di sesi S4; url() agar aman). --}}
+                     Warungku. --}}
                 <h1>Halo, {{ auth('pengguna')->user()->nama }}</h1>
                 <p>Satu akun untuk semua warungmu.</p>
                 <div class="hero-landing-aksi">
-                    {{-- href placeholder: rute /warungku baru dibuat di sesi S4. --}}
-                    <a href="{{ url('/warungku') }}" class="tombol-putih">Buka Warungku</a>
+                    <a href="{{ route('warungku.index') }}" class="tombol-putih">Buka Warungku</a>
                 </div>
             @else
                 <h1>Warungku</h1>

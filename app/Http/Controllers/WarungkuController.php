@@ -60,8 +60,15 @@ class WarungkuController extends Controller
 
         try {
             $warung = app(PembuatWarung::class)->buat($pengguna, $nama, $data['password']);
-        } catch (QueryException) {
-            // Balapan dengan request lain: indeks UNIQUE nama menangkapnya.
+        } catch (QueryException $e) {
+            // Hanya galat duplikat (SQLSTATE 23000) yang diterjemahkan jadi
+            // pesan validasi. Galat lain — mis. bentrokan users.username atau
+            // users.email, atau galat seed — dibiarkan naik sebagai 500 asli,
+            // bukan pesan "nama sudah dipakai" yang menyesatkan.
+            if ((string) $e->getCode() !== '23000') {
+                throw $e;
+            }
+
             throw ValidationException::withMessages([
                 'nama' => 'Nama warung sudah dipakai.',
             ]);

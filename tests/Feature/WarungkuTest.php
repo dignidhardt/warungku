@@ -245,6 +245,22 @@ class WarungkuTest extends TestCase
             ->assertSee($warung->nama, false);
     }
 
+    public function test_anggota_pilih_warung_sukses_masuk_guard_dan_ke_user_login(): void
+    {
+        $pemilik = $this->buatPengguna();
+        $anggota = $this->buatPengguna();
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Anggota Dipilih')]);
+
+        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($anggota, $warung, 'anggota');
+
+        $respons = $this->actingAs($anggota, 'pengguna')
+            ->post(route('warungku.pilih', $warung));
+
+        $respons->assertRedirect(route('warung.user.login'));
+        $this->assertAuthenticatedAs($warung, 'warung');
+    }
+
     // ---------- 7. Pilih warung TANPA pivot ditolak, guard tidak diset ----------
 
     public function test_pilih_warung_tanpa_akses_ditolak_dan_guard_tidak_diset(): void

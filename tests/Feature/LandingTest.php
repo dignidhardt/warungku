@@ -31,9 +31,10 @@ class LandingTest extends TestCase
         $respons->assertSee('Belum ada notifikasi', false);
 
         // Markup href eksplisit (bukan substring longgar) supaya hilangnya
-        // link menu tengah tidak lolos dari asersi. Rute menyusul di S2/S4.
+        // link menu tengah tidak lolos dari asersi. Warungku memakai route()
+        // agar satu sumber kebenaran dengan rutenya.
         $respons->assertSee('href="'.url('/masuk').'"', false);
-        $respons->assertSee('href="'.url('/warungku').'"', false);
+        $respons->assertSee('href="'.route('warungku.index').'"', false);
         $respons->assertSee('href="'.url('/daftar').'"', false);
     }
 

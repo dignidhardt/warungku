@@ -72,13 +72,21 @@
                             @else
                                 <span class="lencana abu">Anggota</span>
                             @endif
+                            @unless ($warung->aktif)
+                                <span class="lencana merah">Non-aktif</span>
+                            @endunless
                             <span class="kecil redup">{{ $jumlahAnggota[$warung->id] ?? 0 }} anggota</span>
                         </div>
 
-                        {{-- Gerbang ke alur login lama: pilih warung lalu login user. --}}
+                        {{-- Gerbang ke alur login lama: pilih warung lalu login user.
+                             Warung non-aktif tetap tampil (pemilik perlu melihatnya)
+                             tetapi tombolnya dimatikan agar tidak menuju kegagalan. --}}
                         <form action="{{ route('warungku.pilih', $warung) }}" method="POST">
                             @csrf
-                            <button type="submit" class="tombol kecil">Buka Panel</button>
+                            <button type="submit"
+                                    class="tombol kecil"
+                                    @disabled(! $warung->aktif)
+                                    @unless ($warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @endunless>Buka Panel</button>
                         </form>
                     </div>
                 @empty

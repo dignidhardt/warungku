@@ -134,11 +134,15 @@ Route::get('/pengaturan', [PengaturanController::class, 'show'])
 
 // ---------- Tab Warungku (S4) ----------
 // Daftar warung milik akun pengguna, buat warung baru, dan pilih warung aktif.
-// Tamu diarahkan ke /masuk lewat EnsurePengguna. Rute statis `/warungku/buat`
-// didaftarkan SEBELUM `/warungku/{warung}/pilih` agar tidak tertelan.
+// Tamu diarahkan ke /masuk lewat EnsurePengguna. Urutan `/warungku/buat`
+// (2 segmen) sebelum `/warungku/{warung}/pilih` (3 segmen) sekadar konvensi
+// keterbacaan — keduanya tak mungkin saling tertelan.
+// `buat` menulis berat (warung + seed + user + pivot): dibatasi 10/menit per IP.
 Route::middleware(EnsurePengguna::class)->group(function () {
     Route::get('/warungku', [WarungkuController::class, 'index'])->name('warungku.index');
-    Route::post('/warungku/buat', [WarungkuController::class, 'buat'])->name('warungku.buat');
+    Route::post('/warungku/buat', [WarungkuController::class, 'buat'])
+        ->middleware('throttle:10,1')
+        ->name('warungku.buat');
     Route::post('/warungku/{warung}/pilih', [WarungkuController::class, 'pilih'])->name('warungku.pilih');
 });
 

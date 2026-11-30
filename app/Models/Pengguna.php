@@ -21,9 +21,17 @@ use Illuminate\Support\Carbon;
  * controller yang boleh mengikatnya (lewat forceFill) setelah memverifikasi
  * akun Google.
  *
- * Kata sandi di-hash otomatis lewat cast `hashed`. Karena itu, bila perlu
- * menyalin hash dari tabel lain (mis. migrasi warung lama), JANGAN lewat
- * model — cast akan meng-hash ulang hash tersebut. Salin lewat query builder.
+ * Balapan UID adalah by design: dua request serentak bisa sama-sama lolos
+ * `sudahDipakai()` lalu bentrok di indeks UNIQUE (probabilitas ~0 pada ruang
+ * 31^8). Hook `creating` TIDAK mencoba ulang; `QueryException` unique
+ * dilempar ke caller untuk ditangani di sana.
+ *
+ * Kata sandi di-hash otomatis lewat cast `hashed`. Cast vendor TIDAK
+ * menghitung ulang nilai yang sudah lolos `Hash::isHashed`: ia hanya
+ * memvalidasi algoritma/opsi lewat `verifyConfiguration()` dan melempar
+ * `RuntimeException` bila konfigurasinya berbeda. Bila perlu menyalin hash
+ * dari tabel lain (mis. migrasi warung lama), salin lewat query builder dengan
+ * hash apa adanya agar konsisten dan menghindari `RuntimeException` tersebut.
  */
 class Pengguna extends Authenticatable
 {
@@ -39,6 +47,11 @@ class Pengguna extends Authenticatable
     private const SESSION_EMAIL_AT = 'pengguna.verifikasi.email_at';
 
     /**
+     * `email_terverifikasi` tetap fillable demi konsistensi dengan pola
+     * `Warung`; controller WAJIB memakai array eksplisit (bukan
+     * `$request->all()`) saat membuat Pengguna. Hardening gaya `forceFill`
+     * hanya dipakai untuk `google_id`.
+     *
      * @var list<string>
      */
     protected $fillable = [

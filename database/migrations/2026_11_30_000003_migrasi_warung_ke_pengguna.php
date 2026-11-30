@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -21,6 +22,8 @@ return new class extends Migration
     public function up(): void
     {
         if (! Schema::hasTable('warungs') || ! Schema::hasTable('penggunas') || ! Schema::hasTable('anggota_warung')) {
+            Log::warning('Migrasi akun pengguna: dilewati karena tabel warungs/penggunas/anggota_warung belum ada.');
+
             return;
         }
 

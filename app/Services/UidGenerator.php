@@ -15,6 +15,12 @@ use Illuminate\Support\Facades\DB;
  * baris di tabel `penggunas`, dan indeks UNIQUE di database menjadi penjaga
  * terakhir bila ada balapan. `formatValid()` dipakai untuk memvalidasi input
  * UID mentah (mis. form undang) tanpa menyentuh database.
+ *
+ * Balapan adalah by design dan tidak ditangani di sini: dua request serentak
+ * bisa sama-sama lolos `sudahDipakai()` lalu bentrok di indeks UNIQUE
+ * (probabilitas ~0 pada ruang 31^8). Hook `creating` model `Pengguna` juga
+ * tidak mencoba ulang; `QueryException` unique dilempar ke caller untuk
+ * ditangani di sana.
  */
 class UidGenerator
 {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -13,14 +14,19 @@ use Illuminate\Support\Facades\Log;
  * migrasi. Prosesnya idempoten: kunci pengenalan adalah `telepon`, dan pivot
  * dijaga pasangan (pengguna_id, warung_id).
  *
- * ⚠️ PITFALL SANDI — kolom `penggunas.password` memakai cast `hashed` di
- * model. Menyalin hash bcrypt warung lewat model (`$pengguna->password = ...`
- * lalu `save()`) akan membuat cast meng-hash ULANG hash tersebut, sehingga
- * sandi lama tidak lagi cocok dan akun hasil migrasi tak bisa login. Karena
- * itu baris ditulis lewat query builder mentah: hash disalin apa adanya.
+ * ⚠️ CATATAN SANDI — kolom `penggunas.password` memakai cast `hashed` di
+ * model. Cast vendor (`castAttributeAsHashedString`) TIDAK menghitung ulang
+ * nilai yang sudah lolos `Hash::isHashed`; ia hanya memvalidasi algoritma dan
+ * opsinya lewat `verifyConfiguration()`, dan melempar `RuntimeException` bila
+ * hash warung dibuat dengan konfigurasi berbeda. Karena itu baris ditulis
+ * lewat query builder mentah dengan hash disalin apa adanya: menjaga
+ * konsistensi data sekaligus menghindari `RuntimeException` tersebut.
  *
  * Telepon adalah kunci karena warung lama hampir pasti punya nomor. Warung
  * tanpa telepon dilewati dengan peringatan log, bukan membuat proses gagal.
+ * Warung yang email/google_id-nya bentrok dengan akun pengguna lain juga
+ * dilewati dengan peringatan log, supaya satu bentrok tidak membatalkan
+ * seluruh backfill (janji idempoten tetap dijaga).
  */
 class MigrasiAkunPengguna
 {
@@ -29,7 +35,7 @@ class MigrasiAkunPengguna
     /**
      * Jalankan backfill untuk semua warung (termasuk yang non-aktif).
      *
-     * @return array{dibuat: int, dilewati: int, pivot: int, tanpa_telepon: int}
+     * @return array{dibuat: int, dilewati: int, pivot: int, tanpa_telepon: int, bentrok: int}
      */
     public function jalankan(): array
     {
@@ -38,6 +44,7 @@ class MigrasiAkunPengguna
             'dilewati' => 0,
             'pivot' => 0,
             'tanpa_telepon' => 0,
+            'bentrok' => 0,
         ];
 
         $warungs = DB::table('warungs')->orderBy('id')->get();
@@ -56,6 +63,14 @@ class MigrasiAkunPengguna
 
             [$penggunaId, $baru] = $this->pastikanPengguna($warung);
 
+            if ($penggunaId === null) {
+                // Bentrok email/google_id sudah dilaporkan pastikanPengguna;
+                // lanjut ke warung berikutnya alih-alih membatalkan run.
+                $ringkasan['bentrok']++;
+
+                continue;
+            }
+
             $ringkasan[$baru ? 'dibuat' : 'dilewati']++;
 
             if ($this->pastikanPivot($penggunaId, (int) $warung->id)) {
@@ -69,10 +84,15 @@ class MigrasiAkunPengguna
     /**
      * Temukan pengguna dengan `telepon` yang sama, atau buat baru.
      *
-     * Hash sandi disalin APA ADANYA lewat query builder agar cast `hashed`
-     * tidak menghitung ulang (lihat docblock kelas).
+     * Hash sandi disalin APA ADANYA lewat query builder (lihat docblock kelas).
      *
-     * @return array{0: int, 1: bool} id pengguna dan apakah baris baru dibuat
+     * Bila insert gagal karena bentrok UNIQUE:
+     * - `telepon` sudah dipakai (balapan) → pakai baris yang ada;
+     * - `email`/`google_id` dipakai akun lain → lewati warung ini dengan
+     *   peringatan log dan kembalikan id `null`, supaya satu bentrok tidak
+     *   membatalkan seluruh backfill.
+     *
+     * @return array{0: int|null, 1: bool} id pengguna (null bila dilewati karena bentrok) dan apakah baris baru dibuat
      */
     private function pastikanPengguna(object $warung): array
     {
@@ -84,21 +104,54 @@ class MigrasiAkunPengguna
 
         $sekarang = now();
 
-        $id = (int) DB::table('penggunas')->insertGetId([
-            'uid' => $this->uidGenerator->buat(),
-            'nama' => $warung->nama,
-            'telepon' => $warung->telepon,
-            'email' => $warung->email,
-            'email_terverifikasi' => (bool) $warung->email_terverifikasi,
-            'google_id' => $warung->google_id,
-            // Hash warung disalin mentah: TIDAK lewat model/cast hashed.
-            'password' => $warung->password,
-            'remember_token' => null,
-            'created_at' => $sekarang,
-            'updated_at' => $sekarang,
-        ]);
+        try {
+            $id = (int) DB::table('penggunas')->insertGetId([
+                'uid' => $this->uidGenerator->buat(),
+                'nama' => $warung->nama,
+                'telepon' => $warung->telepon,
+                'email' => $warung->email,
+                'email_terverifikasi' => (bool) $warung->email_terverifikasi,
+                'google_id' => $warung->google_id,
+                // Hash warung disalin mentah: TIDAK lewat model/cast hashed.
+                'password' => $warung->password,
+                'remember_token' => null,
+                'created_at' => $sekarang,
+                'updated_at' => $sekarang,
+            ]);
+        } catch (QueryException $e) {
+            if (! $this->adalahBentrokUnik($e)) {
+                throw $e;
+            }
+
+            $ada = DB::table('penggunas')->where('telepon', $warung->telepon)->first();
+
+            if ($ada !== null) {
+                return [(int) $ada->id, false];
+            }
+
+            Log::warning('Migrasi akun pengguna: warung dilewati karena email/google_id sudah dipakai akun lain.', [
+                'warung_id' => $warung->id,
+                'nama' => $warung->nama,
+            ]);
+
+            return [null, false];
+        }
 
         return [$id, true];
+    }
+
+    /**
+     * Apakah QueryException berasal dari pelanggaran indeks UNIQUE?
+     */
+    private function adalahBentrokUnik(QueryException $e): bool
+    {
+        $info = is_array($e->errorInfo) ? $e->errorInfo : [];
+        $pesan = $e->getMessage();
+
+        return ($info[1] ?? null) === 1062                     // MySQL: duplicate entry
+            || ($info[0] ?? null) === '23505'                  // PostgreSQL: unique violation
+            || str_contains($pesan, 'Duplicate entry')
+            || str_contains($pesan, 'UNIQUE constraint failed');
     }
 
     /**

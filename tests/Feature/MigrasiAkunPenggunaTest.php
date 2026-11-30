@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * Fondasi data akun pengguna (Sesi M): UID, backfill warung → pengguna,
- * salin sandi tanpa double-hash, idempotensi, guard, telepon nullable, dan
+ * salin hash sandi apa adanya, idempotensi, guard, telepon nullable, dan
  * keunikan UID di level database.
  *
  * Database test bisa sudah berisi akun "Warung Dev" hasil migrasi lama, dan
@@ -139,11 +139,14 @@ class MigrasiAkunPenggunaTest extends TestCase
         $this->assertSame($googleId, $pengguna->google_id);
         $this->assertSame(8, strlen((string) $pengguna->uid));
 
-        // BUKTI anti double-hash: sandi plaintext lama harus cocok dengan hash
-        // yang disalin ke kolom penggunas.
+        // BUKTI hash disalin apa adanya: sandi plaintext lama harus cocok
+        // dengan hash yang disalin ke kolom penggunas. Cast `hashed` vendor
+        // tidak menghitung ulang hash yang sudah lolos isHashed, sehingga
+        // query builder mentah menjaga konsistensi dan menghindari
+        // RuntimeException verifyConfiguration.
         $this->assertTrue(
             Hash::check('rahasia123', $pengguna->password),
-            'Sandi lama harus tetap valid: hash tidak boleh di-hash ulang.'
+            'Sandi lama harus tetap valid: hash disalin apa adanya.'
         );
 
         $this->assertTrue(
@@ -157,6 +160,70 @@ class MigrasiAkunPenggunaTest extends TestCase
 
         // Relasi model membaca pivot beserta peran.
         $this->assertTrue($pengguna->aksesWarung((int) $warung->id));
+    }
+
+    // ---------- 2b. Bentrok email/google_id tidak membatalkan run ----------
+
+    public function test_backfill_melewati_warung_dengan_email_yang_sudah_dipakai_pengguna_lain(): void
+    {
+        Log::spy();
+
+        // Email yang sama sudah terikat ke akun pengguna aplikasi lain
+        // (mis. pemilik mendaftar akun baru dengan Gmail yang sama). Warung
+        // dengan email itu harus dilewati, bukan mematikan seluruh backfill.
+        $emailBentrok = 'bentrok-'.$this->teleponUnik().'@contoh.com';
+
+        $warungBentrok = $this->buatWarung([
+            'nama' => 'Warung Bentrok Email '.$this->teleponUnik(),
+            'telepon' => $this->teleponUnik(),
+            'email' => $emailBentrok,
+        ]);
+
+        Pengguna::create([
+            'nama' => 'Pengguna Pemakai Email',
+            'telepon' => $this->teleponUnik(),
+            'email' => $emailBentrok,
+            'password' => 'rahasia123',
+        ]);
+
+        // Warung lain yang tidak bentrok tetap harus termigrasi pada run ini.
+        $teleponNormal = $this->teleponUnik();
+        $warungNormal = $this->buatWarung([
+            'nama' => 'Warung Normal '.$teleponNormal,
+            'telepon' => $teleponNormal,
+            'email' => null,
+        ]);
+
+        // Tidak boleh melempar QueryException: bentrok hanya melewati warung.
+        $ringkasan = app(MigrasiAkunPengguna::class)->jalankan();
+
+        $this->assertGreaterThanOrEqual(1, $ringkasan['bentrok'], 'Bentrok harus tercatat, bukan menggagalkan run.');
+        Log::shouldHaveReceived('warning')->atLeast()->once();
+
+        // Warung yang bentrok tidak menghasilkan pengguna maupun pivot baru.
+        $this->assertFalse(
+            Pengguna::query()->where('telepon', $warungBentrok->telepon)->exists(),
+            'Warung bentrok email tidak boleh menghasilkan pengguna baru.'
+        );
+        $this->assertFalse(
+            DB::table('anggota_warung')->where('warung_id', $warungBentrok->id)->exists(),
+            'Warung bentrok email tidak boleh menghasilkan pivot.'
+        );
+
+        // Warung lain tetap termigrasi pada run yang sama.
+        $this->assertTrue(
+            Pengguna::query()->where('telepon', $teleponNormal)->exists(),
+            'Warung tanpa bentrok harus tetap termigrasi.'
+        );
+        $penggunaNormal = Pengguna::query()->where('telepon', $teleponNormal)->firstOrFail();
+        $this->assertTrue(
+            DB::table('anggota_warung')
+                ->where('pengguna_id', $penggunaNormal->id)
+                ->where('warung_id', $warungNormal->id)
+                ->where('peran', 'pemilik')
+                ->exists(),
+            'Pivot pemilik warung normal harus dibuat.'
+        );
     }
 
     // ---------- 3. Idempoten ----------

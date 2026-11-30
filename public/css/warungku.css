@@ -2232,3 +2232,56 @@ body.halaman-auth {
         font-size: 26px;
     }
 }
+
+/* ---------- Tab Warungku ---------- */
+
+.kontainer-warungku { margin: 24px auto; padding: 0 24px; }
+
+.judul-warungku {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.judul-warungku h3 {
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
+}
+
+/* Timpa aturan `.kontainer-patokan > .kartu > h3` (rata tengah) dengan
+   specificity yang setara; bagian ini berada di akhir berkas. */
+.kontainer-patokan .judul-warungku h3 { text-align: left; }
+
+/* Form buat warung: kotak rincian di dalam kartu, bukan kartu bertumpuk. */
+.form-buat-warung {
+    background: var(--latar);
+    border: 1px solid var(--garis);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 18px 0;
+}
+
+/* Satu baris warung: info (nama + lencana + jumlah anggota) lalu tombol. */
+.daftar-warung { margin-top: 4px; }
+
+.item-warung {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--garis);
+    flex-wrap: wrap;
+}
+
+.item-warung:last-child { border-bottom: none; }
+
+.info-warung {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}

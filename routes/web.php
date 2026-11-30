@@ -15,6 +15,7 @@ use App\Http\Controllers\StokController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WarungkuController;
 use App\Http\Controllers\Warung\Auth\GoogleVerifikasiController;
 use App\Http\Controllers\Warung\Auth\WarungAuthController;
 use App\Http\Middleware\EnsurePengguna;
@@ -130,6 +131,16 @@ Route::post('/keluar', [PenggunaAuthController::class, 'keluar'])->name('penggun
 Route::get('/pengaturan', [PengaturanController::class, 'show'])
     ->middleware(EnsurePengguna::class)
     ->name('pengaturan.show');
+
+// ---------- Tab Warungku (S4) ----------
+// Daftar warung milik akun pengguna, buat warung baru, dan pilih warung aktif.
+// Tamu diarahkan ke /masuk lewat EnsurePengguna. Rute statis `/warungku/buat`
+// didaftarkan SEBELUM `/warungku/{warung}/pilih` agar tidak tertelan.
+Route::middleware(EnsurePengguna::class)->group(function () {
+    Route::get('/warungku', [WarungkuController::class, 'index'])->name('warungku.index');
+    Route::post('/warungku/buat', [WarungkuController::class, 'buat'])->name('warungku.buat');
+    Route::post('/warungku/{warung}/pilih', [WarungkuController::class, 'pilih'])->name('warungku.pilih');
+});
 
 // ---------- Warung (multi-tenant S3a) ----------
 // Pendaftaran/login akun warung DITUTUP sejak S2: akun platform kini memakai

@@ -24,7 +24,7 @@
         <nav class="menu-tengah" aria-label="Menu utama">
             <a href="{{ url('/') }}"
                class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
-            <a href="{{ url('/warungku') }}"
+            <a href="{{ route('warungku.index') }}"
                class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
 
             @if (auth('pengguna')->check())

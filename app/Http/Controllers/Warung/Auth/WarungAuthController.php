@@ -17,6 +17,9 @@ use Illuminate\Validation\ValidationException;
  * Dipisah dari guard `web` (user admin/kasir/gudang): sesi warung hidup di
  * guard `warung`, jadi user tetap bisa memilih login setelah warungnya jelas.
  *
+ * Sejak sesi S4, guard `warung` berarti "warung aktif yang dipilih dari tab
+ * Warungku" (lewat `SesiWarung`), bukan lagi hasil login nama + sandi.
+ *
  * Alur pendaftaran/login warung (nama + sandi, OTP telepon, login Google)
  * TIDAK lagi hidup di sini: sejak sesi S2 jalur itu ditutup dan dialihkan ke
  * akun pengguna platform (`PenggunaAuthController`). Yang tersisa hanyalah
@@ -144,37 +147,5 @@ class WarungAuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('warung.masuk');
-    }
-
-    /**
-     * Keluarkan sesi guard `web` bila user yang aktif terikat ke warung LAIN.
-     *
-     * Tujuan: admin warung A yang masih login di /login tidak membawa sesi
-     * webnya ke panel warung B. User platform (`warung_id` NULL) dibiarkan,
-     * dan user yang memang milik warung target tetap login.
-     *
-     * Hanya guard web yang di-logout — jangan `session()->invalidate()`,
-     * karena sesi itu juga memuat penanda lain yang belum tentu milik user.
-     */
-    private function keluarkanSesiWebWarungLain(Request $request, Warung $warung): void
-    {
-        $guard = Auth::guard('web');
-
-        if (! $guard->check()) {
-            return;
-        }
-
-        $user = $guard->user();
-
-        if ($user === null || $user->warung_id === null) {
-            return;
-        }
-
-        if ((int) $user->warung_id === (int) $warung->getKey()) {
-            return;
-        }
-
-        $guard->logout();
-        $request->attributes->remove('__warung_aktif');
     }
 }

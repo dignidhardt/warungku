@@ -64,7 +64,20 @@ class PenggunaAuthController extends Controller
         ]);
 
         $identifier = trim($data['identifier']);
-        $kunci = 'pengguna-masuk:'.Str::transliterate(Str::lower($identifier).'|'.$request->ip());
+
+        // Normalisasi DULU, baru bangun kunci throttle. Kunci dari identifier
+        // mentah membuat `Foo@Bar.com` dan `foo@bar.com` (atau `+62 812-…`
+        // dan `62812…`) dihitung sebagai akun berbeda, sehingga kuota 5/menit
+        // per-akun bisa dilewati.
+        if (str_contains($identifier, '@')) {
+            $normal = mb_strtolower($identifier);
+        } else {
+            $normal = Warung::normalisasiTelepon($identifier);
+        }
+
+        // Telepon tak valid tetap menghitung satu percobaan pada kunci dari
+        // identifier mentah (sudah dilower + transliterate) sebelum ditolak.
+        $kunci = 'pengguna-masuk:'.Str::transliterate(($normal ?? Str::lower($identifier)).'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($kunci, 5)) {
             $detik = RateLimiter::availableIn($kunci);
@@ -74,25 +87,17 @@ class PenggunaAuthController extends Controller
             ]);
         }
 
-        $pengguna = null;
+        if ($normal === null) {
+            RateLimiter::hit($kunci);
 
-        if (str_contains($identifier, '@')) {
-            $email = mb_strtolower($identifier);
-
-            $pengguna = Pengguna::query()
-                ->whereRaw('LOWER(email) = ?', [$email])
-                ->first();
-        } else {
-            $e164 = Warung::normalisasiTelepon($identifier);
-
-            if ($e164 === null) {
-                throw ValidationException::withMessages([
-                    'identifier' => 'Nomor telepon atau email tidak valid.',
-                ]);
-            }
-
-            $pengguna = Pengguna::query()->where('telepon', $e164)->first();
+            throw ValidationException::withMessages([
+                'identifier' => 'Nomor telepon atau email tidak valid.',
+            ]);
         }
+
+        $pengguna = str_contains($identifier, '@')
+            ? Pengguna::query()->whereRaw('LOWER(email) = ?', [$normal])->first()
+            : Pengguna::query()->where('telepon', $normal)->first();
 
         if ($pengguna === null || ! Hash::check($data['password'], $pengguna->password)) {
             RateLimiter::hit($kunci);

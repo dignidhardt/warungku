@@ -132,8 +132,10 @@ class WarungAuthController extends Controller
      * Logout warung. Hanya guard `warung` yang dikeluarkan; sesi user (guard
      * web) dibiarkan supaya admin yang sedang bekerja tidak ikut terlempar.
      *
-     * Penanda verifikasi daftar ikut dibersihkan agar tidak "mengendap" di
-     * session setelah keluar.
+     * `Warung::bersihkanVerifikasi()` DIPERTAHANKAN sebagai pembersih penanda
+     * verifikasi session warung lama yang mungkin masih tersisa. Sejak jalur
+     * daftar warung ditutup, penanda itu tak pernah di-set lagi — panggilan
+     * ini hanya menyapu sisa sesi, bukan bagian alur daftar baru.
      */
     public function keluar(Request $request)
     {

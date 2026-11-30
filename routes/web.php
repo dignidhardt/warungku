@@ -132,6 +132,12 @@ Route::get('/warung/daftar', fn () => redirect()->route('pengguna.daftar'))->nam
 Route::post('/warung/daftar', fn () => redirect()->route('pengguna.daftar'))->name('warung.daftar.simpan');
 Route::get('/auth/google/warung', fn () => redirect()->route('pengguna.masuk'))->name('warung.google');
 
+// Endpoint periksa OTP daftar warung lama tidak dipakai klien baru (endpoint
+// OTP pengguna kini `/daftar/otp/periksa`). Redirect 302 supaya tautan lama
+// tidak berakhir 404; GET & POST sama-sama dialihkan ke laman daftar.
+Route::get('/warung/otp/periksa', fn () => redirect()->route('pengguna.daftar'))->name('warung.otp.periksa');
+Route::post('/warung/otp/periksa', fn () => redirect()->route('pengguna.daftar'))->name('warung.otp.periksa.simpan');
+
 // Verifikasi email lewat popup OAuth Google (tidak login). Callback-nya
 // memakai rute /auth/google/callback yang sama, ditangani TanganiVerifikasiGoogle.
 // Dipakai form daftar pengguna untuk memverifikasi email opsional.

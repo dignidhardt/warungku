@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Warung;
 use App\Services\MigrasiAkunPengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -240,6 +241,33 @@ class PenggunaAuthTest extends TestCase
             'identifier' => 'bukan-nomor',
             'password' => 'rahasia123',
         ])->assertSessionHasErrors('identifier');
+
+        $this->assertGuest('pengguna');
+    }
+
+    public function test_kuota_masuk_dihitung_per_bentuk_normal_bukan_identifier_mentah(): void
+    {
+        // Kunci throttle dibangun dari bentuk NORMAL (email lowercase). Bedanya
+        // kapitalisasi tidak boleh memberi kuota baru: 5 percobaan gagal dengan
+        // huruf besar, lalu percobaan ke-6 dengan huruf kecil kena batas.
+        $this->buatPengguna(['email' => 'Kebaikan@Contoh.com']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/masuk', [
+                'identifier' => 'KEBAIKAN@CONTOH.com',
+                'password' => 'sandi-salah',
+            ])->assertSessionHasErrors('identifier');
+        }
+
+        $response = $this->post('/masuk', [
+            'identifier' => 'kebaikan@contoh.com',
+            'password' => 'sandi-salah',
+        ]);
+
+        $response->assertSessionHasErrors('identifier');
+        $response->assertSessionHas('errors', function ($errors) {
+            return str_starts_with((string) $errors->first('identifier'), 'Terlalu banyak percobaan');
+        });
 
         $this->assertGuest('pengguna');
     }
@@ -514,6 +542,33 @@ class PenggunaAuthTest extends TestCase
 
         $this->assertAuthenticatedAs($pengguna, 'pengguna');
         $this->assertSame('g-456', $pengguna->fresh()->google_id);
+    }
+
+    public function test_callback_google_sukses_mengeluarkan_sesi_warung_yang_masih_aktif(): void
+    {
+        // Sesi guard warung yang nyangkut tidak boleh menumpang di akun
+        // pengguna: login Google sukses harus meng-evict guard warung.
+        $warung = Warung::create([
+            'nama' => 'Warung Nyangkut '.$this->teleponUnik(),
+            'telepon' => $this->teleponUnik(),
+            'email' => null,
+            'password' => 'rahasia123',
+            'aktif' => true,
+        ]);
+
+        Auth::guard('warung')->login($warung);
+        $this->assertAuthenticatedAs($warung, 'warung');
+
+        $email = $this->emailUnik();
+        $pengguna = $this->buatPengguna(['email' => $email]);
+        $pengguna->forceFill(['email_terverifikasi' => true])->save();
+
+        $this->tiruSocialite($this->akunGoogle('g-evict', $email));
+
+        $this->callbackDenganState()->assertRedirect(route('landing.home'));
+
+        $this->assertAuthenticatedAs($pengguna, 'pengguna');
+        $this->assertGuest('warung');
     }
 
     public function test_callback_email_cocok_namun_belum_terverifikasi_ditolak(): void

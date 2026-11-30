@@ -131,6 +131,11 @@ class WarungkuController extends Controller
             abort(403, 'Hanya pemilik warung yang bisa mengundang anggota.');
         }
 
+        // Trim SEBELUM validasi supaya batas max:12 menghitung UID murni,
+        // bukan spasi tempelan (UID 8 char + 6 spasi tak pantas ditolak
+        // dengan pesan "terlalu panjang").
+        $request->merge(['uid' => trim((string) $request->input('uid'))]);
+
         $data = $request->validate([
             'uid' => ['required', 'string', 'max:12'],
         ]);
@@ -158,9 +163,19 @@ class WarungkuController extends Controller
 
         // syncWithoutDetaching: idempoten bila ada request balapan;
         // UNIQUE(pengguna_id, warung_id) menjadi penjaga terakhir di DB.
-        $target->warungs()->syncWithoutDetaching([
-            $warung->getKey() => ['peran' => 'anggota'],
-        ]);
+        // Balapan yang benar-benar serentak bisa kena 23000 sebelum sempat
+        // mengecek — terjemahkan ke pesan "sudah anggota", bukan 500.
+        try {
+            $target->warungs()->syncWithoutDetaching([
+                $warung->getKey() => ['peran' => 'anggota'],
+            ]);
+        } catch (QueryException $e) {
+            if (($e->errorInfo[1] ?? null) != 23000) {
+                throw $e;
+            }
+
+            return back()->with('error', 'Pengguna sudah jadi anggota warung ini.');
+        }
 
         return back()->with(
             'success',

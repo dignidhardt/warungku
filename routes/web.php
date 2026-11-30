@@ -145,7 +145,9 @@ Route::middleware(EnsurePengguna::class)->group(function () {
         ->name('warungku.buat');
     // Undang anggota via UID (S5) — hanya pemilik warung yang boleh (403
     // ditegakkan di controller). Path 3 segmen, tidak tertelan rute statis.
-    Route::post('/warungku/{warung}/undang', [WarungkuController::class, 'undang'])->name('warungku.undang');
+    Route::post('/warungku/{warung}/undang', [WarungkuController::class, 'undang'])
+        ->middleware('throttle:10,1')
+        ->name('warungku.undang');
     Route::post('/warungku/{warung}/pilih', [WarungkuController::class, 'pilih'])->name('warungku.pilih');
 });
 

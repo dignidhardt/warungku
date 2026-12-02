@@ -246,7 +246,6 @@ class TransaksiHalamanTest extends TestCase
             'master.satuan-jual' => route('master.satuan-jual'),
             'master.satuan-beli' => route('master.satuan-beli'),
             'users.index' => route('users.index'),
-            'users.create' => route('users.create'),
         ];
 
         foreach ($halaman as $nama => $url) {

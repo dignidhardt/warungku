@@ -192,7 +192,8 @@ class PatchFixTest extends TestCase
 
     public function test_halaman_login_tidak_memuat_kredensial_akun_contoh(): void
     {
-        $html = $this->get('/login')->assertOk()->getContent();
+        // Laman masuk pengguna (/masuk) menggantikan laman login staf lama.
+        $html = $this->get('/masuk')->assertOk()->getContent();
 
         $this->assertStringNotContainsString('admin12345', $html);
         $this->assertStringNotContainsString('kasir12345', $html);
@@ -279,9 +280,10 @@ class PatchFixTest extends TestCase
             ->assertRedirect(route('home'));
     }
 
-    public function test_admin_bisa_membuat_akun_dengan_peran_gudang(): void
+    public function test_admin_bisa_mengubah_peran_anggota_menjadi_gudang(): void
     {
-        // Kelola user ter-scope panel warung aktif (tanpa warung panel: 403).
+        // Kelola anggota ter-scope panel warung aktif (tanpa warung panel: 403).
+        // Peran kini disimpan di pivot anggota_warung, bukan akun panel baru.
         $warung = \App\Models\Warung::create([
             'nama' => 'Warung Uji',
             'telepon' => '6281110000001',
@@ -291,22 +293,31 @@ class PatchFixTest extends TestCase
         ]);
         $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
 
-        $this->actingAs($admin)->post(route('users.store'), [
-            'name' => 'Budi Gudang',
-            'username' => 'budi_gudang',
-            'email' => 'budi@example.test',
+        $pengguna = \App\Models\Pengguna::create([
+            'nama' => 'Budi Gudang',
+            'telepon' => '6287770000009',
+            'email' => null,
             'password' => 'rahasia12345',
-            'password_confirmation' => 'rahasia12345',
-            'role' => User::ROLE_GUDANG,
-        ])->assertRedirect(route('users.index'));
+        ]);
+        $keanggotaan = (int) \Illuminate\Support\Facades\DB::table('anggota_warung')->insertGetId([
+            'pengguna_id' => $pengguna->getKey(),
+            'warung_id' => $warung->getKey(),
+            'peran' => \App\Models\AnggotaWarung::PERAN_KASIR,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        $this->assertDatabaseHas('users', [
-            'username' => 'budi_gudang',
-            'role' => User::ROLE_GUDANG,
+        $this->actingAs($admin)->put(route('users.peran', $keanggotaan), [
+            'peran' => \App\Models\AnggotaWarung::PERAN_GUDANG,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('anggota_warung', [
+            'id' => $keanggotaan,
+            'peran' => \App\Models\AnggotaWarung::PERAN_GUDANG,
         ]);
     }
 
-    public function test_form_akun_menawarkan_opsi_gudang(): void
+    public function test_form_kelola_anggota_menawarkan_opsi_gudang(): void
     {
         $warung = \App\Models\Warung::create([
             'nama' => 'Warung Uji',
@@ -317,7 +328,21 @@ class PatchFixTest extends TestCase
         ]);
         $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
 
-        $html = $this->actingAs($admin)->get(route('users.create'))->assertOk()->getContent();
+        $pengguna = \App\Models\Pengguna::create([
+            'nama' => 'Budi Gudang',
+            'telepon' => '6287770000010',
+            'email' => null,
+            'password' => 'rahasia12345',
+        ]);
+        \Illuminate\Support\Facades\DB::table('anggota_warung')->insert([
+            'pengguna_id' => $pengguna->getKey(),
+            'warung_id' => $warung->getKey(),
+            'peran' => \App\Models\AnggotaWarung::PERAN_GUDANG,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $html = $this->actingAs($admin)->get(route('users.index'))->assertOk()->getContent();
 
         $this->assertStringContainsString('value="gudang"', $html);
         $this->assertStringContainsString('Gudang', $html);
@@ -358,7 +383,7 @@ class PatchFixTest extends TestCase
 
         foreach ([
             'Kasir', 'Riwayat Transaksi', 'Laporan', 'Tutup Buku', 'Keuangan',
-            'Manajemen Karyawan', 'Pembelian', 'Supplier', 'Pemasukan',
+            'Anggota', 'Pembelian', 'Supplier', 'Pemasukan',
             'Kategori Pengeluaran', 'Kategori Pemasukan', 'Kategori Produk', 'Satuan',
             'Metode Bayar', 'Produk & Stok', 'Data Warung',
         ] as $menu) {

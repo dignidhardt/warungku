@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AnggotaWarung;
 use App\Models\Pengguna;
 use App\Models\User;
 use App\Models\Warung;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  * - akun admin pertama (User) dengan username slug nama warung + akhiran bila
  *   bentrok, email placeholder `@warung.local` (pola pendaftaran warung lama),
  *   dan sandi yang sama dengan sandi admin pada form;
- * - pivot `anggota_warung` peran `pemilik` untuk pengguna pembuatnya.
+ * - pivot `anggota_warung` peran `admin` untuk pengguna pembuatnya.
  *
  * Gagal DB (mis. nama warung bentrok di indeks UNIQUE) dibiarkan naik sebagai
  * `QueryException`; controller yang menerjemahkannya menjadi pesan validasi.
@@ -52,9 +53,12 @@ class PembuatWarung
                 'password' => $password,
                 'role' => User::ROLE_ADMIN,
                 'warung_id' => $warung->getKey(),
+                // Ikat ke pengguna pembuat: saat ia memilih warung ini,
+                // akun panel admin pertama dipakai ulang (bukan dibuat lagi).
+                'pengguna_id' => $pemilik->getKey(),
             ]);
 
-            $pemilik->warungs()->attach($warung->getKey(), ['peran' => 'pemilik']);
+            $pemilik->warungs()->attach($warung->getKey(), ['peran' => AnggotaWarung::PERAN_ADMIN]);
 
             return $warung;
         });

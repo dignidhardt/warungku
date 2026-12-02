@@ -64,48 +64,45 @@
 
             <div class="daftar-warung">
                 @forelse ($warungs as $warung)
-                    @php($pemilik = $warung->pivot->peran === 'pemilik')
+                    @php($peran = $warung->pivot->peran)
+                    @php($admin = $peran === \App\Models\AnggotaWarung::PERAN_ADMIN)
                     <div class="item-warung-bungkus">
-                        <div class="item-warung">
-                            <div class="info-warung">
-                                <strong>{{ $warung->nama }}</strong>
-                                @if ($pemilik)
-                                    <span class="lencana hijau">Pemilik</span>
-                                @else
-                                    <span class="lencana abu">Anggota</span>
-                                @endif
-                                @unless ($warung->aktif)
-                                    <span class="lencana merah">Non-aktif</span>
-                                @endunless
-                                <span class="kecil redup">{{ $jumlahAnggota[$warung->id] ?? 0 }} anggota</span>
-                            </div>
+                        {{-- Kartu warung = tombol pilih. Klik di mana saja pada kartu
+                             mengirim form POST warungku.pilih (CSRF tetap). Warung
+                             non-aktif tidak bisa diklik dan diberi tooltip alasan. --}}
+                        <form action="{{ route('warungku.pilih', $warung) }}" method="POST"
+                              class="form-pilih-warung">
+                            @csrf
+                            <button type="submit"
+                                    class="item-warung kartu-pilih-warung"
+                                    @disabled(! $warung->aktif)
+                                    @unless ($warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @else title="Buka panel {{ $warung->nama }}" @endunless>
+                                <div class="info-warung">
+                                    <strong>{{ $warung->nama }}</strong>
+                                    <span class="lencana {{ \App\Models\AnggotaWarung::lencana($peran) }}">
+                                        {{ \App\Models\AnggotaWarung::label($peran) }}
+                                    </span>
+                                    @unless ($warung->aktif)
+                                        <span class="lencana merah">Non-aktif</span>
+                                    @endunless
+                                    <span class="kecil redup">{{ $jumlahAnggota[$warung->id] ?? 0 }} anggota</span>
+                                </div>
+                            </button>
+                        </form>
 
-                            {{-- Gerbang ke alur login lama: pilih warung lalu login user.
-                                 Warung non-aktif tetap tampil (pemilik perlu melihatnya)
-                                 tetapi tombolnya dimatikan agar tidak menuju kegagalan. --}}
-                            <form action="{{ route('warungku.pilih', $warung) }}" method="POST">
-                                @csrf
-                                <button type="submit"
-                                        class="tombol kecil"
-                                        @disabled(! $warung->aktif)
-                                        @unless ($warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @endunless>Buka Panel</button>
-                            </form>
-                        </div>
-
-                        {{-- Daftar anggota & form undang HANYA untuk pemilik.
-                             Anggota biasa tidak melihat daftar/form agar privasi
-                             antar-warung terjaga. --}}
-                        @if ($pemilik)
+                        {{-- Daftar anggota & form undang HANYA untuk admin.
+                             Nama sendiri tidak lagi didaftar: badge peran sendiri
+                             sudah tampil di kartu di atas. --}}
+                        @if ($admin)
                             <div class="blok-anggota">
                                 <div class="daftar-anggota">
                                     @foreach ($anggotaWarung[$warung->id] ?? [] as $anggota)
+                                        @continue((int) $anggota['pengguna_id'] === (int) $pengguna->getKey())
                                         <span class="baris-anggota">
                                             {{ $anggota['nama'] }}
-                                            @if ($anggota['peran'] === 'pemilik')
-                                                <span class="lencana hijau">Pemilik</span>
-                                            @else
-                                                <span class="lencana abu">Anggota</span>
-                                            @endif
+                                            <span class="lencana {{ \App\Models\AnggotaWarung::lencana($anggota['peran']) }}">
+                                                {{ \App\Models\AnggotaWarung::label($anggota['peran']) }}
+                                            </span>
                                         </span>
                                     @endforeach
                                 </div>
@@ -182,7 +179,7 @@
     })();
     </script>
 
-    {{-- Toggle form undang per warung (pemilik). IIFE terpisah supaya tetap
+    {{-- Toggle form undang per warung (admin). IIFE terpisah supaya tetap
          jalan walau form buat warung tidak dirender. --}}
     <script>
     (function () {

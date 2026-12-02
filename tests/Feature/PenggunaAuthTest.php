@@ -33,6 +33,8 @@ class PenggunaAuthTest extends TestCase
 
     private const STATE = 'login-pengguna:state-uji-123';
 
+    private const DAFTAR_STATE = 'daftar-pengguna:state-daftar-uji-456';
+
     private mixed $tokenAsli = null;
 
     protected function setUp(): void
@@ -163,11 +165,12 @@ class PenggunaAuthTest extends TestCase
         Socialite::shouldReceive('driver')->with('google')->andReturn($driver);
     }
 
-    private function akunGoogle(string $id, ?string $email, bool $terverifikasi = true): object
+    private function akunGoogle(string $id, ?string $email, bool $terverifikasi = true, ?string $nama = null): object
     {
         $akun = Mockery::mock();
         $akun->shouldReceive('getId')->andReturn($id);
         $akun->shouldReceive('getEmail')->andReturn($email);
+        $akun->shouldReceive('getName')->andReturn($nama);
         $akun->shouldReceive('getRaw')->andReturn(['verified_email' => $terverifikasi]);
 
         return $akun;
@@ -178,6 +181,13 @@ class PenggunaAuthTest extends TestCase
         $url = '/auth/google/callback?state='.urlencode(self::STATE).$query;
 
         return $this->withSession(['pengguna_google_login_state' => self::STATE])->get($url);
+    }
+
+    private function callbackDaftarDenganState(string $query = ''): TestResponse
+    {
+        $url = '/auth/google/callback?state='.urlencode(self::DAFTAR_STATE).$query;
+
+        return $this->withSession(['pengguna_google_daftar_state' => self::DAFTAR_STATE])->get($url);
     }
 
     // ---------- 1. Masuk sukses ----------
@@ -400,7 +410,10 @@ class PenggunaAuthTest extends TestCase
 
     public function test_daftar_email_beda_dari_verifikasi_google_ditolak(): void
     {
-        $nama = 'Pengguna Email Beda '.$this->teleponUnik();
+        // Regresi: email di jalur daftar kini input biasa — TIDAK ada lagi
+        // syarat sama dengan email terverifikasi Google. Email yang berbeda
+        // dari marker lama tetap diterima sebagai email biasa.
+        $nama = 'Pengguna Email Biasa '.$this->teleponUnik();
         $e164 = $this->teleponUnik();
 
         $this->withVerifikasi([
@@ -413,13 +426,18 @@ class PenggunaAuthTest extends TestCase
             'email' => 'lain@contoh.com',
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
-        ])->assertSessionHasErrors('email');
+        ])->assertRedirect(route('landing.home'));
 
-        $this->assertDatabaseMissing('penggunas', ['nama' => $nama]);
+        $pengguna = Pengguna::query()->where('telepon', $e164)->first();
+        $this->assertNotNull($pengguna);
+        $this->assertSame('lain@contoh.com', $pengguna->email);
+        // Email jalur daftar tanpa Google = belum terverifikasi.
+        $this->assertFalse($pengguna->email_terverifikasi);
     }
 
-    public function test_daftar_email_tanpa_verifikasi_google_ditolak(): void
+    public function test_daftar_terima_email_opsional_tanpa_verifikasi_google(): void
     {
+        // Email TANPA verifikasi Google sama sekali: tetap boleh didaftarkan.
         $e164 = $this->teleponUnik();
 
         $this->withVerifikasi(['pengguna.verifikasi.telepon' => $e164])
@@ -429,7 +447,12 @@ class PenggunaAuthTest extends TestCase
                 'email' => 'belum@contoh.com',
                 'password' => 'rahasia123',
                 'password_confirmation' => 'rahasia123',
-            ])->assertSessionHasErrors('email');
+            ])->assertRedirect(route('landing.home'));
+
+        $pengguna = Pengguna::query()->where('telepon', $e164)->first();
+        $this->assertNotNull($pengguna);
+        $this->assertSame('belum@contoh.com', $pengguna->email);
+        $this->assertFalse($pengguna->email_terverifikasi);
     }
 
     public function test_daftar_menolak_sandi_kurang_dari_delapan(): void
@@ -464,6 +487,32 @@ class PenggunaAuthTest extends TestCase
             ])->assertSessionHasErrors('password');
 
         $this->assertDatabaseMissing('penggunas', ['nama' => $nama]);
+    }
+
+    public function test_buka_daftar_membersihkan_penanda_verifikasi(): void
+    {
+        // Badge "terverifikasi" tidak boleh tampil sebelum isian apa pun:
+        // membuka /daftar harus membuang marker telepon & email dari
+        // kunjungan/attempt sebelumnya.
+        $response = $this->withSession([
+            'pengguna.verifikasi.telepon' => '6281234567890',
+            'pengguna.verifikasi.telepon_at' => now()->getTimestamp(),
+            'pengguna.verifikasi.email' => 'lama@contoh.com',
+            'pengguna.verifikasi.email_at' => now()->getTimestamp(),
+        ])->get('/daftar');
+
+        $response->assertOk();
+
+        $response->assertSessionMissing([
+            'pengguna.verifikasi.telepon',
+            'pengguna.verifikasi.telepon_at',
+            'pengguna.verifikasi.email',
+            'pengguna.verifikasi.email_at',
+        ]);
+
+        // Badge tidak dirender tampil (hidden) saat form dibuka bersih.
+        $response->assertSee('badge-verif', false);
+        $response->assertDontSee('data-url-verif-google', false);
     }
 
     // ---------- 6. Keluar total ----------
@@ -648,6 +697,140 @@ class PenggunaAuthTest extends TestCase
         $this->assertGuest('pengguna');
     }
 
+    // ---------- 7b. Daftar lewat Google (lengkapi-data) ----------
+
+    public function test_daftar_google_rute_mengarah_ke_persetujuan(): void
+    {
+        $this->tiruSocialite(null);
+
+        $this->get('/auth/google/daftar')
+            ->assertRedirect('https://accounts.google.com/o/oauth2/auth');
+    }
+
+    public function test_daftar_google_tanpa_kredensial_memberi_pesan(): void
+    {
+        config([
+            'services.google.client_id' => null,
+            'services.google.client_secret' => null,
+        ]);
+
+        $this->get('/auth/google/daftar')
+            ->assertRedirect(route('pengguna.daftar'))
+            ->assertSessionHas('error', 'Daftar dengan Google belum diaktifkan.');
+    }
+
+    public function test_callback_daftar_akun_baru_ke_laman_lengkapi(): void
+    {
+        $email = $this->emailUnik();
+
+        $this->tiruSocialite($this->akunGoogle('g-baru', $email, nama: 'Budi'));
+
+        $this->callbackDaftarDenganState()
+            ->assertRedirect(route('pengguna.daftar.lengkapi'))
+            ->assertSessionHas('pengguna.daftar.google');
+
+        // Belum ada akun dibuat dan belum login — hanya marker sesi.
+        $this->assertDatabaseMissing('penggunas', ['email' => $email]);
+        $this->assertGuest('pengguna');
+    }
+
+    public function test_callback_daftar_email_sudah_terikat_login_normal(): void
+    {
+        $email = $this->emailUnik();
+        $pengguna = $this->buatPengguna(['email' => $email]);
+
+        $this->tiruSocialite($this->akunGoogle('g-terikat', $email));
+
+        $this->callbackDaftarDenganState()->assertRedirect(route('landing.home'));
+
+        $this->assertAuthenticatedAs($pengguna, 'pengguna');
+        $this->assertSame('g-terikat', $pengguna->fresh()->google_id);
+    }
+
+    public function test_laman_lengkapi_tanpa_marker_dipantulkan_ke_daftar(): void
+    {
+        $this->get('/daftar/lengkapi')->assertRedirect(route('pengguna.daftar'));
+    }
+
+    public function test_laman_lengkapi_dengan_marker_tampil(): void
+    {
+        $email = $this->emailUnik();
+
+        $this->tiruSocialite($this->akunGoogle('g-lengkapi', $email, nama: 'Siti'));
+
+        // Callback menanam marker sesi; lalu laman lengkapi menampilkan email.
+        $this->callbackDaftarDenganState()->assertRedirect(route('pengguna.daftar.lengkapi'));
+
+        $this->get('/daftar/lengkapi')
+            ->assertOk()
+            ->assertSee($email, false)
+            ->assertSee('Siti', false);
+    }
+
+    public function test_lengkapi_sukses_membuat_akun_dan_login(): void
+    {
+        $email = $this->emailUnik();
+        $telepon = $this->teleponUnik();
+
+        $this->tiruSocialite($this->akunGoogle('g-simpan', $email, nama: 'Andi'));
+        $this->callbackDaftarDenganState()->assertRedirect(route('pengguna.daftar.lengkapi'));
+
+        $this->post('/daftar/lengkapi', [
+            'nama' => 'Andi Lengkap',
+            'telepon' => '0'.substr($telepon, 2),
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect(route('landing.home'))
+            ->assertSessionMissing([
+                'pengguna.daftar.google',
+                'pengguna.daftar.google_at',
+            ]);
+
+        $pengguna = Pengguna::query()->where('email', $email)->first();
+        $this->assertNotNull($pengguna);
+        $this->assertSame($telepon, $pengguna->telepon);
+        $this->assertTrue($pengguna->email_terverifikasi);
+        $this->assertSame('g-simpan', $pengguna->google_id);
+
+        $this->assertAuthenticatedAs($pengguna, 'pengguna');
+    }
+
+    public function test_lengkapi_telepon_duplikat_ditolak(): void
+    {
+        $telepon = $this->teleponUnik();
+        $this->buatPengguna(['telepon' => $telepon]);
+
+        $email = $this->emailUnik();
+        $this->tiruSocialite($this->akunGoogle('g-dup', $email, nama: 'Dup'));
+        $this->callbackDaftarDenganState()->assertRedirect(route('pengguna.daftar.lengkapi'));
+
+        $this->post('/daftar/lengkapi', [
+            'nama' => 'Dup Telepon',
+            'telepon' => '0'.substr($telepon, 2),
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertSessionHasErrors('telepon');
+
+        $this->assertDatabaseMissing('penggunas', ['email' => $email]);
+        $this->assertGuest('pengguna');
+    }
+
+    public function test_lengkapi_sandi_pendek_ditolak(): void
+    {
+        $email = $this->emailUnik();
+        $this->tiruSocialite($this->akunGoogle('g-pendek', $email, nama: 'Pendek'));
+        $this->callbackDaftarDenganState()->assertRedirect(route('pengguna.daftar.lengkapi'));
+
+        $this->post('/daftar/lengkapi', [
+            'nama' => 'Sandi Pendek',
+            'telepon' => '0'.substr($this->teleponUnik(), 2),
+            'password' => 'pendek',
+            'password_confirmation' => 'pendek',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('penggunas', ['email' => $email]);
+    }
+
     // ---------- 8. Akun hasil migrasi bisa login ----------
 
     public function test_akun_hasil_migrasi_login_dengan_sandi_warung_lama(): void
@@ -712,6 +895,9 @@ class PenggunaAuthTest extends TestCase
 
     public function test_login_web_tetap_tercatat_di_login_log(): void
     {
+        // Jalur login staf lama (/login) sudah ditutup; login guard `web` kini
+        // terjadi saat pilih warung. Listener CatatLogin tetap menulis baris
+        // login_logs untuk akun panel itu.
         $warung = Warung::create([
             'nama' => 'Warung Log '.$this->teleponUnik(),
             'telepon' => $this->teleponUnik(),
@@ -720,17 +906,24 @@ class PenggunaAuthTest extends TestCase
             'aktif' => true,
         ]);
 
-        $user = User::factory()->create(['warung_id' => $warung->id]);
+        $pengguna = $this->buatPengguna(['nama' => 'Kasir Log']);
+        $pengguna->warungs()->attach($warung->getKey(), ['peran' => \App\Models\AnggotaWarung::PERAN_KASIR]);
 
-        $this->post('/login', [
-            'identifier' => $user->username,
-            'password' => 'password',
-        ])->assertRedirect(route('home'));
+        $this->actingAs($pengguna, 'pengguna')
+            ->post(route('warungku.pilih', $warung))
+            ->assertRedirect(route('home'));
 
-        $this->assertAuthenticatedAs($user, 'web');
+        $panel = User::withoutGlobalScope('warung')
+            ->where('pengguna_id', $pengguna->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
+
+        $this->assertNotNull($panel);
+        $this->assertAuthenticatedAs($panel, 'web');
         $this->assertDatabaseHas('login_logs', [
-            'user_id' => $user->id,
-            'role' => $user->role,
+            'warung_id' => $warung->getKey(),
+            'user_id' => $panel->getKey(),
+            'role' => 'kasir',
         ]);
     }
 

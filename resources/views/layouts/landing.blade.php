@@ -27,6 +27,8 @@
                class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
             <a href="{{ route('warungku.index') }}"
                class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
+            <a href="{{ url('/dokumentasi') }}"
+               class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
 
             @if (auth('pengguna')->check())
                 @php
@@ -60,23 +62,55 @@
             @endif
         </nav>
 
-        <div class="lonceng-wrap">
+        {{-- Kanan top-bar: toggle tema + lonceng. Toggle tema menulis
+             `data-tema` di <html> dan localStorage['warungku-tema'] (mekanisme
+             yang sama dengan panel). Ikon bulan/matahari berganti lewat CSS
+             berdasarkan :root[data-tema] — tidak bergantung pada JS saat
+             load, jadi tidak ada kedipan. Tampil untuk tamu maupun login. --}}
+        <div class="kanan-landing">
             <button type="button"
-                    class="lonceng-btn"
-                    id="lonceng-btn"
-                    aria-label="Notifikasi"
-                    aria-expanded="false"
-                    aria-controls="lonceng-panel">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" stroke-linejoin="round"
-                     aria-hidden="true">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    class="tema-toggle-landing"
+                    id="tema-toggle-landing"
+                    aria-label="Ganti tema"
+                    aria-pressed="false">
+                <svg class="ikon-bulan" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+                <svg class="ikon-matahari" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2"></path>
+                    <path d="M12 20v2"></path>
+                    <path d="M4.93 4.93l1.41 1.41"></path>
+                    <path d="M17.66 17.66l1.41 1.41"></path>
+                    <path d="M2 12h2"></path>
+                    <path d="M20 12h2"></path>
+                    <path d="M6.34 17.66l-1.41 1.41"></path>
+                    <path d="M19.07 4.93l-1.41 1.41"></path>
                 </svg>
             </button>
-            <div class="lonceng-panel" id="lonceng-panel" hidden>
-                <p class="lonceng-kosong">Belum ada notifikasi.</p>
+
+            <div class="lonceng-wrap">
+                <button type="button"
+                        class="lonceng-btn"
+                        id="lonceng-btn"
+                        aria-label="Notifikasi"
+                        aria-expanded="false"
+                        aria-controls="lonceng-panel">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round"
+                         aria-hidden="true">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                </button>
+                <div class="lonceng-panel" id="lonceng-panel" hidden>
+                    <p class="lonceng-kosong">Belum ada notifikasi.</p>
+                </div>
             </div>
         </div>
     </header>
@@ -147,6 +181,35 @@
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') tutup();
             });
+        })();
+    </script>
+
+    {{-- Toggle tema di top-bar (samping lonceng): bulan saat gelap, matahari
+         saat terang. Menulis data-tema + localStorage['warungku-tema'] —
+         perilaku & kunci storage sama dengan panel/pengaturan lama. --}}
+    <script>
+        (function () {
+            var btn = document.getElementById('tema-toggle-landing');
+            if (!btn) return;
+
+            function temasSekarang() {
+                return document.documentElement.dataset.tema === 'gelap' ? 'gelap' : 'terang';
+            }
+
+            function sinkronAria() {
+                btn.setAttribute('aria-pressed', temasSekarang() === 'gelap' ? 'true' : 'false');
+            }
+
+            btn.addEventListener('click', function () {
+                var baru = temasSekarang() === 'gelap' ? 'terang' : 'gelap';
+                document.documentElement.dataset.tema = baru;
+                try {
+                    localStorage.setItem('warungku-tema', baru);
+                } catch (e) { /* localStorage bisa diblokir; abaikan */ }
+                sinkronAria();
+            });
+
+            sinkronAria();
         })();
     </script>
 

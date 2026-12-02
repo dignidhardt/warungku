@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Pengguna;
 use App\Models\User;
-use App\Models\Warung;
+use App\Services\OtpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 /**
@@ -44,6 +46,25 @@ class PengaturanTemaTest extends TestCase
         ], $atribut));
     }
 
+    /** Nomor yang OTP-nya sedang ditangkap dari log. */
+    private ?string $otpTertangkap = null;
+
+    /**
+     * Pasang penangkap OTP mode dev SEBELUM request pengiriman dijalankan.
+     * OtpService menulis "OTP (mode dev) untuk <e164>: <kode>" ke log; listener
+     * membaca event MessageLogged agar tidak bergantung pada handler Monolog.
+     */
+    private function pasangPenangkapOtp(string $e164): void
+    {
+        $this->otpTertangkap = null;
+
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use ($e164) {
+            if (preg_match('/mode dev.*untuk '.preg_quote($e164, '/').': (\d{6})/', (string) $event->message, $m) === 1) {
+                $this->otpTertangkap = $m[1];
+            }
+        });
+    }
+
     // ---------- 1. Guest ditolak ----------
 
     public function test_guest_pengaturan_dialihkan_ke_masuk(): void
@@ -51,9 +72,9 @@ class PengaturanTemaTest extends TestCase
         $this->get('/pengaturan')->assertRedirect(url('/masuk'));
     }
 
-    // ---------- 2. Halaman Pengaturan berisi tema & info akun ----------
+    // ---------- 2. Halaman Pengaturan berisi info akun + aksi edit ----------
 
-    public function test_pengaturan_tampil_tema_dan_info_akun(): void
+    public function test_pengaturan_tampil_info_akun_dan_aksi_edit(): void
     {
         $pengguna = $this->buatPengguna([
             'nama' => 'Siti Rahma',
@@ -64,15 +85,183 @@ class PengaturanTemaTest extends TestCase
 
         $respons->assertOk();
 
-        // Toggle segmen Gelap/Terang + tombol Salin.
-        $respons->assertSee('Gelap', false);
-        $respons->assertSee('Terang', false);
-        $respons->assertSee('Salin', false);
-
         // Info akun: nama, UID, class container patokan.
         $respons->assertSee($pengguna->nama, false);
         $respons->assertSee((string) $pengguna->uid, false);
         $respons->assertSee('kontainer-patokan', false);
+
+        // Ikon Salin (clipboard) tetap ada walau label teks "Salin" diganti
+        // ikon; tombol pena untuk nama/telepon/email dirender.
+        $respons->assertSee('tombol-salin', false);
+        $respons->assertSee('aria-label="Salin UID"', false);
+        $respons->assertSee('data-edit-toggle="nama"', false);
+        $respons->assertSee('data-edit-toggle="telepon"', false);
+        $respons->assertSee('data-edit-toggle="email"', false);
+
+        // Segmented control Gelap/Terang DIHAPUS dari konten (pindah ke top-bar).
+        $respons->assertDontSee('segmen-tema', false);
+        $respons->assertDontSee('Gelap', false);
+        $respons->assertDontSee('Terang', false);
+    }
+
+    // ---------- 2b. Indikator verifikasi ----------
+
+    public function test_telepon_terisi_dianggap_terverifikasi(): void
+    {
+        // Akun dibuat lewat OTP: telepon terisi = terverifikasi (badge muncul,
+        // tanpa tombol Verifikasi telepon).
+        $pengguna = $this->buatPengguna();
+
+        $respons = $this->actingAs($pengguna, 'pengguna')->get('/pengaturan');
+
+        $respons->assertOk();
+        $respons->assertSee($pengguna->telepon, false);
+        // Badge verifikasi dirender (dipakai telepon yang sudah terisi).
+        $respons->assertSee('badge-verif', false);
+    }
+
+    public function test_email_belum_terverifikasi_menampilkan_tombol_verifikasi(): void
+    {
+        $pengguna = $this->buatPengguna([
+            'email' => 'belum-'.bin2hex(random_bytes(4)).'@contoh.com',
+        ]);
+
+        $respons = $this->actingAs($pengguna, 'pengguna')->get('/pengaturan');
+
+        $respons->assertOk();
+        $respons->assertSee('aksi-verif-email', false);
+        // Tombol Verifikasi (kelas yang sama untuk telepon & email).
+        $respons->assertSee('Verifikasi', false);
+    }
+
+    public function test_email_terverifikasi_menampilkan_centang_bukan_tombol(): void
+    {
+        $pengguna = $this->buatPengguna([
+            'email' => 'sudah-'.bin2hex(random_bytes(4)).'@contoh.com',
+        ]);
+        $pengguna->forceFill(['email_terverifikasi' => true])->save();
+
+        $respons = $this->actingAs($pengguna, 'pengguna')->get('/pengaturan');
+
+        $respons->assertOk();
+        $respons->assertSee('badge-verif', false);
+        // Tombol Verifikasi email TIDAK dirender bila sudah terverifikasi.
+        // Asersi menargetkan TAG tombolnya, bukan substring kelas generik —
+        // inline JS laman tetap memuat '.aksi-verif-email' (selector popup)
+        // sehingga asersi substring mentah akan salah menyala.
+        $respons->assertDontSee('class="tombol kecil abu aksi-verif-email"', false);
+    }
+
+    // ---------- 2c. Edit nama ----------
+
+    public function test_ubah_nama_tersimpan_langsung(): void
+    {
+        $pengguna = $this->buatPengguna(['nama' => 'Nama Lama']);
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->post('/pengaturan/nama', ['nama' => 'Nama Baru'])
+            ->assertRedirect(route('pengaturan.show'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('Nama Baru', $pengguna->fresh()->nama);
+    }
+
+    public function test_ubah_nama_kosong_ditolak(): void
+    {
+        $pengguna = $this->buatPengguna(['nama' => 'Tetap']);
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->post('/pengaturan/nama', ['nama' => ''])
+            ->assertSessionHasErrors('nama');
+
+        $this->assertSame('Tetap', $pengguna->fresh()->nama);
+    }
+
+    // ---------- 2d. Ubah telepon via OTP ----------
+
+    public function test_ubah_telepon_lewat_alur_otp(): void
+    {
+        // Mode dev: token kosong -> OTP ditulis ke log, tidak ada HTTP keluar.
+        config(['services.fonnte.token' => null]);
+
+        $pengguna = $this->buatPengguna();
+        $teleponLama = $pengguna->telepon;
+
+        // Nomor baru yang belum dipakai akun lain.
+        do {
+            $baru = $this->teleponUnik();
+        } while ($baru === $teleponLama);
+
+        $lokalBaru = '0'.substr($baru, 2);
+
+        // 2) Pasang penangkap sebelum mengirim, lalu kirim OTP ke nomor baru
+        //    (konteks server `ubah-telepon`).
+        $this->pasangPenangkapOtp($baru);
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->postJson('/pengaturan/telepon/kirim', ['telepon' => $lokalBaru])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $otp = $this->otpTertangkap;
+        $this->assertNotNull($otp, 'OTP mode dev harus tertulis di log.');
+
+        // Nomor LAMA masih utuh sebelum verifikasi.
+        $this->assertSame($teleponLama, $pengguna->fresh()->telepon);
+
+        // 3) Periksa OTP -> nomor baru tersimpan.
+        $this->actingAs($pengguna, 'pengguna')
+            ->postJson('/pengaturan/telepon/periksa', ['telepon' => $lokalBaru, 'kode' => $otp])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertSame($baru, $pengguna->fresh()->telepon);
+    }
+
+    public function test_ubah_telepon_tanpa_otp_tidak_menyimpan(): void
+    {
+        $pengguna = $this->buatPengguna();
+        $teleponLama = $pengguna->telepon;
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->postJson('/pengaturan/telepon/periksa', [
+                'telepon' => '0'.substr($this->teleponUnik(), 2),
+                'kode' => '000000',
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        $this->assertSame($teleponLama, $pengguna->fresh()->telepon);
+    }
+
+    public function test_telepon_baru_duplikat_ditolak_di_kirim(): void
+    {
+        $pemakai = $this->buatPengguna();
+        $pengguna = $this->buatPengguna();
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->postJson('/pengaturan/telepon/kirim', ['telepon' => $pemakai->telepon])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+    }
+
+    public function test_ubah_telepon_kirim_memakai_konteks_ubah_telepon(): void
+    {
+        // Konteks server baru: baris OTP tersimpan dengan konteks `ubah-telepon`,
+        // BUKAN `daftar-warung`.
+        config(['services.fonnte.token' => null]);
+
+        $pengguna = $this->buatPengguna();
+        $baru = $this->teleponUnik();
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->postJson('/pengaturan/telepon/kirim', ['telepon' => '0'.substr($baru, 2)])
+            ->assertOk();
+
+        $this->assertDatabaseHas('otp_verifikasis', [
+            'tujuan' => $baru,
+            'konteks' => OtpService::KONTEKS_UBAH_TELEPON,
+        ]);
     }
 
     // ---------- 3. Landing: Akun saat login, Masuk saat guest ----------
@@ -110,9 +299,9 @@ class PengaturanTemaTest extends TestCase
 
     public function test_skrip_tema_ada_di_semua_laman_theme_lain(): void
     {
-        // Tamu: laman daftar pengguna + login lama.
+        // Tamu: laman daftar pengguna + laman masuk pengguna (pengganti /login).
         $this->get('/daftar')->assertOk()->assertSee('warungku-tema', false);
-        $this->get('/login')->assertOk()->assertSee('warungku-tema', false);
+        $this->get('/masuk')->assertOk()->assertSee('warungku-tema', false);
 
         // Pengguna login: laman Pengaturan.
         $pengguna = $this->buatPengguna();
@@ -120,32 +309,48 @@ class PengaturanTemaTest extends TestCase
             ->get('/pengaturan')
             ->assertOk()
             ->assertSee('warungku-tema', false);
-
-        // Login user warung butuh sesi warung (pola sama WarungAuthTest).
-        $warung = Warung::create([
-            'nama' => 'Warung Tema',
-            'telepon' => $this->teleponUnik(),
-            'email' => null,
-            'password' => 'rahasia123',
-            'aktif' => true,
-        ]);
-
-        $this->actingAs($warung, 'warung')
-            ->get('/warung/user/login')
-            ->assertOk()
-            ->assertSee('warungku-tema', false);
     }
 
-    // ---------- 5. Sapaan di Home saat login ----------
+    // ---------- 4b. Toggle tema pindah ke top-bar landing ----------
 
-    public function test_home_menyapa_pengguna_saat_login(): void
+    public function test_toggle_tema_ada_di_topbar_landing_samping_lonceng(): void
     {
+        // Tamu maupun login: tombol tema tampil di top-bar, di dalam grup kanan
+        // bersama lonceng, dan menulis localStorage['warungku-tema'].
+        $respons = $this->get('/');
+
+        $respons->assertOk();
+        $respons->assertSee('tema-toggle-landing', false);
+        $respons->assertSee('kanan-landing', false);
+        $respons->assertSee('warungku-tema', false);
+        // Ikon bulan & matahari ada (dipilih CSS berdasarkan data-tema).
+        $respons->assertSee('ikon-bulan', false);
+        $respons->assertSee('ikon-matahari', false);
+    }
+
+    public function test_toggle_tema_tampil_juga_saat_pengguna_login(): void
+    {
+        $pengguna = $this->buatPengguna();
+
+        $this->actingAs($pengguna, 'pengguna')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('tema-toggle-landing', false);
+    }
+
+    // ---------- 5. Home dikosongkan (S3) — top-bar tetap, tanpa sapaan ----------
+
+    public function test_home_saat_login_tetap_menampilkan_topbar_tanpa_sapaan(): void
+    {
+        // Sejak S3 isi Home dihapus total: tidak ada sapaan "Halo,". Yang
+        // tersisa hanya top-bar landing (termasuk toggle tema di kanan).
         $pengguna = $this->buatPengguna(['nama' => 'Budi Santoso']);
 
         $this->actingAs($pengguna, 'pengguna')
             ->get('/')
             ->assertOk()
-            ->assertSee('Halo,', false);
+            ->assertSee('topbar-landing', false)
+            ->assertDontSee('Halo,', false);
     }
 
     // ---------- 6. Panel tetap sehat (regresi tema tidak mematikan panel) ----------

@@ -25,8 +25,7 @@
              menginterpolasi nilai Blade ke dalam string JS. --}}
         <form action="{{ route('pengguna.daftar.simpan') }}" method="POST" id="form-daftar"
               data-url-otp-kirim="{{ route('otp.kirim') }}"
-              data-url-otp-periksa="{{ route('pengguna.otp.periksa') }}"
-              data-url-verif-google="{{ route('warung.google.verifikasi') }}">
+              data-url-otp-periksa="{{ route('pengguna.otp.periksa') }}">
             @csrf
 
             <div class="bidang">
@@ -42,7 +41,7 @@
                            required autocomplete="tel" placeholder="0812 3456 7890"
                            @if ($teleponTerverifikasi) readonly @endif>
                     <button type="button" class="tombol kecil abu" id="tombol-kirim-otp"
-                            @if ($teleponTerverifikasi) hidden @endif>Verifikasi</button>
+                            @if ($teleponTerverifikasi) hidden @endif>Kirim OTP</button>
                 </div>
                 <span class="badge-verif" id="badge-telepon" @if (! $teleponTerverifikasi) hidden @endif>&#10003; terverifikasi</span>
 
@@ -55,14 +54,8 @@
 
             <div class="bidang">
                 <label for="email">Email (boleh kosong)</label>
-                <div class="baris-verifikasi">
-                    <input type="email" id="email" name="email" value="{{ old('email', $emailTerverifikasi) }}"
-                           @if ($emailTerverifikasi) readonly @endif autocomplete="email" placeholder="nama@contoh.com">
-                    <button type="button" class="tombol kecil abu" id="tombol-verif-email"
-                            @if ($emailTerverifikasi) hidden @endif>Verifikasi</button>
-                </div>
-                <span class="badge-verif" id="badge-email" @if (! $emailTerverifikasi) hidden @endif>&#10003; terverifikasi</span>
-                <div class="bantuan">Verifikasi email lewat akun Google (opsional).</div>
+                <input type="email" id="email" name="email" value="{{ old('email') }}"
+                       autocomplete="email" placeholder="nama@contoh.com">
             </div>
 
             <div class="baris-form">
@@ -81,6 +74,15 @@
             <button type="submit" class="tombol blok masuk">Daftar</button>
         </form>
 
+        @if (filled(config('services.google.client_id')))
+            <div class="pemisah">atau</div>
+
+            <a href="{{ route('pengguna.google.daftar') }}" class="tombol-google">
+                <span class="ikon-g" aria-hidden="true">G</span>
+                Daftar dengan Google
+            </a>
+        @endif
+
         <p class="tautan-bawah">
             Sudah punya akun? <a href="{{ route('pengguna.masuk') }}">Masuk di sini</a>
         </p>
@@ -94,18 +96,14 @@
         var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         var urlOtpKirim = form.dataset.urlOtpKirim;
         var urlOtpPeriksa = form.dataset.urlOtpPeriksa;
-        var urlVerifGoogle = form.dataset.urlVerifGoogle;
 
         var inputTelepon = document.getElementById('telepon');
-        var inputEmail = document.getElementById('email');
         var badgeTelepon = document.getElementById('badge-telepon');
-        var badgeEmail = document.getElementById('badge-email');
         var barisOtp = document.getElementById('baris-otp');
         var kodeOtp = document.getElementById('kode-otp');
         var pesanOtp = document.getElementById('pesan-otp');
         var tombolKirim = document.getElementById('tombol-kirim-otp');
         var tombolPeriksa = document.getElementById('tombol-periksa-otp');
-        var tombolVerifEmail = document.getElementById('tombol-verif-email');
 
         function kirimJson(url, data) {
             return fetch(url, {
@@ -158,53 +156,6 @@
         inputTelepon.addEventListener('input', function () {
             if (!inputTelepon.readOnly) {
                 badgeTelepon.hidden = true;
-            }
-        });
-
-        // --- Verifikasi email lewat popup Google ---
-        var jendelaPopup = null;
-
-        tombolVerifEmail.addEventListener('click', function () {
-            var lebar = 520;
-            var tinggi = 640;
-            var kiri = (window.screen.width - lebar) / 2;
-            var atas = (window.screen.height - tinggi) / 2;
-            jendelaPopup = window.open(
-                urlVerifGoogle,
-                'verifikasi-google',
-                'width=' + lebar + ',height=' + tinggi + ',left=' + kiri + ',top=' + atas
-            );
-        });
-
-        // Popup mengirim hasil lewat postMessage. Hanya terima dari origin
-        // aplikasi ini, DAN dari jendela popup yang kita buka sendiri, serta
-        // hanya payload yang bentuknya dikenal.
-        window.addEventListener('message', function (event) {
-            if (event.origin !== window.location.origin) {
-                return;
-            }
-
-            if (jendelaPopup === null || event.source !== jendelaPopup) {
-                return;
-            }
-
-            var data = event.data || {};
-
-            if (data.tipe === 'warung-email-terverifikasi' && data.email) {
-                inputEmail.value = data.email;
-                inputEmail.readOnly = true;
-                badgeEmail.hidden = false;
-                tombolVerifEmail.hidden = true;
-            } else if (data.tipe === 'warung-email-gagal') {
-                pesanOtp.textContent = data.pesan || 'Verifikasi email gagal.';
-            }
-        });
-
-        // Email diubah manual setelah terverifikasi: buang badge agar isian
-        // yang berbeda tidak lolos sebagai email terverifikasi.
-        inputEmail.addEventListener('input', function () {
-            if (!inputEmail.readOnly) {
-                badgeEmail.hidden = true;
             }
         });
     })();

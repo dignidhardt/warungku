@@ -153,9 +153,9 @@ class MigrasiAkunPenggunaTest extends TestCase
             DB::table('anggota_warung')
                 ->where('pengguna_id', $pengguna->id)
                 ->where('warung_id', $warung->id)
-                ->where('peran', 'pemilik')
+                ->where('peran', 'admin')
                 ->exists(),
-            'Pivot pemilik harus dibuat untuk warung hasil migrasi.'
+            'Pivot admin harus dibuat untuk warung hasil migrasi.'
         );
 
         // Relasi model membaca pivot beserta peran.
@@ -220,9 +220,9 @@ class MigrasiAkunPenggunaTest extends TestCase
             DB::table('anggota_warung')
                 ->where('pengguna_id', $penggunaNormal->id)
                 ->where('warung_id', $warungNormal->id)
-                ->where('peran', 'pemilik')
+                ->where('peran', 'admin')
                 ->exists(),
-            'Pivot pemilik warung normal harus dibuat.'
+            'Pivot admin warung normal harus dibuat.'
         );
     }
 

@@ -2,6 +2,12 @@
    Aksen utama #0D9D8D, gelap #0B7E72, latar #F7FAF9, tint #E6F6F3.
    Merah hanya untuk hal fungsional (error / tombol hapus). */
 
+/* Atribut [hidden] HARUS menang atas display eksplisit (.badge-verif,
+   .baris-otp, dsb. memakai display flex/inline-flex yang menimpa
+   UA-stylesheet bila tidak diguard — bug badge "terverifikasi" tampil
+   sebelum isian apa pun). */
+[hidden] { display: none !important; }
+
 :root {
     /* Aksen toska */
     --toska: #0D9D8D;
@@ -138,6 +144,41 @@ a:hover { text-decoration: underline; }
     background: rgba(255, 255, 255, .18);
 }
 
+/* Toggle tema di top-bar panel: satu tombol ikon di samping judul.
+   Ikon bulan tampil saat tema gelap, matahari saat terang — dipilih CSS
+   berdasarkan :root[data-tema] supaya tidak bergantung pada JS. */
+.tema-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.tema-toggle:hover {
+    background: rgba(255, 255, 255, .18);
+}
+
+.tema-toggle .ikon-bulan,
+.tema-toggle .ikon-matahari {
+    display: none;
+}
+
+:root[data-tema='gelap'] .tema-toggle .ikon-bulan {
+    display: block;
+}
+
+:root:not([data-tema='gelap']) .tema-toggle .ikon-matahari {
+    display: block;
+}
+
 /* ---------- Kerangka ---------- */
 .kerangka {
     display: flex;
@@ -159,6 +200,30 @@ a:hover { text-decoration: underline; }
     width: 0;
     padding: 0;
     border-right: 0;
+}
+
+/* Blok "Warung <nama>" di atas menu. Diberi margin bawah cukup besar supaya
+   tidak menempel ke menu pertama (Beranda) dan terbaca sebagai header
+   tersendiri. */
+.warung-aktif {
+    padding: 4px 20px 0;
+    margin-bottom: 18px;
+    white-space: nowrap;
+}
+
+.warung-aktif .label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--abu);
+}
+
+.warung-aktif strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 15px;
+    color: var(--teks);
 }
 
 .sidebar a {
@@ -607,7 +672,7 @@ table.tabel tfoot td {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 8px 0;
+    padding: 14px 0;
     border-bottom: 1px solid var(--garis);
 }
 .baris-data:last-child { border-bottom: none; }
@@ -1367,56 +1432,104 @@ table.tabel tfoot td {
 
 .kontainer-patokan > .kartu > h3 { text-align: center; }
 
-/* ---------- Pengaturan: blok tema & akun ---------- */
+/* Laman Dokumentasi (placeholder): kontainer patokan dengan ruang atas
+   seperti laman Warungku/Pengaturan. */
+.kontainer-dokumentasi { margin: 24px auto; padding: 0 24px; }
 
-.pengaturan-blok { margin-top: 20px; }
+.kontainer-dokumentasi h2 { font-size: 20px; color: var(--teks); }
 
-.pengaturan-label {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    color: var(--abu);
-    font-weight: 700;
-    margin-bottom: 10px;
+/* ---------- Pengaturan: info akun + edit per baris ---------- */
+
+/* Laman Pengaturan memakai container patokan dengan ruang atas seperti laman
+   Warungku (`margin: 24px auto`) supaya judul tidak menempel top-bar. */
+.kontainer-pengaturan { margin: 24px auto; padding: 0 24px; }
+
+/* Judul "Pengaturan" rata kiri. Selector ditulis dengan specificity setara
+   `.kontainer-patokan > .kartu > h3` (yang rata tengah) supaya override-nya
+   menang, pola sama dengan `.judul-warungku`. */
+.kontainer-patokan .judul-pengaturan h3 {
+    text-align: left;
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
 }
 
-/* Segment control dua pilihan (Gelap | Terang). */
-.segmen-tema {
-    display: inline-flex;
-    border: 1px solid var(--garis-teguh);
-    border-radius: var(--radius-tombol);
-    overflow: hidden;
-}
+.pengaturan-akun { margin-top: 8px; }
 
-.segmen-tema .segmen-opsi {
-    min-width: 100px;
-    height: 38px;
-    padding: 0 16px;
-    border: 0;
-    background: var(--putih);
-    color: var(--teks-lembut);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background .15s, color .15s;
-}
+/* Satu baris akun: baris-data utama + (opsional) panel edit di bawahnya. */
+.baris-akun { border-bottom: 1px solid var(--garis); }
+.baris-akun:last-child { border-bottom: none; }
 
-.segmen-tema .segmen-opsi:last-child { border-left: 1px solid var(--garis-teguh); }
+.baris-akun .baris-data { border-bottom: none; }
 
-.segmen-tema .segmen-opsi:hover { background: var(--latar-lembut); }
-
-.segmen-tema .segmen-opsi.aktif {
-    background: var(--toska);
-    color: #fff;
-}
-
-/* Baris UID: kode monospace + tombol Salin. */
-.baris-salin {
+/* Nilai + kontrol di sisi kanan tiap baris. */
+.nilai-akun {
     display: inline-flex;
     align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
 }
 
+/* Tombol ikon baris (pena & clipboard): ukuran IDENTIK. */
+.tombol-ikon-baris {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--garis);
+    border-radius: 8px;
+    background: var(--putih);
+    color: var(--abu);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.tombol-ikon-baris:hover,
+.tombol-ikon-baris:focus-visible {
+    background: var(--tint);
+    border-color: var(--toska);
+    color: var(--toska-gelap);
+}
+
+/* Tombol Verifikasi (telepon & email) memakai `.tombol kecil abu` yang sama
+   sehingga ukurannya identik. Aksi verifikasi inline selebar mungkin tanpa
+   merusak tinggi baris. */
+
+/* Panel edit inline di bawah baris. */
+.edit-baris {
+    padding: 0 0 14px;
+}
+
+.edit-baris[hidden] { display: none; }
+
+.form-baris {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.form-baris input {
+    flex: 1 1 220px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--garis-teguh);
+    border-radius: 10px;
+    font-size: 14px;
+    background: var(--putih);
+    color: var(--teks);
+}
+
+.form-baris input:focus {
+    outline: 2px solid rgba(13, 157, 141, .25);
+    border-color: var(--toska);
+}
+
+/* Kode UID monospace (dipakai di baris UID). */
 .nilai-uid {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 15px;
@@ -1865,6 +1978,13 @@ body.halaman-auth {
 .baris-otp input { flex: 1; height: 42px; }
 .baris-otp .tombol { flex-shrink: 0; height: 42px; }
 
+/* Tombol "Kirim OTP" & "Periksa OTP" ukuran identik. */
+.baris-verifikasi .tombol.kecil,
+.baris-otp .tombol.kecil {
+    min-width: 104px;
+    justify-content: center;
+}
+
 .badge-verif {
     display: inline-flex;
     align-items: center;
@@ -2081,9 +2201,51 @@ body.halaman-auth {
 
 .akun-keluar:hover { background: rgba(220, 53, 69, .08); }
 
+/* Grup kanan top-bar: toggle tema + lonceng berdampingan. */
+.kanan-landing {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Toggle tema landing (bulan/matahari). Ukuran & bentuk sejajar lonceng;
+   ikon dipilih CSS dari :root[data-tema] supaya benar walau JS telat. */
+.tema-toggle-landing {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius-tombol);
+    background: var(--putih);
+    color: var(--abu);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+
+.tema-toggle-landing:hover {
+    background: var(--tint);
+    color: var(--toska-gelap);
+}
+
+.tema-toggle-landing .ikon-bulan,
+.tema-toggle-landing .ikon-matahari {
+    display: none;
+}
+
+:root[data-tema='gelap'] .tema-toggle-landing .ikon-bulan {
+    display: block;
+}
+
+:root:not([data-tema='gelap']) .tema-toggle-landing .ikon-matahari {
+    display: block;
+}
+
 /* Lonceng di kanan + dropdown placeholder. */
 .lonceng-wrap {
-    justify-self: end;
     position: relative;
 }
 
@@ -2342,3 +2504,49 @@ body.halaman-auth {
 .baris-undang .tombol { flex-shrink: 0; height: 42px; }
 
 .form-undang .pesan { margin-top: 10px; margin-bottom: 0; }
+
+/* Kartu warung = tombol pilih panel. Tombol memenuhi lebar kartu, gaya
+   netral (bukan tombol berwarna), dengan affordance klik yang jelas. */
+.form-pilih-warung { margin: 0; }
+
+.kartu-pilih-warung {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    padding: 8px 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border-radius: 10px;
+    transition: background-color .15s ease;
+}
+
+.kartu-pilih-warung:hover:not(:disabled),
+.kartu-pilih-warung:focus-visible:not(:disabled) {
+    background: var(--latar-lembut);
+}
+
+.kartu-pilih-warung:disabled {
+    cursor: default;
+    opacity: .65;
+}
+
+/* Baris ubah peran di tabel Anggota: select + tombol sejajar. */
+.baris-ubah-peran {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+}
+
+.baris-ubah-peran select {
+    padding: 6px 8px;
+    border: 1px solid var(--garis);
+    border-radius: 8px;
+    background: var(--latar);
+    color: var(--teks);
+    font: inherit;
+}

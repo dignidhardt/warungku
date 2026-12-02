@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AnggotaWarung;
 use App\Models\Pengguna;
 use App\Models\Warung;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -9,11 +10,11 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Sesi S5 — undangan anggota warung lewat UID publik.
+ * Undangan anggota warung lewat UID publik (login terpadu).
  *
- * Hanya PEMILIK warung yang boleh mengundang. Undangan hanya menambah baris
- * pivot `anggota` (akses ke daftar warung); akun panel (Admin/Kasir/Gudang)
- * tetap dibuat admin lewat menu Karyawan — itu bukan urusan undangan.
+ * Hanya ADMIN warung (dulu "pemilik") yang boleh mengundang. Undangan hanya
+ * menambah baris pivot peran `kasir`; akun panel dibuat otomatis saat anggota
+ * memilih warung dan perannya disinkronkan dari pivot.
  *
  * Database test persisten antar-run: fixture memakai nomor/nama unik yang
  * dihitung saat test berjalan, dan jumlah absolut tidak pernah di-assert.
@@ -63,7 +64,7 @@ class UndanganWarungTest extends TestCase
         ], $atribut));
     }
 
-    private function lekatkan(Pengguna $pengguna, Warung $warung, string $peran = 'pemilik'): void
+    private function lekatkan(Pengguna $pengguna, Warung $warung, string $peran = AnggotaWarung::PERAN_ADMIN): void
     {
         $pengguna->warungs()->attach($warung->getKey(), ['peran' => $peran]);
     }
@@ -85,17 +86,17 @@ class UndanganWarungTest extends TestCase
             ->first();
     }
 
-    // ---------- 1. Pemilik mengundang UID valid ----------
+    // ---------- 1. Admin mengundang UID valid ----------
 
-    public function test_pemilik_mengundang_uid_valid_membuat_pivot_anggota(): void
+    public function test_admin_mengundang_uid_valid_membuat_pivot_kasir(): void
     {
-        $pemilik = $this->buatPengguna(['nama' => 'Bu Siti']);
+        $admin = $this->buatPengguna(['nama' => 'Bu Siti']);
         $target = $this->buatPengguna(['nama' => 'Pak Budi']);
         $warung = $this->buatWarung();
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
 
-        $respons = $this->actingAs($pemilik, 'pengguna')
+        $respons = $this->actingAs($admin, 'pengguna')
             ->from(route('warungku.index'))
             ->post(route('warungku.undang', $warung), ['uid' => $target->uid]);
 
@@ -103,46 +104,46 @@ class UndanganWarungTest extends TestCase
 
         $pivot = $this->pivot($target, $warung);
         $this->assertNotNull($pivot, 'Pivot anggota harus dibuat.');
-        $this->assertSame('anggota', $pivot->peran);
+        $this->assertSame(AnggotaWarung::PERAN_KASIR, $pivot->peran);
 
-        // Pesan sukses menyebut nama target.
         $respons->assertSessionHas('success', function (string $pesan) use ($target): bool {
             return str_contains($pesan, $target->nama);
         });
     }
 
-    // ---------- 2. Target melihat warung dengan lencana Anggota ----------
+    // ---------- 2. Target melihat warung dengan badge perannya ----------
 
-    public function test_target_melihat_warung_di_list_dengan_lencana_anggota(): void
+    public function test_target_melihat_warung_di_list_dengan_badge_kasir(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $target = $this->buatPengguna();
         $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Diundang')]);
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($pemilik, 'pengguna')
+        $this->actingAs($admin, 'pengguna')
             ->post(route('warungku.undang', $warung), ['uid' => $target->uid]);
 
         $respons = $this->actingAs($target, 'pengguna')->get('/warungku');
 
         $respons->assertOk();
         $respons->assertSee($warung->nama, false);
-        $respons->assertSee('Anggota', false);
-        $respons->assertSee('Buka Panel', false);
+        $respons->assertSee('Kasir', false);
+        // Tombol lama "Buka Panel" sudah dihapus; kartu = tombol pilih.
+        $respons->assertDontSee('Buka Panel', false);
     }
 
     // ---------- 3. UID tak dikenal ----------
 
     public function test_uid_tidak_dikenal_ditolak_tanpa_pivot(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $warung = $this->buatWarung();
-        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
 
         $sebelum = DB::table('anggota_warung')->where('warung_id', $warung->getKey())->count();
 
-        $respons = $this->actingAs($pemilik, 'pengguna')
+        $respons = $this->actingAs($admin, 'pengguna')
             ->from(route('warungku.index'))
             ->post(route('warungku.undang', $warung), ['uid' => $this->uidTidakAda()]);
 
@@ -158,18 +159,18 @@ class UndanganWarungTest extends TestCase
         );
     }
 
-    // ---------- 4. Target sudah anggota / pemilik mengundang diri sendiri ----------
+    // ---------- 4. Target sudah anggota / admin mengundang diri sendiri ----------
 
     public function test_target_sudah_anggota_ditolak(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $anggota = $this->buatPengguna();
         $warung = $this->buatWarung();
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $respons = $this->actingAs($pemilik, 'pengguna')
+        $respons = $this->actingAs($admin, 'pengguna')
             ->from(route('warungku.index'))
             ->post(route('warungku.undang', $warung), ['uid' => $anggota->uid]);
 
@@ -178,43 +179,41 @@ class UndanganWarungTest extends TestCase
             return str_contains($pesan, 'sudah jadi anggota');
         });
 
-        // Tetap satu baris pivot (tak ada duplikat).
         $this->assertSame(1, DB::table('anggota_warung')
             ->where('pengguna_id', $anggota->getKey())
             ->where('warung_id', $warung->getKey())
             ->count());
     }
 
-    public function test_pemilik_mengundang_diri_sendiri_ditolak(): void
+    public function test_admin_mengundang_diri_sendiri_ditolak(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $warung = $this->buatWarung();
-        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
 
-        $respons = $this->actingAs($pemilik, 'pengguna')
+        $respons = $this->actingAs($admin, 'pengguna')
             ->from(route('warungku.index'))
-            ->post(route('warungku.undang', $warung), ['uid' => $pemilik->uid]);
+            ->post(route('warungku.undang', $warung), ['uid' => $admin->uid]);
 
         $respons->assertRedirect(route('warungku.index'));
         $respons->assertSessionHas('error', function (string $pesan): bool {
             return str_contains($pesan, 'sudah jadi anggota');
         });
 
-        // Peran pemilik tidak berubah jadi anggota.
-        $this->assertSame('pemilik', $this->pivot($pemilik, $warung)->peran);
+        $this->assertSame(AnggotaWarung::PERAN_ADMIN, $this->pivot($admin, $warung)->peran);
     }
 
-    // ---------- 5. Bukan pemilik → 403 ----------
+    // ---------- 5. Bukan admin → 403 ----------
 
-    public function test_anggota_biasa_tidak_boleh_mengundang(): void
+    public function test_anggota_kasir_tidak_boleh_mengundang(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $anggota = $this->buatPengguna();
         $target = $this->buatPengguna();
         $warung = $this->buatWarung();
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         $this->actingAs($anggota, 'pengguna')
             ->post(route('warungku.undang', $warung), ['uid' => $target->uid])
@@ -240,14 +239,14 @@ class UndanganWarungTest extends TestCase
 
     public function test_uid_huruf_kecil_dan_spasi_tetap_cocok(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $target = $this->buatPengguna();
         $warung = $this->buatWarung();
-        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
 
         $uidKecil = '  '.strtolower($target->uid).' ';
 
-        $this->actingAs($pemilik, 'pengguna')
+        $this->actingAs($admin, 'pengguna')
             ->from(route('warungku.index'))
             ->post(route('warungku.undang', $warung), ['uid' => $uidKecil])
             ->assertSessionHasNoErrors()
@@ -260,12 +259,12 @@ class UndanganWarungTest extends TestCase
 
     public function test_warung_nonaktif_menolak_undangan(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $target = $this->buatPengguna();
         $warung = $this->buatWarung(['aktif' => false]);
-        $this->lekatkan($pemilik, $warung, 'pemilik');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
 
-        $respons = $this->actingAs($pemilik, 'pengguna')
+        $respons = $this->actingAs($admin, 'pengguna')
             ->from(route('warungku.index'))
             ->post(route('warungku.undang', $warung), ['uid' => $target->uid]);
 
@@ -275,39 +274,38 @@ class UndanganWarungTest extends TestCase
         $this->assertNull($this->pivot($target, $warung));
     }
 
-    // ---------- 8. Tampilan pemilik vs anggota ----------
+    // ---------- 8. Tampilan admin vs anggota ----------
 
-    public function test_item_pemilik_menampilkan_form_undang_dan_daftar_anggota(): void
+    public function test_item_admin_menampilkan_form_undang_dan_daftar_anggota(): void
     {
-        $pemilik = $this->buatPengguna(['nama' => 'Pemilik Tampil']);
+        $admin = $this->buatPengguna(['nama' => 'Admin Tampil']);
         $anggota = $this->buatPengguna(['nama' => 'Anggota Tampil']);
         $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Tampil')]);
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $respons = $this->actingAs($pemilik, 'pengguna')->get('/warungku');
+        $respons = $this->actingAs($admin, 'pengguna')->get('/warungku');
 
         $respons->assertOk();
         $respons->assertSee('Undang Anggota', false);
         $respons->assertSee('name="uid"', false);
-        // Daftar anggota memuat nama pemilik & anggota beserta perannya.
-        $respons->assertSee('Pemilik Tampil', false);
+        // Nama anggota LAIN tampil; nama admin sendiri tidak (badge sendiri
+        // tampil di kartu, bukan di daftar anggota).
         $respons->assertSee('Anggota Tampil', false);
     }
 
     public function test_item_anggota_tidak_menampilkan_form_undang(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $anggota = $this->buatPengguna();
         $warung = $this->buatWarung();
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         $respons = $this->actingAs($anggota, 'pengguna')->get('/warungku');
 
         $respons->assertOk();
-        // Anggota hanya melihat warungnya, tanpa form/daftar anggota.
         $respons->assertDontSee('Undang Anggota', false);
         $respons->assertDontSee('name="uid"', false);
     }

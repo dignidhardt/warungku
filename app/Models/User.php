@@ -59,6 +59,7 @@ class User extends Authenticatable
         'password',
         'role',
         'warung_id',
+        'pengguna_id',
     ];
 
     /**

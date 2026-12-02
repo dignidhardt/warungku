@@ -55,17 +55,20 @@ use Illuminate\Support\Facades\Route;
 // tertimpa rute lain.
 Route::get('/', [LandingController::class, 'home'])->name('landing.home');
 
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-    // Cap per-IP di atas kuota per-akun 5/menit di controller: menahan
-    // credential spraying lintas banyak username dari satu IP. Limiter
-    // bernama `login` didefinisikan di bootstrap/app.php (kunci IP).
-    Route::post('/login', [LoginController::class, 'login'])
-        ->middleware('throttle:login')
-        ->name('login.attempt');
+// Laman Dokumentasi publik (tanpa auth): placeholder di menu top-bar landing.
+// Tamu maupun pengguna login bisa membukanya.
+Route::get('/dokumentasi', fn () => view('dokumentasi', ['aktif' => 'dokumentasi']))->name('dokumentasi');
 
-    Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('auth.google');
-});
+// Jalur login staff lama DITUTUP sejak login terpadu: /login (GET+POST)
+// dialihkan ke laman masuk pengguna. Nama rute `login`/`login.attempt` tetap
+// didaftarkan karena middleware `auth` bawaan dan controller lama masih
+// merujuknya sebagai tujuan redirect; keduanya kini hanya meneruskan ke
+// /masuk. Login Google lama tetap menuju /auth/google (dipakai alur
+// verifikasi email panel).
+Route::get('/login', fn () => redirect()->route('pengguna.masuk'))->name('login');
+Route::post('/login', fn () => redirect()->route('pengguna.masuk'))->name('login.attempt');
+
+Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('auth.google');
 
 // Callback Google sengaja di LUAR middleware guest: bila sesi pengguna
 // setengah jadi (mis. sudah login dari percobaan sebelumnya), middleware
@@ -118,19 +121,57 @@ Route::middleware(RedirectIfPengguna::class)->group(function () {
     Route::get('/auth/google/pengguna', [PenggunaAuthController::class, 'googleRedirect'])
         ->middleware('throttle:30,1')
         ->name('pengguna.google');
+
+    // "Daftar dengan Google" — jalur OAuth intent daftar. Callback tetap
+    // memakai /auth/google/callback (sudah terdaftar); state berawalan
+    // `daftar-pengguna:` diserahkan middleware ke googleDaftarCallback.
+    Route::get('/auth/google/daftar', [PenggunaAuthController::class, 'googleDaftarRedirect'])
+        ->middleware('throttle:30,1')
+        ->name('pengguna.google.daftar');
+
+    // Laman lengkapi-data daftar Google (nama/telepon/sandi). Tamu-only dan
+    // wajib punya marker sesi (5 menit) dari callback; tanpa itu dipantulkan
+    // ke /daftar oleh controller.
+    Route::get('/daftar/lengkapi', [PenggunaAuthController::class, 'showLengkapi'])
+        ->name('pengguna.daftar.lengkapi');
+    Route::post('/daftar/lengkapi', [PenggunaAuthController::class, 'lengkapi'])
+        ->middleware('throttle:pengguna-daftar')
+        ->name('pengguna.daftar.lengkapi.simpan');
 });
 
 // Keluar total (pengguna + warung + web) — satu tombol sesuai keputusan
 // pemilik. Sengaja TANPA middleware auth: logout harus selalu bisa dilakukan.
 Route::post('/keluar', [PenggunaAuthController::class, 'keluar'])->name('pengguna.keluar');
 
-// ---------- Pengaturan akun pengguna (S3) ----------
-// Laman sendiri untuk toggle tema dan info akun. Tamu diarahkan ke /masuk
-// lewat EnsurePengguna (bukan middleware `auth` bawaan yang menuju /login).
-// Rute /warungku (sesi S4) memakai middleware yang sama.
-Route::get('/pengaturan', [PengaturanController::class, 'show'])
-    ->middleware(EnsurePengguna::class)
-    ->name('pengaturan.show');
+// ---------- Pengaturan akun pengguna (S3/S4) ----------
+// Laman info akun + aksi edit per baris (nama langsung, telepon via OTP,
+// email via Google). Toggle tema sudah pindah ke top-bar landing sejak S4.
+// Tamu diarahkan ke /masuk lewat EnsurePengguna (bukan middleware `auth`
+// bawaan yang menuju /login). Rute /warungku memakai middleware yang sama.
+Route::middleware(EnsurePengguna::class)->group(function () {
+    Route::get('/pengaturan', [PengaturanController::class, 'show'])->name('pengaturan.show');
+
+    // Edit nama: disimpan langsung (tanpa verifikasi tambahan).
+    Route::post('/pengaturan/nama', [PengaturanController::class, 'ubahNama'])
+        ->middleware('throttle:10,1')
+        ->name('pengaturan.nama');
+
+    // Ubah telepon: OTP ke nomor BARU (konteks server `ubah-telepon`). Nomor
+    // lama utuh sampai periksa OTP berhasil — hanya `periksa` yang menulis.
+    Route::post('/pengaturan/telepon/kirim', [PengaturanController::class, 'kirimOtpTelepon'])
+        ->middleware('throttle:10,1')
+        ->name('pengaturan.telepon.kirim');
+    Route::post('/pengaturan/telepon/periksa', [PengaturanController::class, 'periksaOtpTelepon'])
+        ->middleware('throttle:20,1')
+        ->name('pengaturan.telepon.periksa');
+
+    // Ubah email: hanya diterima bila sudah diverifikasi lewat popup Google
+    // (marker sesi `pengguna.verifikasi.email`). Rute popup verifikasinya
+    // tetap `warung.google.verifikasi` yang sudah ada.
+    Route::post('/pengaturan/email', [PengaturanController::class, 'ubahEmail'])
+        ->middleware('throttle:10,1')
+        ->name('pengaturan.email');
+});
 
 // ---------- Tab Warungku (S4) ----------
 // Daftar warung milik akun pengguna, buat warung baru, dan pilih warung aktif.
@@ -174,12 +215,12 @@ Route::post('/warung/otp/periksa', fn () => redirect()->route('pengguna.daftar')
 Route::get('/auth/google/verifikasi', [GoogleVerifikasiController::class, 'redirect'])
     ->name('warung.google.verifikasi');
 
-// Laman 2: Login User Warung — butuh warung sudah login (dijaga di controller).
-// Panel log di kanan tetap tampil setelah user berhasil login.
-Route::get('/warung/user/login', [WarungAuthController::class, 'showUserLogin'])
+// Laman login staff lama DITUTUP (login terpadu): pilih warung langsung masuk
+// panel. Rute lama tetap hidup sebagai redirect ke laman masuk pengguna supaya
+// tautan/bookmark tidak 404. Nama rute dipertahankan untuk rujukan lama.
+Route::get('/warung/user/login', fn () => redirect()->route('pengguna.masuk'))
     ->name('warung.user.login');
-Route::post('/warung/user/login', [WarungAuthController::class, 'userLogin'])
-    ->middleware('throttle:warung-user-login')
+Route::post('/warung/user/login', fn () => redirect()->route('pengguna.masuk'))
     ->name('warung.user.login.attempt');
 
 Route::post('/warung/keluar', [WarungAuthController::class, 'keluar'])->name('warung.keluar');
@@ -345,13 +386,12 @@ Route::middleware('auth')->group(function () {
         Route::put('/stok/{stok}', [StokController::class, 'update'])->name('stok.update');
         Route::delete('/stok/{stok}', [StokController::class, 'destroy'])->name('stok.destroy');
 
-        // Manajemen karyawan
+        // Kelola anggota & peran (dulu "Manajemen Karyawan").
+        // Daftar keanggotaan warung aktif + ubah peran. Pembuatan akun dengan
+        // kata sandi manual dihentikan; anggota baru masuk lewat undangan UID.
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
-        Route::post('/users', [UserController::class, 'store'])->name('users.store');
-        Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
-        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+        Route::put('/users/{keanggotaan}/peran', [UserController::class, 'ubahPeran'])
+            ->name('users.peran');
 
         // ---------- Master data: kategori, satuan, kategori keuangan ----------
         // Laman gabungan Data Warung (satu tombol sidebar ke 7 laman master).

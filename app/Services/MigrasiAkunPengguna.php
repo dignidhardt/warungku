@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AnggotaWarung;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -155,7 +156,7 @@ class MigrasiAkunPengguna
     }
 
     /**
-     * Pastikan pengguna tercatat sebagai pemilik warung. Mengembalikan true
+     * Pastikan pengguna tercatat sebagai admin warung. Mengembalikan true
      * bila pivot baru dibuat.
      */
     private function pastikanPivot(int $penggunaId, int $warungId): bool
@@ -174,7 +175,7 @@ class MigrasiAkunPengguna
         DB::table('anggota_warung')->insert([
             'pengguna_id' => $penggunaId,
             'warung_id' => $warungId,
-            'peran' => 'pemilik',
+            'peran' => AnggotaWarung::PERAN_ADMIN,
             'created_at' => $sekarang,
             'updated_at' => $sekarang,
         ]);

@@ -284,19 +284,22 @@ class TenantScopingTest extends TestCase
     }
 
     /**
-     * Login /login TIDAK boleh disaring oleh sesi panel warung yang kebetulan
-     * aktif: user warung LAIN harus tetap bisa masuk dan sesi panel warung
-     * lama ikut dibersihkan.
+     * Pilih warung TIDAK boleh disaring sesi panel warung lain: user warung B
+     * tetap bisa masuk lewat tab Warungku saat sesi warung A kebetulan aktif,
+     * dan akun panel yang di-login adalah milik pasangan (pengguna, warung B).
      */
     public function test_login_user_warung_lain_sukses_saat_panel_warung_aktif(): void
     {
         $warungA = $this->buatWarung('Warung A', '6281111111111');
         $warungB = $this->buatWarung('Warung B', '6282222222222');
 
-        $userB = User::factory()->create([
-            'username' => 'kasir-b',
-            'warung_id' => $warungB->id,
+        $penggunaB = \App\Models\Pengguna::create([
+            'nama' => 'Kasir B',
+            'telepon' => '6287770000001',
+            'email' => null,
+            'password' => 'rahasia123',
         ]);
+        $penggunaB->warungs()->attach($warungB->getKey(), ['peran' => \App\Models\AnggotaWarung::PERAN_KASIR]);
 
         $this->actingAs($warungA, 'warung');
         // actingAs() memanggil shouldUse('warung') yang mengubah guard default
@@ -304,38 +307,46 @@ class TenantScopingTest extends TestCase
         // pulihkan supaya middleware/rute melihat kondisi browser nyata.
         $this->app['auth']->shouldUse('web');
 
-        $this->post('/login', [
-            'identifier' => 'kasir-b',
-            'password' => 'password',
-        ])->assertRedirect(route('home'));
+        $this->actingAs($penggunaB, 'pengguna')
+            ->post(route('warungku.pilih', $warungB))
+            ->assertRedirect(route('home'));
 
-        $this->assertAuthenticatedAs($userB, 'web');
-        $this->assertGuest('warung');
+        $panel = User::withoutGlobalScope('warung')
+            ->where('pengguna_id', $penggunaB->getKey())
+            ->where('warung_id', $warungB->getKey())
+            ->first();
+
+        $this->assertNotNull($panel);
+        $this->assertAuthenticatedAs($panel, 'web');
+        // Sesi warung kini warung B (warung A ter-evict).
+        $this->assertAuthenticatedAs($warungB, 'warung');
     }
 
     /**
-     * User tanpa warung (warung_id NULL) tetap bisa login saat panel warung
-     * aktif — global scope user sempat menyaringnya.
+     * User tanpa warung (warung_id NULL) tidak punya panel warung tempat
+     * login lewat pilih warung; jalur /login lama sudah ditutup. Yang dijaga:
+     * halaman pilih warung tanpa pivot ditolak dan tidak menyentuh guard web.
      */
-    public function test_login_user_tanpa_warung_sukses_saat_panel_warung_aktif(): void
+    public function test_login_user_tanpa_warung_ditolak_lewat_pilih_warung(): void
     {
         $warungA = $this->buatWarung('Warung A', '6281111111111');
 
-        $tanpaWarung = User::factory()->create([
-            'username' => 'tanpa-warung',
-            'warung_id' => null,
+        $pengguna = \App\Models\Pengguna::create([
+            'nama' => 'Tanpa Warung',
+            'telepon' => '6287770000002',
+            'email' => null,
+            'password' => 'rahasia123',
         ]);
 
         $this->actingAs($warungA, 'warung');
         $this->app['auth']->shouldUse('web');
 
-        $this->post('/login', [
-            'identifier' => 'tanpa-warung',
-            'password' => 'password',
-        ])->assertRedirect(route('home'));
+        $this->actingAs($pengguna, 'pengguna')
+            ->from(route('warungku.index'))
+            ->post(route('warungku.pilih', $warungA))
+            ->assertRedirect(route('warungku.index'));
 
-        $this->assertAuthenticatedAs($tanpaWarung, 'web');
-        $this->assertGuest('warung');
+        $this->assertGuest('web');
     }
 
     /**

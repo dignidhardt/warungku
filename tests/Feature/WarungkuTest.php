@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
+use App\Models\AnggotaWarung;
 use App\Models\Pengguna;
+use App\Models\User;
 use App\Models\Warung;
 use App\Services\PembuatWarung;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,13 +14,16 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * Sesi S4 — tab Warungku: daftar warung milik akun pengguna, buat warung
- * baru (warung + master data + admin pertama + pivot pemilik), dan pilih
- * warung (gerbang ke alur login lama /warung/user/login).
+ * Tab Warungku (S4 + patch login terpadu): daftar warung milik akun pengguna,
+ * buat warung baru, dan pilih warung yang kini LANGSUNG masuk panel.
+ *
+ * Pilih warung memprovision akun panel (`users`) per pasangan
+ * (pengguna, warung), menyinkronkan `role` dari pivot `anggota_warung`
+ * (admin/kasir/gudang), lalu login guard `web` + sesi warung menuju Beranda.
+ * Laman login staff lama (`/warung/user/login`) sudah ditutup.
  *
  * Database test bersifat persisten antar-run: fixture memakai nomor/nama unik
- * yang dihitung saat test berjalan, dan jumlah absolut tidak pernah di-assert
- * — hanya struktur halaman dan baris milik test ini.
+ * yang dihitung saat test berjalan, dan jumlah absolut tidak pernah di-assert.
  */
 class WarungkuTest extends TestCase
 {
@@ -66,9 +70,17 @@ class WarungkuTest extends TestCase
         ], $atribut));
     }
 
-    private function lekatkan(Pengguna $pengguna, Warung $warung, string $peran = 'pemilik'): void
+    private function lekatkan(Pengguna $pengguna, Warung $warung, string $peran = AnggotaWarung::PERAN_ADMIN): void
     {
         $pengguna->warungs()->attach($warung->getKey(), ['peran' => $peran]);
+    }
+
+    private function panel(Pengguna $pengguna, Warung $warung): ?User
+    {
+        return User::withoutGlobalScope('warung')
+            ->where('pengguna_id', $pengguna->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
     }
 
     // ---------- 1. Guest ditolak ----------
@@ -128,14 +140,14 @@ class WarungkuTest extends TestCase
             return str_contains($pesan, (string) $admin->username);
         });
 
-        // Pivot pemilik.
+        // Pivot admin.
         $pivot = DB::table('anggota_warung')
             ->where('pengguna_id', $pengguna->getKey())
             ->where('warung_id', $warung->getKey())
             ->first();
 
-        $this->assertNotNull($pivot, 'Pivot pemilik harus dibuat.');
-        $this->assertSame('pemilik', $pivot->peran);
+        $this->assertNotNull($pivot, 'Pivot admin harus dibuat.');
+        $this->assertSame(AnggotaWarung::PERAN_ADMIN, $pivot->peran);
 
         // Master data ter-seed untuk warung ini.
         $this->assertGreaterThanOrEqual(1, DB::table('kategori_pemasukans')
@@ -165,7 +177,6 @@ class WarungkuTest extends TestCase
 
         $respons->assertSessionHasErrors('nama');
 
-        // Jumlah warung bernama (ci) itu tetap satu.
         $this->assertSame(1, Warung::query()
             ->whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])->count());
     }
@@ -187,78 +198,124 @@ class WarungkuTest extends TestCase
         ])->assertSessionHasErrors('password');
     }
 
-    // ---------- 5. Anggota (pivot) melihat lencana Anggota ----------
+    // ---------- 5. Badge peran sendiri tampil di kartu ----------
 
-    public function test_anggota_melihat_warung_di_list_dengan_lencana_anggota(): void
+    public function test_anggota_kasir_melihat_badge_kasir_dan_kartu_tanpa_buka_panel(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $anggota = $this->buatPengguna();
         $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Anggota')]);
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         $respons = $this->actingAs($anggota, 'pengguna')->get('/warungku');
 
         $respons->assertOk();
         $respons->assertSee($warung->nama, false);
-        $respons->assertSee('Anggota', false);
-        $respons->assertSee('Buka Panel', false);
+        $respons->assertSee('Kasir', false);
+        // Tombol lama "Buka Panel" sudah dihapus; kartu = tombol pilih.
+        $respons->assertDontSee('Buka Panel', false);
+        // Kartu diklik = form POST warungku.pilih.
+        $respons->assertSee(route('warungku.pilih', $warung), false);
     }
 
-    public function test_pemilik_melihat_lencana_pemilik_dan_jumlah_anggota(): void
+    public function test_admin_melihat_badge_admin_dan_jumlah_anggota(): void
     {
-        $pemilik = $this->buatPengguna();
+        $admin = $this->buatPengguna();
         $anggota = $this->buatPengguna();
-        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Pemilik')]);
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Admin')]);
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $respons = $this->actingAs($pemilik, 'pengguna')->get('/warungku');
+        $respons = $this->actingAs($admin, 'pengguna')->get('/warungku');
 
         $respons->assertOk();
-        $respons->assertSee('Pemilik', false);
+        $respons->assertSee('Admin', false);
         $respons->assertSee('2 anggota', false);
     }
 
-    // ---------- 6. Pilih warung oleh pemilik ----------
+    // ---------- 6. Pilih warung = langsung masuk panel ----------
 
-    public function test_pilih_warung_sukses_masuk_guard_dan_ke_user_login(): void
+    public function test_pilih_warung_admin_langsung_masuk_panel_dan_akun_terprovision(): void
     {
-        $pengguna = $this->buatPengguna();
+        $pengguna = $this->buatPengguna(['nama' => 'Bu Siti']);
         $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Dipilih')]);
-        $this->lekatkan($pengguna, $warung, 'pemilik');
+        $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
 
         $respons = $this->actingAs($pengguna, 'pengguna')
             ->post(route('warungku.pilih', $warung));
 
-        $respons->assertRedirect(route('warung.user.login'));
+        // Redirect ke Beranda panel, bukan laman login staff.
+        $respons->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($warung, 'warung');
 
-        // Halaman login user terbuka dengan konteks warung itu. Guard warung
-        // dipasang eksplisit karena cookie session tidak diteruskan antar
-        // request test (pola sama test laman login user warung).
-        $this->actingAs($warung, 'warung')
-            ->get(route('warung.user.login'))
-            ->assertOk()
-            ->assertSee($warung->nama, false);
+        $panel = $this->panel($pengguna, $warung);
+        $this->assertNotNull($panel, 'Akun panel harus diprovision saat pilih warung.');
+        $this->assertSame('Bu Siti', $panel->name);
+        $this->assertSame(User::ROLE_ADMIN, $panel->role);
+        $this->assertSame((int) $warung->getKey(), (int) $panel->warung_id);
+        $this->assertStringEndsWith('@warung.local', (string) $panel->email);
+
+        // Guard web terisi akun panel itu.
+        $this->assertAuthenticatedAs($panel, 'web');
+
+        // Login sukses tercatat di login_logs lewat listener CatatLogin.
+        $this->assertDatabaseHas('login_logs', [
+            'warung_id' => $warung->getKey(),
+            'user_id' => $panel->getKey(),
+            'role' => User::ROLE_ADMIN,
+        ]);
     }
 
-    public function test_anggota_pilih_warung_sukses_masuk_guard_dan_ke_user_login(): void
+    public function test_pilih_warung_anggota_kasir_langsung_masuk_panel(): void
     {
-        $pemilik = $this->buatPengguna();
-        $anggota = $this->buatPengguna();
+        $admin = $this->buatPengguna();
+        $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
         $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Anggota Dipilih')]);
 
-        $this->lekatkan($pemilik, $warung, 'pemilik');
-        $this->lekatkan($anggota, $warung, 'anggota');
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         $respons = $this->actingAs($anggota, 'pengguna')
             ->post(route('warungku.pilih', $warung));
 
-        $respons->assertRedirect(route('warung.user.login'));
+        $respons->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($warung, 'warung');
+
+        $panel = $this->panel($anggota, $warung);
+        $this->assertNotNull($panel);
+        $this->assertSame(User::ROLE_KASIR, $panel->role);
+        $this->assertAuthenticatedAs($panel, 'web');
+    }
+
+    public function test_pilih_warung_dua_kali_idempoten_dan_sinkron_peran(): void
+    {
+        $pengguna = $this->buatPengguna();
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Sinkron')]);
+        $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung));
+        $panel = $this->panel($pengguna, $warung);
+
+        // Peran pivot diubah jadi gudang, pilih lagi → role panel ikut sinkron,
+        // tanpa membuat akun panel kedua.
+        DB::table('anggota_warung')
+            ->where('pengguna_id', $pengguna->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->update(['peran' => AnggotaWarung::PERAN_GUDANG]);
+
+        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung));
+
+        $panelBaru = $this->panel($pengguna, $warung);
+        $this->assertSame($panel->getKey(), $panelBaru->getKey(), 'Tidak boleh membuat akun panel kedua.');
+        $this->assertSame(User::ROLE_GUDANG, $panelBaru->role);
+
+        $this->assertSame(1, User::withoutGlobalScope('warung')
+            ->where('pengguna_id', $pengguna->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->count());
     }
 
     // ---------- 7. Pilih warung TANPA pivot ditolak, guard tidak diset ----------
@@ -276,9 +333,10 @@ class WarungkuTest extends TestCase
         $respons->assertSessionHas('error', 'Kamu tidak punya akses ke warung ini.');
 
         $this->assertFalse(Auth::guard('warung')->check());
+        $this->assertNull($this->panel($pengguna, $warung), 'Tidak boleh ada akun panel tanpa akses.');
     }
 
-    // ---------- 8. Evict sesi web warung lain ----------
+    // ---------- 8. Evict sesi web warung lain lalu login akun panel ----------
 
     public function test_pilih_warung_b_mengevict_sesi_web_warung_a(): void
     {
@@ -287,21 +345,26 @@ class WarungkuTest extends TestCase
         $warungA = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung A')]);
         $warungB = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung B')]);
 
-        $this->lekatkan($pengguna, $warungA, 'pemilik');
-        $this->lekatkan($pengguna, $warungB, 'pemilik');
+        $this->lekatkan($pengguna, $warungA, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($pengguna, $warungB, AnggotaWarung::PERAN_ADMIN);
 
         // Staf guard web milik warung A sedang login.
         $staff = User::factory()->create(['warung_id' => $warungA->getKey()]);
         $this->actingAs($staff, 'web');
         $this->assertAuthenticatedAs($staff, 'web');
 
-        // Pilih warung B: sesi web warung A harus ter-evict, guard warung = B.
+        // Pilih warung B: sesi web warung A ter-evict, guard warung = B, dan
+        // guard web kini akun panel pengguna untuk B (bukan staf lama A).
         $respons = $this->actingAs($pengguna, 'pengguna')
             ->post(route('warungku.pilih', $warungB));
 
-        $respons->assertRedirect(route('warung.user.login'));
-        $this->assertGuest('web');
+        $respons->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($warungB, 'warung');
+
+        $panelB = $this->panel($pengguna, $warungB);
+        $this->assertNotNull($panelB);
+        $this->assertAuthenticatedAs($panelB, 'web');
+        $this->assertNotSame($staff->getKey(), $panelB->getKey());
     }
 
     // ---------- 9. Warung non-aktif ditolak ----------
@@ -313,7 +376,7 @@ class WarungkuTest extends TestCase
             'nama' => $this->namaWarungUnik('Warung Tutup'),
             'aktif' => false,
         ]);
-        $this->lekatkan($pengguna, $warung, 'pemilik');
+        $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
 
         $respons = $this->actingAs($pengguna, 'pengguna')
             ->from(route('warungku.index'))
@@ -322,6 +385,7 @@ class WarungkuTest extends TestCase
         $respons->assertRedirect(route('warungku.index'));
         $respons->assertSessionHas('error', 'Warung ini tidak aktif.');
         $this->assertFalse(Auth::guard('warung')->check());
+        $this->assertNull($this->panel($pengguna, $warung));
     }
 
     // ---------- 10. Suffix username admin saat slug bentrok ----------
@@ -331,8 +395,6 @@ class WarungkuTest extends TestCase
         $pengguna = $this->buatPengguna();
         $dasar = 'slug'.bin2hex(random_bytes(4));
 
-        // Dua nama berbeda (lolos unik) tetapi menghasilkan slug yang sama:
-        // "X A" dan "X-A" sama-sama menjadi "x-a".
         $warungSatu = app(PembuatWarung::class)->buat($pengguna, $dasar.' A', 'sandiadmin123');
         $warungDua = app(PembuatWarung::class)->buat($pengguna, $dasar.'-A', 'sandiadmin123');
 
@@ -344,5 +406,27 @@ class WarungkuTest extends TestCase
         sort($usernames);
 
         $this->assertSame([$dasar.'-a', $dasar.'-a-2'], $usernames);
+    }
+
+    // ---------- 11. Nama sendiri tidak didaftar di daftar anggota ----------
+
+    public function test_daftar_anggota_tidak_memuat_nama_sendiri(): void
+    {
+        $admin = $this->buatPengguna(['nama' => 'Admin Sendiri']);
+        $lain = $this->buatPengguna(['nama' => 'Anggota Lain']);
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Privasi')]);
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($lain, $warung, AnggotaWarung::PERAN_KASIR);
+
+        $html = $this->actingAs($admin, 'pengguna')->get('/warungku')->assertOk()->getContent();
+
+        // Ambil isi .daftar-anggota saja.
+        preg_match('/<div class="daftar-anggota">(.*?)<\/div>/s', $html, $m);
+        $this->assertNotEmpty($m, 'Blok daftar-anggota harus ada untuk admin.');
+        $daftar = $m[1];
+
+        $this->assertStringNotContainsString('Admin Sendiri', $daftar, 'Nama sendiri tidak boleh didaftar.');
+        $this->assertStringContainsString('Anggota Lain', $daftar, 'Anggota lain tetap terdaftar.');
     }
 }

@@ -43,6 +43,15 @@ class PenggunaAuthController extends Controller
 
     private const GOOGLE_STATE_SESSION = 'pengguna_google_login_state';
 
+    /**
+     * Prefix state OAuth untuk intent DAFTAR lewat Google (bukan login).
+     * Middleware TanganiVerifikasiGoogle mengenali prefix ini dan menyerahkan
+     * callback ke googleDaftarCallback.
+     */
+    public const GOOGLE_DAFTAR_STATE_PREFIX = 'daftar-pengguna:';
+
+    private const GOOGLE_DAFTAR_STATE_SESSION = 'pengguna_google_daftar_state';
+
     // ---------- Masuk ----------
 
     public function showMasuk()
@@ -123,15 +132,21 @@ class PenggunaAuthController extends Controller
 
     public function showDaftar()
     {
+        // Buka /daftar = mulai BERSIH. Penanda verifikasi dari kunjungan
+        // sebelumnya (telepon OTP / email Google) dibuang supaya badge
+        // "terverifikasi" tidak tampil sebelum isian apa pun.
+        Pengguna::buangTeleponTerverifikasi();
+        Pengguna::buangEmailTerverifikasi();
+        Pengguna::bersihkanDaftarGoogle();
+
         return view('pengguna.daftar', [
             'teleponTerverifikasi' => Pengguna::teleponTerverifikasi(),
-            'emailTerverifikasi' => Pengguna::emailTerverifikasi(),
         ]);
     }
 
     /**
      * Simpan akun pengguna baru. Telepon WAJIB sudah lolos OTP pada session;
-     * email (opsional) WAJIB sama dengan yang diverifikasi lewat popup Google.
+     * email (opsional) adalah input biasa TANPA verifikasi Google.
      */
     public function daftar(Request $request)
     {
@@ -170,24 +185,9 @@ class PenggunaAuthController extends Controller
 
         if (isset($data['email']) && $data['email'] !== null && trim((string) $data['email']) !== '') {
             $email = mb_strtolower(trim((string) $data['email']));
-            $emailTerverifikasi = Pengguna::emailTerverifikasi();
-
-            if ($emailTerverifikasi === null) {
-                throw ValidationException::withMessages([
-                    'email' => 'Email belum diverifikasi lewat Google.',
-                ]);
-            }
-
-            if ($emailTerverifikasi !== $email) {
-                throw ValidationException::withMessages([
-                    'email' => 'Email tidak sama dengan yang diverifikasi lewat Google.',
-                ]);
-            }
 
             // Satu email hanya boleh dipakai satu akun (login Google mencari
-            // akun lewat email). Dicek SETELAH verifikasi Google: penyerang
-            // tanpa verifikasi tidak bisa memakainya sebagai oracle
-            // keberadaan email. Indeks unik menutup race.
+            // akun lewat email). Indeks unik menutup race.
             if (Pengguna::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
                 throw ValidationException::withMessages([
                     'email' => 'Email sudah dipakai akun lain.',
@@ -203,7 +203,9 @@ class PenggunaAuthController extends Controller
                 'nama' => $nama,
                 'telepon' => $e164,
                 'email' => $email,
-                'email_terverifikasi' => $email !== null,
+                // Email di jalur daftar TIDAK lewat Google, jadi belum
+                // terverifikasi.
+                'email_terverifikasi' => false,
                 'password' => $data['password'],
             ]);
         } catch (QueryException) {
@@ -430,6 +432,252 @@ class PenggunaAuthController extends Controller
     {
         return redirect()
             ->route('pengguna.masuk')
+            ->with('error', $pesan);
+    }
+
+    // ---------- Daftar lewat Google ----------
+
+    /**
+     * Arahkan pengguna ke persetujuan Google untuk intent DAFTAR.
+     *
+     * Pola sama dengan googleRedirect (stateless + state acak di session),
+     * tetapi prefix state `daftar-pengguna:` agar TanganiVerifikasiGoogle
+     * menyerahkan callback ke googleDaftarCallback, bukan ke jalur login.
+     * Redirect URI tetap default (/auth/google/callback) yang sudah terdaftar.
+     */
+    public function googleDaftarRedirect()
+    {
+        if (blank(config('services.google.client_id')) || blank(config('services.google.client_secret'))) {
+            return redirect()
+                ->route('pengguna.daftar')
+                ->with('error', 'Daftar dengan Google belum diaktifkan.');
+        }
+
+        $state = self::GOOGLE_DAFTAR_STATE_PREFIX.Str::random(32);
+        session([self::GOOGLE_DAFTAR_STATE_SESSION => $state]);
+
+        return Socialite::driver('google')
+            ->stateless()
+            ->with(['state' => $state])
+            ->redirect();
+    }
+
+    /**
+     * Callback Google untuk intent daftar.
+     *
+     * - State wajib cocok dengan session (hash_equals, sekali pakai).
+     * - Email Google WAJIB terverifikasi.
+     * - Bila email/google_id sudah terikat akun → login normal ke Home.
+     * - Akun baru → simpan data Google di session lalu arahkan ke laman
+     *   lengkapi-data `/daftar/lengkapi`.
+     */
+    public function googleDaftarCallback(Request $request)
+    {
+        $state = (string) $request->input('state', '');
+        $stateSesi = (string) session(self::GOOGLE_DAFTAR_STATE_SESSION, '');
+        session()->forget(self::GOOGLE_DAFTAR_STATE_SESSION);
+
+        if (
+            ! str_starts_with($state, self::GOOGLE_DAFTAR_STATE_PREFIX)
+            || $stateSesi === ''
+            || ! hash_equals($stateSesi, $state)
+        ) {
+            return $this->gagalDaftarGoogle('Sesi daftar Google tidak valid. Coba lagi dari laman daftar.');
+        }
+
+        if ($request->filled('error')) {
+            return $this->gagalDaftarGoogle('Daftar dengan Google dibatalkan atau gagal. Coba lagi.');
+        }
+
+        try {
+            $akunGoogle = Socialite::driver('google')
+                ->stateless()
+                ->user();
+        } catch (\Throwable) {
+            return $this->gagalDaftarGoogle('Gagal memverifikasi akun Google. Coba lagi.');
+        }
+
+        $dataGoogle = (array) $akunGoogle->getRaw();
+
+        if (! TanganiVerifikasiGoogle::emailTerverifikasi($dataGoogle)) {
+            return $this->gagalDaftarGoogle('Email Google belum terverifikasi. Gunakan akun Google yang sudah diverifikasi.');
+        }
+
+        $email = mb_strtolower(trim((string) $akunGoogle->getEmail()));
+        $googleId = trim((string) $akunGoogle->getId());
+
+        if ($email === '' || $googleId === '') {
+            return $this->gagalDaftarGoogle('Akun Google tidak memberikan email. Coba akun lain.');
+        }
+
+        $penggunaGoogleId = Pengguna::query()->where('google_id', $googleId)->orderBy('id')->first();
+
+        $kandidatEmail = Pengguna::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->orderBy('id')
+            ->get();
+
+        if ($kandidatEmail->count() > 1) {
+            return $this->gagalDaftarGoogle('Data email akun ini ganda. Hubungi admin.');
+        }
+
+        $penggunaEmail = $kandidatEmail->first();
+
+        if ($penggunaEmail !== null && mb_strtolower(trim((string) $penggunaEmail->email)) !== $email) {
+            $penggunaEmail = null;
+        }
+
+        // Email/google_id sudah terikat akun → login normal, BUKAN error.
+        if ($penggunaGoogleId !== null || $penggunaEmail !== null) {
+            $pengguna = $penggunaGoogleId ?? $penggunaEmail;
+
+            // Bila keduanya menunjuk akun berbeda, jangan diam-diam memilih.
+            if ($penggunaGoogleId !== null && $penggunaEmail !== null
+                && $penggunaEmail->getKey() !== $penggunaGoogleId->getKey()) {
+                return $this->gagalDaftarGoogle('Akun Google ini sudah terikat ke akun lain.');
+            }
+
+            if ($pengguna->google_id === null) {
+                try {
+                    $terikat = Pengguna::query()
+                        ->whereKey($pengguna->getKey())
+                        ->whereNull('google_id')
+                        ->update(['google_id' => $googleId]);
+                } catch (QueryException) {
+                    return $this->gagalDaftarGoogle('Akun Google ini sudah terikat ke akun lain.');
+                }
+
+                if ($terikat < 1) {
+                    return $this->gagalDaftarGoogle('Akun Google ini sudah terikat ke akun lain.');
+                }
+
+                $pengguna = $pengguna->refresh();
+            } elseif ($pengguna->google_id !== $googleId) {
+                // Email cocok, tetapi akun itu sudah terikat ke akun Google
+                // LAIN: jangan login-kan pemilik Google ini diam-diam.
+                return $this->gagalDaftarGoogle('Email ini sudah terikat ke akun Google lain.');
+            }
+
+            $this->keluarkanGuardWarung($request);
+
+            Auth::guard('pengguna')->login($pengguna);
+            $request->session()->regenerate();
+
+            return redirect()->route('landing.home');
+        }
+
+        // Akun baru: simpan data Google, minta lengkapi nama/telepon/sandi.
+        Pengguna::tandaiDaftarGoogle([
+            'email' => $email,
+            'google_id' => $googleId,
+            'nama' => trim((string) ($akunGoogle->getName() ?? '')),
+        ]);
+
+        return redirect()->route('pengguna.daftar.lengkapi');
+    }
+
+    /**
+     * Laman lengkapi-data daftar Google (tamu + marker sesi wajib ada).
+     */
+    public function showLengkapi()
+    {
+        $data = Pengguna::daftarGoogle();
+
+        if ($data === null) {
+            return redirect()->route('pengguna.daftar');
+        }
+
+        return view('pengguna.lengkapi', [
+            'email' => $data['email'],
+            'nama' => $data['nama'],
+        ]);
+    }
+
+    /**
+     * Simpan akun baru dari data Google yang dilengkapi (telepon TANPA OTP).
+     */
+    public function lengkapi(Request $request)
+    {
+        $data = Pengguna::daftarGoogle();
+
+        if ($data === null) {
+            return redirect()
+                ->route('pengguna.daftar')
+                ->with('error', 'Sesi daftar Google sudah habis. Silakan mulai lagi.');
+        }
+
+        $valid = $request->validate([
+            'nama' => ['required', 'string', 'max:100'],
+            'telepon' => ['required', 'string', 'max:30'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $nama = trim($valid['nama']);
+
+        $e164 = Warung::normalisasiTelepon($valid['telepon']);
+
+        if ($e164 === null) {
+            throw ValidationException::withMessages([
+                'telepon' => 'Nomor telepon tidak valid.',
+            ]);
+        }
+
+        if (Pengguna::query()->where('telepon', $e164)->exists()) {
+            throw ValidationException::withMessages([
+                'telepon' => 'Nomor telepon sudah terdaftar.',
+            ]);
+        }
+
+        // Email Google ini bisa saja sudah dipakai akun lain sejak marker
+        // dibuat (mis. didaftarkan di tab lain). Tolak dengan jelas.
+        if (Pengguna::query()->whereRaw('LOWER(email) = ?', [$data['email']])->exists()) {
+            return redirect()
+                ->route('pengguna.daftar')
+                ->with('error', 'Email Google ini sudah dipakai akun lain. Silakan masuk.');
+        }
+
+        try {
+            $pengguna = Pengguna::create([
+                'nama' => $nama,
+                'telepon' => $e164,
+                'email' => $data['email'],
+                'email_terverifikasi' => true,
+                'password' => $valid['password'],
+            ]);
+
+            // google_id TIDAK fillable: ikat lewat forceFill setelah verifikasi.
+            $pengguna->forceFill(['google_id' => $data['google_id']])->save();
+        } catch (QueryException) {
+            if (Pengguna::query()->where('telepon', $e164)->exists()) {
+                throw ValidationException::withMessages([
+                    'telepon' => 'Nomor telepon sudah terdaftar.',
+                ]);
+            }
+
+            return redirect()
+                ->route('pengguna.daftar')
+                ->with('error', 'Gagal menyimpan akun. Silakan coba lagi.');
+        }
+
+        Pengguna::bersihkanDaftarGoogle();
+
+        $this->keluarkanGuardWarung($request);
+
+        Auth::guard('pengguna')->login($pengguna);
+        $request->session()->regenerate();
+
+        return redirect()
+            ->route('landing.home')
+            ->with('success', 'Akun berhasil didaftarkan.');
+    }
+
+    /**
+     * Kembali ke laman daftar pengguna dengan satu pesan galat.
+     */
+    private function gagalDaftarGoogle(string $pesan)
+    {
+        return redirect()
+            ->route('pengguna.daftar')
             ->with('error', $pesan);
     }
 

@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use Tests\TestCase;
 
 /**
- * Landing shell publik (Sesi S1): root `/` kini merender halaman landing,
- * bukan lagi redirect ke laman Warung. Yang diuji hanya struktur yang
- * dijanjikan sesi ini (top-bar + hero); isi lanjutan menyusul di S2/S4.
+ * Landing shell publik. Root `/` merender halaman landing (bukan lagi
+ * redirect ke laman Warung). Sejak S3 isi Home dikosongkan total: yang
+ * tersisa hanya top-bar dari layout (brand, menu, lonceng) — tanpa hero.
  * Tanpa RefreshDatabase: landing tidak menyentuh DB sama sekali.
  */
 class LandingTest extends TestCase
@@ -18,13 +18,11 @@ class LandingTest extends TestCase
 
         $respons->assertOk();
 
-        // Brand + menu tengah.
+        // Brand + menu tengah (tamu: Masuk + Dokumentasi).
         $respons->assertSee('Warungku', false);
         $respons->assertSee('Home', false);
         $respons->assertSee('Masuk', false);
-
-        // Hero: CTA Masuk & Daftar.
-        $respons->assertSee('Daftar', false);
+        $respons->assertSee('Dokumentasi', false);
 
         // Lonceng placeholder (aria-label) beserta teks kosongnya.
         $respons->assertSee('Notifikasi', false);
@@ -35,15 +33,22 @@ class LandingTest extends TestCase
         // agar satu sumber kebenaran dengan rutenya.
         $respons->assertSee('href="'.url('/masuk').'"', false);
         $respons->assertSee('href="'.route('warungku.index').'"', false);
-        $respons->assertSee('href="'.url('/daftar').'"', false);
+        $respons->assertSee('href="'.url('/dokumentasi').'"', false);
     }
 
-    public function test_root_tidak_lagi_redirect_ke_laman_warung(): void
+    public function test_home_dikosongkan_tanpa_hero_atau_sapaan(): void
     {
+        // Isi Home dihapus total (item 6): tidak ada hero, CTA, atau sapaan.
+        // Top-bar tetap dirender dari layout.
         $respons = $this->get('/');
 
-        $respons->assertStatus(200);
-        $respons->assertSee('Satu akun untuk semua warungmu.', false);
+        $respons->assertOk();
+        $respons->assertDontSee('hero-landing', false);
+        $respons->assertDontSee('Satu akun untuk semua warungmu.', false);
+        $respons->assertDontSee('Buka Warungku', false);
+
+        // Shell landing tetap ada.
+        $respons->assertSee('topbar-landing', false);
     }
 
     public function test_topbar_memakai_class_menu_tengah(): void
@@ -51,6 +56,30 @@ class LandingTest extends TestCase
         // Center-aligned dicek lewat CSS; di sisi HTML cukup pastikan class
         // menu-tengah ada sehingga aturan CSS itu menempel.
         $this->get('/')->assertOk()->assertSee('menu-tengah', false);
+    }
+
+    public function test_toggle_tema_ada_di_topbar_di_samping_lonceng(): void
+    {
+        // S4: toggle tema (bulan/matahari) pindah ke top-bar landing, di grup
+        // kanan bersama lonceng. Tampil untuk tamu.
+        $respons = $this->get('/');
+
+        $respons->assertOk();
+        $respons->assertSee('tema-toggle-landing', false);
+        $respons->assertSee('kanan-landing', false);
+        $respons->assertSee('lonceng-btn', false);
+        $respons->assertSee('ikon-matahari', false);
+        $respons->assertSee('ikon-bulan', false);
+    }
+
+    public function test_laman_dokumentasi_tampil_untuk_tamu(): void
+    {
+        // Rute publik tanpa auth: tamu bisa membuka placeholder /dokumentasi.
+        $respons = $this->get('/dokumentasi');
+
+        $respons->assertOk();
+        $respons->assertSee('Dokumentasi', false);
+        $respons->assertSee('kontainer-patokan', false);
     }
 
     public function test_rute_warung_masuk_lama_dialihkan_ke_masuk(): void

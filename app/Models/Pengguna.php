@@ -38,6 +38,9 @@ class Pengguna extends Authenticatable
     /** Masa berlaku penanda verifikasi daftar (menit). */
     public const VERIFIKASI_BERLAKU_MENIT = 5;
 
+    /** Masa berlaku penanda lengkapi-data daftar Google (menit). */
+    public const DAFTAR_GOOGLE_BERLAKU_MENIT = 5;
+
     private const SESSION_TELEPON = 'pengguna.verifikasi.telepon';
 
     private const SESSION_TELEPON_AT = 'pengguna.verifikasi.telepon_at';
@@ -45,6 +48,19 @@ class Pengguna extends Authenticatable
     private const SESSION_EMAIL = 'pengguna.verifikasi.email';
 
     private const SESSION_EMAIL_AT = 'pengguna.verifikasi.email_at';
+
+    private const SESSION_DAFTAR_GOOGLE = 'pengguna.daftar.google';
+
+    private const SESSION_DAFTAR_GOOGLE_AT = 'pengguna.daftar.google_at';
+
+    /**
+     * Penanda verifikasi OTP untuk alur UBAH TELEPON di laman Pengaturan.
+     * Namespace sengaja TERPISAH dari penanda form daftar supaya OTP yang
+     * dikirim untuk satu alur tidak bisa dipakai menyelesaikan alur lain.
+     */
+    private const SESSION_UBAH_TELEPON = 'pengguna.verifikasi.ubah-telepon';
+
+    private const SESSION_UBAH_TELEPON_AT = 'pengguna.verifikasi.ubah-telepon_at';
 
     /**
      * `email_terverifikasi` tetap fillable demi konsistensi dengan pola
@@ -172,14 +188,132 @@ class Pengguna extends Authenticatable
         ]);
     }
 
-    private static function penandaBerlaku(mixed $waktu): bool
+    /**
+     * Buang penanda verifikasi TELEPON saja (dipakai saat form daftar dibuka
+     * ulang supaya mulai bersih tanpa menyentuh penanda lain).
+     */
+    public static function buangTeleponTerverifikasi(): void
+    {
+        session()->forget([
+            self::SESSION_TELEPON,
+            self::SESSION_TELEPON_AT,
+        ]);
+    }
+
+    /**
+     * Buang penanda verifikasi EMAIL saja.
+     */
+    public static function buangEmailTerverifikasi(): void
+    {
+        session()->forget([
+            self::SESSION_EMAIL,
+            self::SESSION_EMAIL_AT,
+        ]);
+    }
+
+    /**
+     * Tandai nomor baru (E.164) lolos OTP pada alur UBAH TELEPON.
+     */
+    public static function tandaiTeleponBaruTerverifikasi(string $e164): void
+    {
+        session([
+            self::SESSION_UBAH_TELEPON => $e164,
+            self::SESSION_UBAH_TELEPON_AT => now()->getTimestamp(),
+        ]);
+    }
+
+    /**
+     * Nomor baru yang lolos OTP ubah-telepon bila penandanya masih berlaku;
+     * null bila belum/tidak ada atau sudah gugur (5 menit).
+     */
+    public static function teleponBaruTerverifikasi(): ?string
+    {
+        $nomor = session(self::SESSION_UBAH_TELEPON);
+
+        if (! is_string($nomor) || $nomor === '' || ! self::penandaBerlaku(session(self::SESSION_UBAH_TELEPON_AT))) {
+            return null;
+        }
+
+        return $nomor;
+    }
+
+    /**
+     * Buang penanda ubah telepon (sekali pakai).
+     */
+    public static function bersihkanTeleponBaruTerverifikasi(): void
+    {
+        session()->forget([
+            self::SESSION_UBAH_TELEPON,
+            self::SESSION_UBAH_TELEPON_AT,
+        ]);
+    }
+
+    /**
+     * Simpan data akun Google (email + google_id + nama) untuk melengkapi
+     * pendaftaran lewat laman `/daftar/lengkapi` (5 menit, sekali pakai).
+     *
+     * @param  array{email: string, google_id: string, nama: string}  $data
+     */
+    public static function tandaiDaftarGoogle(array $data): void
+    {
+        session([
+            self::SESSION_DAFTAR_GOOGLE => [
+                'email' => mb_strtolower(trim((string) $data['email'])),
+                'google_id' => trim((string) $data['google_id']),
+                'nama' => trim((string) $data['nama']),
+            ],
+            self::SESSION_DAFTAR_GOOGLE_AT => now()->getTimestamp(),
+        ]);
+    }
+
+    /**
+     * Data akun Google yang menunggu dilengkapi; null bila belum/tidak ada
+     * atau penandanya sudah kedaluwarsa.
+     *
+     * @return array{email: string, google_id: string, nama: string}|null
+     */
+    public static function daftarGoogle(): ?array
+    {
+        $data = session(self::SESSION_DAFTAR_GOOGLE);
+        $waktu = session(self::SESSION_DAFTAR_GOOGLE_AT);
+
+        if (! is_array($data) || ! self::penandaBerlaku($waktu, self::DAFTAR_GOOGLE_BERLAKU_MENIT)) {
+            return null;
+        }
+
+        $email = isset($data['email']) ? (string) $data['email'] : '';
+        $googleId = isset($data['google_id']) ? (string) $data['google_id'] : '';
+
+        if ($email === '' || $googleId === '') {
+            return null;
+        }
+
+        return [
+            'email' => $email,
+            'google_id' => $googleId,
+            'nama' => isset($data['nama']) ? (string) $data['nama'] : '',
+        ];
+    }
+
+    /**
+     * Buang penanda lengkapi-data daftar Google (sekali pakai).
+     */
+    public static function bersihkanDaftarGoogle(): void
+    {
+        session()->forget([
+            self::SESSION_DAFTAR_GOOGLE,
+            self::SESSION_DAFTAR_GOOGLE_AT,
+        ]);
+    }
+
+    private static function penandaBerlaku(mixed $waktu, int $menit = self::VERIFIKASI_BERLAKU_MENIT): bool
     {
         if (! is_int($waktu) && ! ctype_digit((string) $waktu)) {
             return false;
         }
 
         return Carbon::createFromTimestamp((int) $waktu)
-            ->addMinutes(self::VERIFIKASI_BERLAKU_MENIT)
+            ->addMinutes($menit)
             ->isFuture();
     }
 }

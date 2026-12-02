@@ -50,6 +50,12 @@ class TanganiVerifikasiGoogle
     {
         $state = (string) $request->input('state', '');
 
+        if (str_starts_with($state, PenggunaAuthController::GOOGLE_DAFTAR_STATE_PREFIX)) {
+            // Intent DAFTAR lewat Google: controller pengguna yang mencocokkan
+            // marker sesi lalu mengarahkan ke laman lengkapi-data atau login.
+            return app(PenggunaAuthController::class)->googleDaftarCallback($request);
+        }
+
         if (str_starts_with($state, PenggunaAuthController::GOOGLE_STATE_PREFIX)) {
             // Intent login pengguna: controller pengguna yang mencocokkan
             // marker sesi (hash_equals) lalu menghapusnya. Middleware tidak

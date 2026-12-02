@@ -2,15 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Models\AnggotaWarung;
+use App\Models\Pengguna;
 use App\Models\User;
 use App\Models\Warung;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Manajemen karyawan WAJIB berjalan di dalam panel warung aktif: kelola user
- * ter-scope ke warung panel, bukan lintas tenant. Karena itu setiap test di
- * sini menempelkan user ke sebuah warung (tanpa warung panel, controller 403).
+ * Kelola anggota & peran warung (dulu "Manajemen Karyawan").
+ *
+ * Halaman /users kini mendaftar keanggotaan warung aktif (join
+ * `anggota_warung` + `penggunas`) dan mengubah peran lewat
+ * PUT /users/{keanggotaan}/peran. Pembuatan akun dengan kata sandi manual
+ * dihentikan; akun panel dibuat otomatis saat anggota memilih warung.
+ *
+ * Semua aksi ter-scope ke warung panel aktif: tanpa warung panel, 403.
  */
 class UserTest extends TestCase
 {
@@ -27,163 +35,159 @@ class UserTest extends TestCase
         ]);
     }
 
+    private function buatPengguna(array $atribut = []): Pengguna
+    {
+        do {
+            $telepon = '62'.str_pad((string) random_int(0, 9999999999), 10, '0', STR_PAD_LEFT);
+        } while (Pengguna::query()->where('telepon', $telepon)->exists());
+
+        return Pengguna::create(array_merge([
+            'nama' => 'Pengguna Uji',
+            'telepon' => $telepon,
+            'email' => null,
+            'password' => 'rahasia123',
+        ], $atribut));
+    }
+
     private function admin(Warung $warung, array $atribut = []): User
     {
         return User::factory()->admin()->create(array_merge(['warung_id' => $warung->id], $atribut));
     }
 
-    private function kasir(Warung $warung, array $atribut = []): User
+    private function lekatkan(Pengguna $pengguna, Warung $warung, string $peran): int
     {
-        return User::factory()->create(array_merge(['warung_id' => $warung->id], $atribut));
+        return (int) DB::table('anggota_warung')->insertGetId([
+            'pengguna_id' => $pengguna->getKey(),
+            'warung_id' => $warung->getKey(),
+            'peran' => $peran,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
-    public function test_admin_bisa_membuat_akun_kasir(): void
+    public function test_halaman_anggota_menampilkan_keanggotaan_warung(): void
     {
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
 
-        $this->actingAs($admin)->post(route('users.store'), [
-            'name' => 'Budi Kasir',
-            'username' => 'budi',
-            'email' => 'budi@warungku.test',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
-            'role' => User::ROLE_KASIR,
-        ])->assertRedirect(route('users.index'));
+        $adminPengguna = $this->buatPengguna(['nama' => 'Bu Siti']);
+        $kasirPengguna = $this->buatPengguna(['nama' => 'Pak Budi']);
 
-        $this->assertDatabaseHas('users', [
-            'username' => 'budi',
+        $this->lekatkan($adminPengguna, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($kasirPengguna, $warung, AnggotaWarung::PERAN_KASIR);
+
+        $this->actingAs($admin)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('Bu Siti')
+            ->assertSee('Pak Budi')
+            ->assertSee('Kasir')
+            ->assertSee($kasirPengguna->uid);
+    }
+
+    public function test_admin_bisa_mengubah_peran_anggota(): void
+    {
+        $warung = $this->buatWarung();
+        $admin = $this->admin($warung);
+
+        $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
+        $keanggotaan = $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
+
+        $this->actingAs($admin)
+            ->put(route('users.peran', $keanggotaan), ['peran' => AnggotaWarung::PERAN_GUDANG])
+            ->assertRedirect();
+
+        $this->assertSame(
+            AnggotaWarung::PERAN_GUDANG,
+            DB::table('anggota_warung')->where('id', $keanggotaan)->value('peran')
+        );
+    }
+
+    public function test_ubah_peran_menyinkronkan_shell_akun_panel(): void
+    {
+        $warung = $this->buatWarung();
+        $admin = $this->admin($warung);
+
+        $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
+        $keanggotaan = $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
+
+        // Akun panel sudah ada (mis. pernah memilih warung).
+        $panel = User::withoutGlobalScope('warung')->create([
+            'name' => 'Pak Budi',
+            'username' => 'budi-'.bin2hex(random_bytes(3)),
+            'email' => 'budi-'.bin2hex(random_bytes(3)).'@warung.local',
+            'password' => 'rahasia123',
             'role' => User::ROLE_KASIR,
             'warung_id' => $warung->id,
+            'pengguna_id' => $anggota->getKey(),
         ]);
 
-        // Akun baru harus benar-benar bisa login.
-        $this->post('/login', [
-            'identifier' => 'budi',
-            'password' => 'rahasia123',
-        ])->assertRedirect(route('home'));
+        $this->actingAs($admin)
+            ->put(route('users.peran', $keanggotaan), ['peran' => AnggotaWarung::PERAN_GUDANG])
+            ->assertRedirect();
+
+        $this->assertSame(User::ROLE_GUDANG, $panel->refresh()->role);
     }
 
-    public function test_halaman_edit_karyawan_tersedia(): void
+    public function test_peran_tidak_valid_ditolak(): void
     {
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
-        $kasir = $this->kasir($warung, ['name' => 'Kasir Lama']);
+
+        $anggota = $this->buatPengguna();
+        $keanggotaan = $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         $this->actingAs($admin)
-            ->get(route('users.edit', $kasir))
-            ->assertOk()
-            ->assertSee('Kasir Lama');
+            ->put(route('users.peran', $keanggotaan), ['peran' => 'pemilik'])
+            ->assertSessionHasErrors('peran');
+
+        $this->assertSame(
+            AnggotaWarung::PERAN_KASIR,
+            DB::table('anggota_warung')->where('id', $keanggotaan)->value('peran')
+        );
     }
 
-    public function test_admin_bisa_mengubah_data_karyawan_tanpa_mengganti_sandi(): void
+    public function test_admin_terakhir_tidak_bisa_diturunkan(): void
     {
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
-        $kasir = $this->kasir($warung, ['name' => 'Nama Lama', 'username' => 'lama']);
-        $sandiLama = $kasir->password;
 
-        $this->actingAs($admin)->put(route('users.update', $kasir), [
-            'name' => 'Nama Baru',
-            'username' => 'baru',
-            'email' => $kasir->email,
-            'password' => '',
-            'password_confirmation' => '',
-            'role' => User::ROLE_KASIR,
-        ])->assertRedirect(route('users.index'));
-
-        $kasir->refresh();
-        $this->assertSame('Nama Baru', $kasir->name);
-        $this->assertSame('baru', $kasir->username);
-        $this->assertSame($sandiLama, $kasir->password, 'Sandi tidak boleh berubah saat field kosong.');
-    }
-
-    public function test_admin_bisa_mengganti_sandi_karyawan(): void
-    {
-        $warung = $this->buatWarung();
-        $admin = $this->admin($warung);
-        $kasir = $this->kasir($warung, ['username' => 'karyawan']);
-
-        $this->actingAs($admin)->put(route('users.update', $kasir), [
-            'name' => $kasir->name,
-            'username' => 'karyawan',
-            'email' => $kasir->email,
-            'password' => 'sandibaru123',
-            'password_confirmation' => 'sandibaru123',
-            'role' => User::ROLE_KASIR,
-        ])->assertRedirect(route('users.index'));
-
-        $this->post('/logout');
-
-        $this->post('/login', [
-            'identifier' => 'karyawan',
-            'password' => 'sandibaru123',
-        ])->assertRedirect(route('home'));
-    }
-
-    public function test_username_ganda_ditolak(): void
-    {
-        $warung = $this->buatWarung();
-        $admin = $this->admin($warung);
-        $this->kasir($warung, ['username' => 'dipakai']);
-
-        $this->actingAs($admin)->post(route('users.store'), [
-            'name' => 'Baru',
-            'username' => 'dipakai',
-            'email' => 'baru@warungku.test',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
-            'role' => User::ROLE_KASIR,
-        ])->assertSessionHasErrors('username');
-    }
-
-    public function test_admin_tidak_bisa_menurunkan_peran_sendiri(): void
-    {
-        $warung = $this->buatWarung();
-        $admin = $this->admin($warung, ['username' => 'saya']);
-
-        $this->actingAs($admin)->put(route('users.update', $admin), [
-            'name' => $admin->name,
-            'username' => $admin->username,
-            'email' => $admin->email,
-            'password' => '',
-            'password_confirmation' => '',
-            'role' => User::ROLE_KASIR,
-        ])->assertSessionHas('error');
-
-        $this->assertSame(User::ROLE_ADMIN, $admin->refresh()->role);
-    }
-
-    public function test_admin_tidak_bisa_menghapus_akun_sendiri(): void
-    {
-        $warung = $this->buatWarung();
-        $admin = $this->admin($warung);
+        $adminPengguna = $this->buatPengguna(['nama' => 'Admin Tunggal']);
+        $keanggotaan = $this->lekatkan($adminPengguna, $warung, AnggotaWarung::PERAN_ADMIN);
 
         $this->actingAs($admin)
-            ->delete(route('users.destroy', $admin))
+            ->put(route('users.peran', $keanggotaan), ['peran' => AnggotaWarung::PERAN_KASIR])
             ->assertSessionHas('error');
 
-        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+        $this->assertSame(
+            AnggotaWarung::PERAN_ADMIN,
+            DB::table('anggota_warung')->where('id', $keanggotaan)->value('peran')
+        );
     }
 
-    public function test_admin_terakhir_tidak_bisa_dihapus(): void
+    public function test_admin_bisa_diturunkan_bila_ada_admin_lain(): void
     {
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
-        $adminLain = $this->admin($warung);
 
-        // Dengan dua admin, satu boleh dihapus.
-        $this->actingAs($admin->fresh())
-            ->delete(route('users.destroy', $adminLain))
-            ->assertRedirect(route('users.index'));
+        $adminSatu = $this->buatPengguna();
+        $adminDua = $this->buatPengguna();
 
-        $this->assertDatabaseMissing('users', ['id' => $adminLain->id]);
+        $this->lekatkan($adminSatu, $warung, AnggotaWarung::PERAN_ADMIN);
+        $keanggotaanDua = $this->lekatkan($adminDua, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        $this->actingAs($admin)
+            ->put(route('users.peran', $keanggotaanDua), ['peran' => AnggotaWarung::PERAN_KASIR])
+            ->assertRedirect();
+
+        $this->assertSame(
+            AnggotaWarung::PERAN_KASIR,
+            DB::table('anggota_warung')->where('id', $keanggotaanDua)->value('peran')
+        );
     }
 
-    public function test_kelola_karyawan_tanpa_warung_ditolak_403(): void
+    public function test_kelola_anggota_tanpa_warung_ditolak_403(): void
     {
-        // Pemilik platform (warung_id NULL) boleh login, tetapi TIDAK punya
-        // panel warung tempat mengelola user: 403, bukan daftar lintas tenant.
         $tanpaWarung = User::factory()->admin()->create(['warung_id' => null]);
 
         $this->actingAs($tanpaWarung)
@@ -191,22 +195,33 @@ class UserTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_warung_a_tidak_bisa_mengubah_user_warung_b(): void
+    public function test_admin_warung_a_tidak_bisa_mengubah_keanggotaan_warung_b(): void
     {
         $warungA = $this->buatWarung('Warung A', '6281110000001');
         $warungB = $this->buatWarung('Warung B', '6282220000002');
 
         $adminA = $this->admin($warungA);
-        $kasirB = $this->kasir($warungB, ['username' => 'kasir-b']);
+        $penggunaB = $this->buatPengguna();
+        $keanggotaanB = $this->lekatkan($penggunaB, $warungB, AnggotaWarung::PERAN_KASIR);
 
         $this->actingAs($adminA)
-            ->get(route('users.edit', $kasirB))
+            ->put(route('users.peran', $keanggotaanB), ['peran' => AnggotaWarung::PERAN_ADMIN])
             ->assertNotFound();
 
-        $this->actingAs($adminA)
-            ->delete(route('users.destroy', $kasirB))
-            ->assertNotFound();
+        $this->assertSame(
+            AnggotaWarung::PERAN_KASIR,
+            DB::table('anggota_warung')->where('id', $keanggotaanB)->value('peran')
+        );
+    }
 
-        $this->assertDatabaseHas('users', ['id' => $kasirB->id]);
+    public function test_kasir_tidak_bisa_membuka_kelola_anggota(): void
+    {
+        $warung = $this->buatWarung();
+        $kasir = User::factory()->create(['warung_id' => $warung->id]);
+
+        $this->actingAs($kasir)
+            ->get(route('users.index'))
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('error');
     }
 }

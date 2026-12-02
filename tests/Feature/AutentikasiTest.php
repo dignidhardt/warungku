@@ -6,22 +6,26 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * Gerbang masuk aplikasi pasca login terpadu.
+ *
+ * Jalur login staf lama (`/login` GET+POST) DITUTUP: keduanya redirect ke
+ * laman masuk pengguna (`/masuk`). Login panel kini lewat pilih warung dari
+ * tab Warungku (lihat WarungkuTest). Middleware `auth` bawaan tetap
+ * mengarahkan tamu ke rute `login` (URL /login), yang lalu meneruskan ke
+ * /masuk.
+ */
 class AutentikasiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_halaman_login_bisa_dibuka_tanpa_akun(): void
+    public function test_halaman_login_lama_dialihkan_ke_masuk(): void
     {
-        $this->get('/login')
-            ->assertOk()
-            ->assertSee('Masuk', false);
+        $this->get('/login')->assertRedirect(route('pengguna.masuk'));
     }
 
     public function test_root_menampilkan_landing_bukan_redirect_warung(): void
     {
-        // Root kini LANDING publik — keputusan pemilik 30 Nov (rencana
-        // landing/akun pengguna) menggantikan keputusan 29 Nov (root -> laman
-        // warung). Rute /warung/masuk sendiri dialihkan ke /masuk di sesi S2.
         $respons = $this->get('/');
         $respons->assertOk();
         $respons->assertSee('Warungku', false);
@@ -29,14 +33,16 @@ class AutentikasiTest extends TestCase
 
     public function test_halaman_terproteksi_menolak_tamu(): void
     {
+        // Middleware `auth` mengarahkan ke rute `login` (URL /login); halaman
+        // itu sendiri lalu meneruskan ke /masuk.
         $this->get('/home')->assertRedirect('/login');
         $this->get('/transaksi')->assertRedirect('/login');
         $this->get('/stok')->assertRedirect('/login');
     }
 
-    public function test_login_dengan_username_berhasil(): void
+    public function test_login_lama_tidak_lagi_mengautentikasi(): void
     {
-        $user = User::factory()->create([
+        User::factory()->create([
             'username' => 'budi',
             'password' => 'rahasia123',
         ]);
@@ -44,45 +50,12 @@ class AutentikasiTest extends TestCase
         $this->post('/login', [
             'identifier' => 'budi',
             'password' => 'rahasia123',
-        ])->assertRedirect(route('home'));
+        ])->assertRedirect(route('pengguna.masuk'));
 
-        $this->assertAuthenticatedAs($user);
+        $this->assertGuest('web');
     }
 
-    public function test_login_dengan_email_berhasil(): void
-    {
-        $user = User::factory()->create([
-            'email' => 'budi@contoh.test',
-            'password' => 'rahasia123',
-        ]);
-
-        $this->post('/login', [
-            'identifier' => 'budi@contoh.test',
-            'password' => 'rahasia123',
-        ])->assertRedirect(route('home'));
-
-        $this->assertAuthenticatedAs($user);
-    }
-
-    public function test_kata_sandi_salah_menampilkan_pesan_error(): void
-    {
-        User::factory()->create(['username' => 'budi', 'password' => 'rahasia123']);
-
-        $response = $this->from('/login')->post('/login', [
-            'identifier' => 'budi',
-            'password' => 'salah',
-        ]);
-
-        // Pesan harus benar-benar tampil: key error HARUS 'identifier',
-        // sesuai yang dibaca view. Key yang salah membuat pesan tak muncul.
-        $response->assertRedirect('/login');
-        $response->assertSessionHasErrors('identifier');
-        $this->assertGuest();
-
-        $this->get('/login')->assertSee('salah', false);
-    }
-
-    public function test_kasir_tidak_bisa_membuka_manajemen_karyawan(): void
+    public function test_kasir_tidak_bisa_membuka_kelola_anggota(): void
     {
         $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
 
@@ -113,11 +86,5 @@ class AutentikasiTest extends TestCase
             'username' => 'kasir',
             'role' => User::ROLE_KASIR,
         ]);
-
-        // Admin hasil seeder harus benar-benar bisa login.
-        $this->post('/login', [
-            'identifier' => 'admin',
-            'password' => config('warungku.admin_password'),
-        ])->assertRedirect(route('home'));
     }
 }

@@ -42,6 +42,13 @@ class OtpService
     /** Konteks tetap untuk form daftar warung (tidak bisa diubah klien). */
     public const KONTEKS_DAFTAR_WARUNG = 'daftar-warung';
 
+    /**
+     * Konteks tetap untuk alur UBAH TELEPON di laman Pengaturan. Sengaja
+     * dipisah dari daftar-warung supaya cooldown/batas kirim tidak saling
+     * memblokir dan marker verifikasi tidak tercampur antar alur.
+     */
+    public const KONTEKS_UBAH_TELEPON = 'ubah-telepon';
+
     /** Masa berlaku kode (menit). */
     public const BERLAKU_MENIT = 5;
 
@@ -59,13 +66,16 @@ class OtpService
     /**
      * Kirim OTP ke nomor tujuan.
      *
-     * Konteks tidak diterima dari pemanggil; selalu KONTEKS_DAFTAR_WARUNG.
+     * Konteks TIDAK boleh berasal dari input klien. Pemanggil hanya boleh
+     * meneruskan salah satu konstanta server (KONTEKS_DAFTAR_WARUNG atau
+     * KONTEKS_UBAH_TELEPON); nilai default menjaga pemanggil lama tetap
+     * berperilaku sama.
      *
      * @return array{success: bool, message: string}
      *
      * @throws RuntimeException bila di luar local/testing dan token kosong.
      */
-    public function kirim(string $tujuan): array
+    public function kirim(string $tujuan, string $konteks = self::KONTEKS_DAFTAR_WARUNG): array
     {
         $token = trim((string) config('services.fonnte.token', ''));
         $dev = $token === '';
@@ -86,9 +96,9 @@ class OtpService
         }
 
         try {
-            $hasil = Cache::lock("otp:kirim:{$e164}", 5)->block(
+            $hasil = Cache::lock("otp:kirim:{$konteks}:{$e164}", 5)->block(
                 5,
-                fn (): array => $this->prosesKirim($e164)
+                fn (): array => $this->prosesKirim($e164, $konteks)
             );
         } catch (LockTimeoutException) {
             return ['success' => false, 'message' => 'Permintaan sedang diproses. Coba lagi.'];
@@ -114,7 +124,7 @@ class OtpService
         // gagal pengguna tetap terkena cooldown. Sampaikan sisanya secara
         // eksplisit supaya tidak mengira bisa langsung coba lagi.
         if (! $respons['success']) {
-            $respons['message'] .= ' Coba lagi dalam '.$this->sisaCooldown($e164).' detik.';
+            $respons['message'] .= ' Coba lagi dalam '.$this->sisaCooldown($e164, $konteks).' detik.';
         }
 
         return $respons;
@@ -133,7 +143,7 @@ class OtpService
      * yang sama tidak bisa sama-sama lolos (yang kalah mendapat 0 baris
      * terubah dan dianggap gagal) — bukan pola check-then-update.
      */
-    public function verifikasi(string $tujuan, string $kode): bool
+    public function verifikasi(string $tujuan, string $kode, string $konteks = self::KONTEKS_DAFTAR_WARUNG): bool
     {
         $e164 = $this->normalisasi($tujuan);
 
@@ -143,7 +153,7 @@ class OtpService
 
         $baris = DB::table('otp_verifikasis')
             ->where('tujuan', $e164)
-            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->where('konteks', $konteks)
             ->orderByDesc('id')
             ->first();
 
@@ -187,12 +197,12 @@ class OtpService
      *
      * @return array{berhasil: bool, pesan?: string, otp?: string}
      */
-    private function prosesKirim(string $e164): array
+    private function prosesKirim(string $e164, string $konteks): array
     {
         // Cooldown: kirim terakhir < 60 detik lalu ditolak.
         $terakhir = DB::table('otp_verifikasis')
             ->where('tujuan', $e164)
-            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->where('konteks', $konteks)
             ->orderByDesc('id')
             ->first();
 
@@ -211,7 +221,7 @@ class OtpService
         // Batas maksimal 3 kirim per jam untuk nomor+konteks yang sama.
         $jumlahJamIni = DB::table('otp_verifikasis')
             ->where('tujuan', $e164)
-            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->where('konteks', $konteks)
             ->where('created_at', '>=', now()->subHour())
             ->count();
 
@@ -229,14 +239,14 @@ class OtpService
         // penghitungan batas kirim).
         DB::table('otp_verifikasis')
             ->where('tujuan', $e164)
-            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->where('konteks', $konteks)
             ->whereNull('verified_at')
             ->update(['expires_at' => now()]);
 
         DB::table('otp_verifikasis')->insert([
             'tujuan' => $e164,
             'kode_hash' => $this->hashKode($otp),
-            'konteks' => self::KONTEKS_DAFTAR_WARUNG,
+            'konteks' => $konteks,
             'verified_at' => null,
             'expires_at' => now()->addMinutes(self::BERLAKU_MENIT),
             'attempts' => 0,
@@ -251,11 +261,11 @@ class OtpService
      * Sisa cooldown (detik) berdasarkan baris OTP terakhir untuk nomor.
      * Dipakai hanya untuk pesan setelah kegagalan kirim.
      */
-    private function sisaCooldown(string $e164): int
+    private function sisaCooldown(string $e164, string $konteks = self::KONTEKS_DAFTAR_WARUNG): int
     {
         $terakhir = DB::table('otp_verifikasis')
             ->where('tujuan', $e164)
-            ->where('konteks', self::KONTEKS_DAFTAR_WARUNG)
+            ->where('konteks', $konteks)
             ->orderByDesc('id')
             ->first();
 

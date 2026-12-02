@@ -2142,11 +2142,6 @@ body.halaman-auth {
     border-color: var(--toska);
 }
 
-.akun-btn .akun-nama {
-    font-weight: 700;
-    color: var(--teks);
-}
-
 .akun-menu {
     position: absolute;
     top: calc(100% + 8px);
@@ -2173,12 +2168,6 @@ body.halaman-auth {
 
 .akun-kepala strong { color: var(--teks); font-size: 14px; }
 
-.akun-uid {
-    font-size: 12px;
-    color: var(--abu);
-    letter-spacing: .04em;
-}
-
 .akun-item {
     display: block;
     width: 100%;
@@ -2187,7 +2176,9 @@ body.halaman-auth {
     border-radius: 8px;
     background: none;
     color: var(--teks-lembut);
+    font: inherit;
     font-size: 14px;
+    line-height: 1.4;
     text-align: left;
     text-decoration: none;
     cursor: pointer;
@@ -2195,7 +2186,11 @@ body.halaman-auth {
 
 .akun-item:hover { background: var(--latar-lembut); text-decoration: none; }
 
-.akun-form { margin: 0; }
+/* Form pembungkus tombol Keluar: margin 0 + selebar menu supaya tombol
+   sebaris sempurna dengan tautan Pengaturan (lebar & padding identik). */
+.akun-form { margin: 0; padding: 0; }
+
+.akun-form .akun-item { width: 100%; }
 
 .akun-keluar { color: var(--merah-teks); font-weight: 600; }
 
@@ -2412,6 +2407,14 @@ body.halaman-auth {
     margin-bottom: 0;
 }
 
+/* Versi bergaris (laman Warungku/Konfigurasi): garis memanjang DI BAWAH
+   seluruh baris judul, bukan tepat di bawah teks h3. */
+.judul-warungku.judul-bergaris {
+    border-bottom: 1px solid var(--garis);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+}
+
 /* Timpa aturan `.kontainer-patokan > .kartu > h3` (rata tengah) dengan
    specificity yang setara; bagian ini berada di akhir berkas. */
 .kontainer-patokan .judul-warungku h3 { text-align: left; }
@@ -2426,8 +2429,6 @@ body.halaman-auth {
 }
 
 /* Satu baris warung: info (nama + lencana + jumlah anggota) lalu tombol. */
-.daftar-warung { margin-top: 4px; }
-
 .item-warung {
     display: flex;
     align-items: center;
@@ -2448,45 +2449,18 @@ body.halaman-auth {
     min-width: 0;
 }
 
-/* Pembungkus tiap warung: baris utama + (untuk pemilik) blok anggota di
-   bawahnya, dipisah garis tipis. */
-.item-warung-bungkus {
-    padding: 12px 0;
-    border-bottom: 1px solid var(--garis);
-}
-
-.item-warung-bungkus:last-child { border-bottom: none; }
-
-.item-warung-bungkus .item-warung {
-    padding: 0;
+/* Pembungkus tiap warung: baris utama. (Blok anggota/undang lama sudah
+   pindah ke laman Konfigurasi.) */
+.sub-container .item-warung {
     border-bottom: none;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 12px 10px;
 }
 
-/* Blok anggota + undang (hanya pemilik). */
-.blok-anggota {
-    margin-top: 10px;
-    padding: 12px 14px;
-    background: var(--latar-lembut);
-    border: 1px solid var(--garis);
-    border-radius: 12px;
-}
-
-.daftar-anggota {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    margin-bottom: 10px;
-}
-
-.baris-anggota {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    color: var(--teks-lembut);
-}
-
-.tombol-undang { margin-bottom: 2px; }
+/* Tombol aksi warung (gerigi/Keluar) diberi jarak dari tepi kanan kartu. */
+.sub-container > .tombol-gerigi { margin-right: 10px; }
+.sub-container > .form-keluar-warung { margin-right: 10px; }
 
 /* Form undang: input UID + tombol sejajar. */
 .form-undang { margin-top: 12px; }
@@ -2550,3 +2524,311 @@ body.halaman-auth {
     color: var(--teks);
     font: inherit;
 }
+
+/* ---------- Tombol Surat (undangan tertunda) ---------- */
+/* Mengikuti pola .lonceng-*: tombol 38x38 + panel dropdown. Selector TERPISAH
+   agar tidak menimpa aturan lonceng. */
+.surat-wrap {
+    position: relative;
+}
+
+.surat-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius-tombol);
+    background: var(--putih);
+    color: var(--abu);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+
+.surat-btn:hover,
+.surat-btn[aria-expanded="true"] {
+    background: var(--tint);
+    color: var(--toska-gelap);
+}
+
+/* Badge angka kecil di pojok tombol (undangan menunggu). */
+.surat-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--merah-teks);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+}
+
+.surat-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 260px;
+    max-width: 320px;
+    padding: 10px 12px;
+    background: var(--putih);
+    border: 1px solid var(--garis);
+    border-radius: var(--radius-tombol);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+    z-index: 30;
+}
+
+.surat-panel[hidden] {
+    display: none;
+}
+
+.surat-kosong {
+    font-size: 13px;
+    color: var(--abu);
+    margin: 0;
+}
+
+.surat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--garis);
+}
+
+.surat-item:last-child {
+    border-bottom: 0;
+}
+
+.surat-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.surat-info strong { color: var(--teks); font-size: 14px; }
+
+.surat-dari {
+    font-size: 12px;
+    color: var(--abu);
+}
+
+.surat-aksi {
+    display: flex;
+    gap: 8px;
+}
+
+.surat-aksi form { margin: 0; }
+
+/* ---------- Lonceng fungsional (badge + daftar notifikasi) ----------
+   Badge diposisikan terhadap .lonceng-wrap (sudah position: relative) agar
+   aturan .lonceng-btn/.lonceng-panel eksisting TIDAK ditimpa. */
+.lonceng-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--merah-teks);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    z-index: 1;
+}
+
+.lonceng-item {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--garis);
+}
+
+.lonceng-item:last-of-type {
+    border-bottom: 0;
+}
+
+.lonceng-isi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lonceng-isi strong { color: var(--teks); font-size: 13px; }
+
+.lonceng-teks {
+    font-size: 12px;
+    color: var(--teks-lembut);
+}
+
+.lonceng-waktu {
+    font-size: 11px;
+    color: var(--abu);
+}
+
+/* Penanda notifikasi yang belum dibaca. */
+.lonceng-item.belum-dibaca strong { color: var(--toska-gelap); }
+
+.lonceng-item.belum-dibaca::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--toska);
+    vertical-align: middle;
+}
+
+.lonceng-aksi {
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--garis);
+}
+
+/* ---------- Garis memanjang di bawah judul laman ---------- */
+/* Kelas reusable: border-bottom di bawah judul (Warungku, Konfigurasi,
+   Pengaturan). Warna & jarak dibuat moderat supaya tidak "memotong" judul. */
+.judul-bergaris {
+    border-bottom: 1px solid var(--garis);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+}
+
+/* Sub-judul container (Warungku / Warung Rekan / Anggota / Log Akses). */
+.sub-judul {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--teks);
+}
+
+/* ---------- Dua container: Warungku & Warung Rekan ---------- */
+.kontainer-daftar { margin-top: 22px; }
+
+/* Sub-container tiap warung: kartu tipis, klik = masuk panel. Tombol aksi
+   (gerigi/Keluar) diletakkan di sisi kanan, DI LUAR form pilih. */
+.sub-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0;
+    border: 1px solid var(--garis);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    background: var(--putih);
+    transition: border-color .15s, background-color .15s;
+    overflow: hidden;
+}
+
+.sub-container:hover { border-color: var(--toska); background: var(--latar-lembut); }
+
+.sub-container .form-pilih-warung { flex: 1 1 auto; min-width: 0; }
+
+/* Nomor urut warung di depan nama. */
+.nomor-warung {
+    font-weight: 700;
+    color: var(--abu);
+    margin-right: 8px;
+    flex: 0 0 auto;
+}
+
+.tombol-gerigi { color: var(--abu); }
+
+.tombol-gerigi:hover,
+.tombol-gerigi:focus-visible {
+    background: var(--tint);
+    border-color: var(--toska);
+    color: var(--toska-gelap);
+}
+
+.form-keluar-warung { margin: 0; flex: 0 0 auto; }
+
+/* ---------- Konfigurasi Warung ---------- */
+.tautan-kembali { margin: 0 0 14px; font-size: 13px; }
+
+.daftar-anggota-konfig { margin-top: 4px; }
+
+.baris-anggota-konfig {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--garis);
+}
+
+.baris-anggota-konfig:last-child { border-bottom: none; }
+
+.info-anggota {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.aksi-anggota {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.form-ganti-peran {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.form-ganti-peran select {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--garis);
+    border-radius: 8px;
+    background: var(--latar);
+    color: var(--teks);
+    font: inherit;
+}
+
+.form-hapus-anggota { margin: 0; }
+
+.tombol-hapus-anggota { color: var(--merah-teks); border-color: rgba(220, 53, 69, .35); }
+
+.tombol-hapus-anggota:hover,
+.tombol-hapus-anggota:focus-visible {
+    background: rgba(220, 53, 69, .10);
+    border-color: var(--merah);
+    color: var(--merah-teks);
+}
+
+.tombol-tambah-anggota { margin-top: 14px; }
+
+/* ---------- Log Akses Warung ---------- */
+.daftar-log-akses { margin-top: 4px; }
+
+.baris-log-akses {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--garis);
+    font-size: 13px;
+}
+
+.baris-log-akses:last-child { border-bottom: none; }
+
+.nama-log { color: var(--teks-lembut); font-weight: 600; }
+
+.waktu-log { color: var(--abu); font-variant-numeric: tabular-nums; white-space: nowrap; }

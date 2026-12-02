@@ -190,6 +190,32 @@ Route::middleware(EnsurePengguna::class)->group(function () {
         ->middleware('throttle:10,1')
         ->name('warungku.undang');
     Route::post('/warungku/{warung}/pilih', [WarungkuController::class, 'pilih'])->name('warungku.pilih');
+
+    // Keluar dari warung rekan (hapus baris pivot AKTIF milik pengguna login)
+    // + notifikasi ANGGOTA_KELUAR ke para admin warung.
+    Route::post('/warungku/{warung}/keluar', [WarungkuController::class, 'keluar'])
+        ->name('warungku.keluar');
+
+    // Konfigurasi Warung (hanya admin warung itu; 403 selain itu): kelola
+    // anggota, undang UID baru, dan log akses warung.
+    Route::get('/warungku/{warung}/konfigurasi', [WarungkuController::class, 'konfigurasi'])
+        ->name('warungku.konfigurasi');
+    Route::post('/warungku/{warung}/konfigurasi/peran', [WarungkuController::class, 'ubahPeranKonfigurasi'])
+        ->name('warungku.konfigurasi.peran');
+    Route::post('/warungku/{warung}/konfigurasi/hapus', [WarungkuController::class, 'hapusAnggotaKonfigurasi'])
+        ->name('warungku.konfigurasi.hapus');
+
+    // Jawab undangan tertunda lewat tombol Surat di top-bar. Hanya baris pivot
+    // PENDING milik pengguna login yang diproses (lihat controller).
+    Route::post('/warungku/{warung}/undangan/terima', [WarungkuController::class, 'terimaUndangan'])
+        ->name('warungku.undangan.terima');
+    Route::post('/warungku/{warung}/undangan/tolak', [WarungkuController::class, 'tolakUndangan'])
+        ->name('warungku.undangan.tolak');
+
+    // Tandai semua notifikasi pengguna login sudah dibaca (tombol di panel
+    // lonceng). Tamu diarahkan ke /masuk oleh EnsurePengguna.
+    Route::post('/notifikasi/tandai-dibaca', [WarungkuController::class, 'tandaiNotifikasiDibaca'])
+        ->name('notifikasi.tandai-dibaca');
 });
 
 // ---------- Warung (multi-tenant S3a) ----------

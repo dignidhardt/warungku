@@ -8,7 +8,7 @@
          di top-bar landing (berlaku global). Laman ini murni data akun. --}}
     <div class="kontainer-patokan kontainer-pengaturan">
         <div class="kartu">
-            <div class="judul-panel judul-pengaturan">
+            <div class="judul-panel judul-pengaturan judul-bergaris">
                 <h3>Pengaturan</h3>
             </div>
 

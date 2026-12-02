@@ -28,6 +28,12 @@ class AnggotaWarung extends Model
         self::PERAN_GUDANG,
     ];
 
+    /** Undangan yang belum dijawab: belum memberi akses apa pun. */
+    public const STATUS_PENDING = 'PENDING';
+
+    /** Keanggotaan yang sudah diterima: memberi akses sesuai peran. */
+    public const STATUS_AKTIF = 'AKTIF';
+
     protected $table = 'anggota_warung';
 
     /**
@@ -37,6 +43,7 @@ class AnggotaWarung extends Model
         'pengguna_id',
         'warung_id',
         'peran',
+        'status',
     ];
 
     /**

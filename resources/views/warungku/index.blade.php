@@ -6,7 +6,7 @@
     {{-- Container PATOKAN yang sama dengan laman Pengaturan/Tutup Buku. --}}
     <div class="kontainer-patokan kontainer-warungku">
         <div class="kartu">
-            <div class="judul-panel judul-warungku">
+            <div class="judul-panel judul-warungku judul-bergaris">
                 <h3>Warungku</h3>
                 <button type="button"
                         class="tombol kecil"
@@ -62,14 +62,16 @@
                 </form>
             </div>
 
-            <div class="daftar-warung">
-                @forelse ($warungs as $warung)
+            {{-- Container Warungku: warung yang perannya ADMIN. Tiap warung =
+                 sub-container; memencet sub-container = masuk panel (form POST
+                 warungku.pilih). Tombol gerigi adalah tautan DI LUAR form pilih,
+                 jadi kliknya tidak pernah men-submit form sepanjang. --}}
+            <div class="kontainer-daftar">
+                <h4 class="sub-judul judul-bergaris">Warungku</h4>
+
+                @forelse ($warungAdmin as $warung)
                     @php($peran = $warung->pivot->peran)
-                    @php($admin = $peran === \App\Models\AnggotaWarung::PERAN_ADMIN)
-                    <div class="item-warung-bungkus">
-                        {{-- Kartu warung = tombol pilih. Klik di mana saja pada kartu
-                             mengirim form POST warungku.pilih (CSRF tetap). Warung
-                             non-aktif tidak bisa diklik dan diberi tooltip alasan. --}}
+                    <div class="sub-container">
                         <form action="{{ route('warungku.pilih', $warung) }}" method="POST"
                               class="form-pilih-warung">
                             @csrf
@@ -77,6 +79,7 @@
                                     class="item-warung kartu-pilih-warung"
                                     @disabled(! $warung->aktif)
                                     @unless ($warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @else title="Buka panel {{ $warung->nama }}" @endunless>
+                                <span class="nomor-warung">{{ $loop->iteration }}.</span>
                                 <div class="info-warung">
                                     <strong>{{ $warung->nama }}</strong>
                                     <span class="lencana {{ \App\Models\AnggotaWarung::lencana($peran) }}">
@@ -90,63 +93,81 @@
                             </button>
                         </form>
 
-                        {{-- Daftar anggota & form undang HANYA untuk admin.
-                             Nama sendiri tidak lagi didaftar: badge peran sendiri
-                             sudah tampil di kartu di atas. --}}
-                        @if ($admin)
-                            <div class="blok-anggota">
-                                <div class="daftar-anggota">
-                                    @foreach ($anggotaWarung[$warung->id] ?? [] as $anggota)
-                                        @continue((int) $anggota['pengguna_id'] === (int) $pengguna->getKey())
-                                        <span class="baris-anggota">
-                                            {{ $anggota['nama'] }}
-                                            <span class="lencana {{ \App\Models\AnggotaWarung::lencana($anggota['peran']) }}">
-                                                {{ \App\Models\AnggotaWarung::label($anggota['peran']) }}
-                                            </span>
-                                        </span>
-                                    @endforeach
-                                </div>
-
-                                <button type="button"
-                                        class="tombol kecil abu tombol-undang"
-                                        data-undang-toggle="{{ $warung->id }}"
-                                        aria-expanded="false"
-                                        aria-controls="form-undang-{{ $warung->id }}">Undang Anggota</button>
-
-                                <div class="form-undang"
-                                     id="form-undang-{{ $warung->id }}"
-                                     @if (! $errors->has('uid')) hidden @endif>
-                                    <form action="{{ route('warungku.undang', $warung) }}"
-                                          method="POST" class="baris-undang">
-                                        @csrf
-
-                                        <div class="bidang">
-                                            <label for="uid-{{ $warung->id }}">Kode UID</label>
-                                            <input type="text"
-                                                   id="uid-{{ $warung->id }}"
-                                                   class="input-uid"
-                                                   name="uid"
-                                                   required
-                                                   maxlength="12"
-                                                   value="{{ old('uid') }}"
-                                                   placeholder="Kode UID pengguna, mis. AB2C9DXK">
-                                        </div>
-
-                                        <button type="submit" class="tombol kecil">Undang</button>
-                                    </form>
-
-                                    @if ($errors->has('uid'))
-                                        <div class="pesan galat">{{ $errors->first('uid') }}</div>
-                                    @endif
-                                </div>
-                            </div>
-                        @endif
+                        <a href="{{ route('warungku.konfigurasi', $warung) }}"
+                           class="tombol-ikon-baris tombol-gerigi"
+                           aria-label="Konfigurasi {{ $warung->nama }}"
+                           title="Konfigurasi warung">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                        </a>
                     </div>
                 @empty
                     <div class="kosong">
                         Kamu belum tergabung di warung mana pun.
                         <strong>Buat warung pertamamu.</strong>
                     </div>
+                @endforelse
+            </div>
+
+            {{-- Container Warung Rekan: warung peran KASIR/GUDANG. Sub-container
+                 juga bisa dipencet untuk masuk panel; tombol Keluar (merah)
+                 memakai form sendiri sehingga tidak ikut submit form pilih. --}}
+            <div class="kontainer-daftar">
+                <h4 class="sub-judul judul-bergaris">Warung Rekan</h4>
+
+                @forelse ($warungRekan as $warung)
+                    @php($peran = $warung->pivot->peran)
+                    @php($pending = $warung->pivot->status !== \App\Models\AnggotaWarung::STATUS_AKTIF)
+                    <div class="sub-container">
+                        <form action="{{ route('warungku.pilih', $warung) }}" method="POST"
+                              class="form-pilih-warung">
+                            @csrf
+                            <button type="submit"
+                                    class="item-warung kartu-pilih-warung"
+                                    @disabled(! $warung->aktif || $pending)
+                                    @if ($pending) title="Terima undangan ini dulu lewat tombol Surat." @elseif (! $warung->aktif) title="Warung sedang non-aktif, panel tidak bisa dibuka." @else title="Buka panel {{ $warung->nama }}" @endif>
+                                <span class="nomor-warung">{{ $loop->iteration }}.</span>
+                                <div class="info-warung">
+                                    <strong>{{ $warung->nama }}</strong>
+                                    <span class="lencana {{ \App\Models\AnggotaWarung::lencana($peran) }}">
+                                        {{ \App\Models\AnggotaWarung::label($peran) }}
+                                    </span>
+                                    @if ($pending)
+                                        <span class="lencana kuning">Menunggu</span>
+                                    @endif
+                                    @unless ($warung->aktif)
+                                        <span class="lencana merah">Non-aktif</span>
+                                    @endunless
+                                    <span class="kecil redup">{{ $jumlahAnggota[$warung->id] ?? 0 }} anggota</span>
+                                </div>
+                            </button>
+                        </form>
+
+                        @unless ($pending)
+                            <form action="{{ route('warungku.keluar', $warung) }}" method="POST"
+                                  class="form-keluar-warung"
+                                  data-konfirmasi="Keluar dari warung {{ $warung->nama }}?"
+                                  onsubmit="return confirm(this.dataset.konfirmasi)">
+                                @csrf
+                                <button type="submit" class="tombol kecil merah">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                         stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                        <polyline points="16 17 21 12 16 7"></polyline>
+                                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                                    </svg>
+                                    Keluar
+                                </button>
+                            </form>
+                        @endunless
+                    </div>
+                @empty
+                    <div class="kosong">Belum ada warung rekan.</div>
                 @endforelse
             </div>
         </div>
@@ -176,32 +197,6 @@
                 atur(false);
             });
         }
-    })();
-    </script>
-
-    {{-- Toggle form undang per warung (admin). IIFE terpisah supaya tetap
-         jalan walau form buat warung tidak dirender. --}}
-    <script>
-    (function () {
-        'use strict';
-
-        var tombolUndang = document.querySelectorAll('[data-undang-toggle]');
-
-        Array.prototype.forEach.call(tombolUndang, function (tombol) {
-            var form = document.getElementById('form-undang-' + tombol.getAttribute('data-undang-toggle'));
-            if (!form) return;
-
-            tombol.addEventListener('click', function () {
-                var akanBuka = form.hidden;
-                form.hidden = !akanBuka;
-                tombol.setAttribute('aria-expanded', akanBuka ? 'true' : 'false');
-
-                if (akanBuka) {
-                    var input = form.querySelector('.input-uid');
-                    if (input) input.focus();
-                }
-            });
-        });
     })();
     </script>
 @endsection

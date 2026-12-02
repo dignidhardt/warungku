@@ -276,8 +276,22 @@ class PengaturanTemaTest extends TestCase
         $respons->assertSee('Akun', false);
         $respons->assertSee('Pengaturan', false);
         $respons->assertSee('Keluar', false);
-        $respons->assertSee('UID:', false);
-        $respons->assertSee((string) $pengguna->uid, false);
+        $respons->assertSee($pengguna->nama, false);
+
+        // S5: tombol Akun polos (tanpa nama singkat) dan tanpa baris UID di
+        // kepala dropdown — UID tetap tampil di laman Pengaturan.
+        $respons->assertDontSee('akun-nama', false);
+        $respons->assertDontSee('akun-uid', false);
+        $respons->assertDontSee('UID:', false);
+    }
+
+    public function test_topbar_menyisipkan_tautan_download_placeholder(): void
+    {
+        $respons = $this->get('/');
+
+        $respons->assertOk();
+        $respons->assertSee('Download', false);
+        $respons->assertSee('tautan-download', false);
     }
 
     public function test_landing_saat_guest_tetap_masuk_tanpa_dropdown_akun(): void

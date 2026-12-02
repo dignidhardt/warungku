@@ -112,15 +112,21 @@ class Pengguna extends Authenticatable
     public function warungs(): BelongsToMany
     {
         return $this->belongsToMany(Warung::class, 'anggota_warung')
-            ->withPivot('peran');
+            ->withPivot('peran', 'status');
     }
 
     /**
-     * Punya akses (peran apa pun) ke warung tertentu?
+     * Punya akses ke warung tertentu?
+     *
+     * Hanya baris pivot berstatus AKTIF yang dihitung: undangan PENDING
+     * belum memberi akses apa pun sampai diterima lewat tombol Surat.
      */
     public function aksesWarung(int $warungId): bool
     {
-        return $this->warungs()->whereKey($warungId)->exists();
+        return $this->warungs()
+            ->whereKey($warungId)
+            ->wherePivot('status', AnggotaWarung::STATUS_AKTIF)
+            ->exists();
     }
 
     /**

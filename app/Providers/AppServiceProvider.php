@@ -2,7 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\AnggotaWarung;
+use App\Models\Notifikasi;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -14,6 +19,63 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Data top-bar landing (tombol Surat + lonceng) untuk pengguna login
+        // guard `pengguna`. Null-safe untuk tamu: semua koleksi/angka kosong.
+        // Query di sini (bukan di Blade) supaya view tidak menyentuh DB.
+        View::composer('layouts.landing', function ($view) {
+            $pengguna = Auth::guard('pengguna')->user();
+
+            if ($pengguna === null) {
+                $view->with([
+                    'undanganMenunggu' => collect(),
+                    'notifikasi' => collect(),
+                    'notifikasiBelum' => 0,
+                ]);
+
+                return;
+            }
+
+            // Undangan PENDING milik pengguna, lengkap nama warung dan nama
+            // admin pertama warung itu (pengundang yang ditampilkan).
+            $undanganMenunggu = DB::table('anggota_warung as aw')
+                ->join('warungs as w', 'w.id', '=', 'aw.warung_id')
+                ->where('aw.pengguna_id', $pengguna->getKey())
+                ->where('aw.status', AnggotaWarung::STATUS_PENDING)
+                ->orderBy('aw.created_at')
+                ->get(['aw.warung_id', 'w.nama as warung_nama'])
+                ->map(function ($baris) {
+                    $admin = DB::table('anggota_warung as ad')
+                        ->join('penggunas as p', 'p.id', '=', 'ad.pengguna_id')
+                        ->where('ad.warung_id', $baris->warung_id)
+                        ->where('ad.peran', AnggotaWarung::PERAN_ADMIN)
+                        ->orderBy('ad.id')
+                        ->value('p.nama');
+
+                    return (object) [
+                        'warung_id' => (int) $baris->warung_id,
+                        'warung_nama' => (string) $baris->warung_nama,
+                        'pengundang' => $admin !== null ? (string) $admin : null,
+                    ];
+                });
+
+            $notifikasi = Notifikasi::query()
+                ->where('pengguna_id', $pengguna->getKey())
+                ->orderByDesc('created_at')
+                ->limit(20)
+                ->get();
+
+            $notifikasiBelum = Notifikasi::query()
+                ->where('pengguna_id', $pengguna->getKey())
+                ->belumDibaca()
+                ->count();
+
+            $view->with([
+                'undanganMenunggu' => $undanganMenunggu,
+                'notifikasi' => $notifikasi,
+                'notifikasiBelum' => $notifikasiBelum,
+            ]);
+        });
+
         // Paksa skema https HANYA kalau diminta eksplisit lewat env FORCE_HTTPS.
         //
         // Jangan kunci ke APP_ENV=production: live bisa dilayani lewat http

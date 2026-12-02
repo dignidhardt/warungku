@@ -408,9 +408,9 @@ class WarungkuTest extends TestCase
         $this->assertSame([$dasar.'-a', $dasar.'-a-2'], $usernames);
     }
 
-    // ---------- 11. Nama sendiri tidak didaftar di daftar anggota ----------
+    // ---------- 11. Daftar anggota pindah ke Konfigurasi (berisi diri sendiri) ----------
 
-    public function test_daftar_anggota_tidak_memuat_nama_sendiri(): void
+    public function test_konfigurasi_anggota_memuat_diri_admin_dan_anggota_lain(): void
     {
         $admin = $this->buatPengguna(['nama' => 'Admin Sendiri']);
         $lain = $this->buatPengguna(['nama' => 'Anggota Lain']);
@@ -419,14 +419,260 @@ class WarungkuTest extends TestCase
         $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
         $this->lekatkan($lain, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $html = $this->actingAs($admin, 'pengguna')->get('/warungku')->assertOk()->getContent();
+        // Index TIDAK lagi memuat daftar anggota sama sekali.
+        $index = $this->actingAs($admin, 'pengguna')->get('/warungku')->assertOk()->getContent();
+        $this->assertStringNotContainsString('daftar-anggota-konfig', $index);
+        $this->assertStringNotContainsString('Anggota Lain', $index);
 
-        // Ambil isi .daftar-anggota saja.
-        preg_match('/<div class="daftar-anggota">(.*?)<\/div>/s', $html, $m);
-        $this->assertNotEmpty($m, 'Blok daftar-anggota harus ada untuk admin.');
-        $daftar = $m[1];
+        // Konfigurasi memuat baris admin sendiri (tanpa tombol aksi) dan
+        // anggota lain (dengan aksi).
+        $html = $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk()
+            ->getContent();
 
-        $this->assertStringNotContainsString('Admin Sendiri', $daftar, 'Nama sendiri tidak boleh didaftar.');
-        $this->assertStringContainsString('Anggota Lain', $daftar, 'Anggota lain tetap terdaftar.');
+        $this->assertStringContainsString('daftar-anggota-konfig', $html);
+        $this->assertStringContainsString('Admin Sendiri', $html);
+        $this->assertStringContainsString('Anggota Lain', $html);
+    }
+
+    // ---------- 12. Dua container: Warungku (admin) vs Warung Rekan ----------
+
+    public function test_index_memisahkan_warung_admin_dan_rekan_bernomor(): void
+    {
+        $pengguna = $this->buatPengguna();
+        $warungAdmin = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Milik')]);
+        $warungRekan = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Rekan')]);
+
+        $this->lekatkan($pengguna, $warungAdmin, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($pengguna, $warungRekan, AnggotaWarung::PERAN_KASIR);
+
+        $html = $this->actingAs($pengguna, 'pengguna')->get('/warungku')->assertOk()->getContent();
+
+        // Dua judul container.
+        $this->assertStringContainsString('Warung Rekan', $html);
+        // Sub-container bernomor.
+        $this->assertStringContainsString('nomor-warung', $html);
+        // Gerigi (konfigurasi) hanya untuk warung admin.
+        $this->assertStringContainsString(route('warungku.konfigurasi', $warungAdmin), $html);
+        $this->assertStringNotContainsString(route('warungku.konfigurasi', $warungRekan), $html);
+        // Tombol keluar hanya untuk warung rekan.
+        $this->assertStringContainsString(route('warungku.keluar', $warungRekan), $html);
+        // Keluar memakai data-konfirmasi (bukan interpolasi inline JS).
+        $this->assertStringContainsString('data-konfirmasi="Keluar dari warung '.$warungRekan->nama.'?"', $html);
+    }
+
+    // ---------- 13. Keluar warung: pivot hilang + notif admin ----------
+
+    public function test_keluar_warung_menghapus_pivot_dan_menotifikasi_admin(): void
+    {
+        $admin = $this->buatPengguna(['nama' => 'Bu Siti']);
+        $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Keluar')]);
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
+
+        $respons = $this->actingAs($anggota, 'pengguna')
+            ->post(route('warungku.keluar', $warung));
+
+        $respons->assertRedirect(route('warungku.index'));
+        $respons->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('anggota_warung', [
+            'pengguna_id' => $anggota->getKey(),
+            'warung_id' => $warung->getKey(),
+        ]);
+
+        $this->assertDatabaseHas('notifikasis', [
+            'pengguna_id' => $admin->getKey(),
+            'tipe' => 'ANGGOTA_KELUAR',
+        ]);
+    }
+
+    public function test_keluar_warung_tanpa_keanggotaan_aktif_ditolak(): void
+    {
+        $pengguna = $this->buatPengguna();
+        $warung = $this->buatWarung();
+
+        $respons = $this->actingAs($pengguna, 'pengguna')
+            ->from(route('warungku.index'))
+            ->post(route('warungku.keluar', $warung));
+
+        $respons->assertRedirect(route('warungku.index'));
+        $respons->assertSessionHas('error');
+    }
+
+    // ---------- 14. Konfigurasi 403 untuk non-admin ----------
+
+    public function test_konfigurasi_403_untuk_non_admin(): void
+    {
+        $admin = $this->buatPengguna();
+        $anggota = $this->buatPengguna();
+        $warung = $this->buatWarung();
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
+
+        // Kasir warung lain.
+        $this->actingAs($anggota, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertForbidden();
+
+        // Bukan anggota sama sekali.
+        $orang = $this->buatPengguna();
+        $this->actingAs($orang, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertForbidden();
+
+        // Admin boleh.
+        $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk();
+    }
+
+    // ---------- 15. Ganti peran anggota ----------
+
+    public function test_ganti_peran_anggota_mengubah_pivot_dan_role_panel(): void
+    {
+        $admin = $this->buatPengguna();
+        $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
+        $warung = $this->buatWarung();
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
+
+        // Provision akun panel agar sinkronisasi role teruji.
+        $this->actingAs($anggota, 'pengguna')->post(route('warungku.pilih', $warung));
+        $panel = $this->panel($anggota, $warung);
+        $this->assertSame(User::ROLE_KASIR, $panel->role);
+
+        $pivot = DB::table('anggota_warung')
+            ->where('pengguna_id', $anggota->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
+
+        $respons = $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $pivot->id,
+                'peran' => AnggotaWarung::PERAN_GUDANG,
+            ]);
+
+        $respons->assertRedirect(route('warungku.konfigurasi', $warung));
+        $respons->assertSessionHas('success');
+
+        $this->assertSame(
+            AnggotaWarung::PERAN_GUDANG,
+            DB::table('anggota_warung')->where('id', $pivot->id)->value('peran')
+        );
+        $this->assertSame(User::ROLE_GUDANG, $this->panel($anggota, $warung)->role);
+    }
+
+    public function test_ganti_peran_admin_tidak_boleh(): void
+    {
+        $admin = $this->buatPengguna();
+        $admin2 = $this->buatPengguna();
+        $warung = $this->buatWarung();
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($admin2, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        $pivotAdmin2 = DB::table('anggota_warung')
+            ->where('pengguna_id', $admin2->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
+
+        $respons = $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $pivotAdmin2->id,
+                'peran' => AnggotaWarung::PERAN_KASIR,
+            ]);
+
+        $respons->assertSessionHas('error');
+        $this->assertSame(
+            AnggotaWarung::PERAN_ADMIN,
+            DB::table('anggota_warung')->where('id', $pivotAdmin2->id)->value('peran')
+        );
+    }
+
+    // ---------- 16. Hapus anggota: pivot + panel hilang, notif AKSES_DIHAPUS ----------
+
+    public function test_hapus_anggota_menghapus_pivot_panel_dan_menotifikasi(): void
+    {
+        $admin = $this->buatPengguna();
+        $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
+        $warung = $this->buatWarung();
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+        $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
+
+        // Provision akun panel anggota.
+        $this->actingAs($anggota, 'pengguna')->post(route('warungku.pilih', $warung));
+        $this->assertNotNull($this->panel($anggota, $warung));
+
+        $pivot = DB::table('anggota_warung')
+            ->where('pengguna_id', $anggota->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
+
+        $respons = $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.hapus', $warung), [
+                'keanggotaan' => $pivot->id,
+            ]);
+
+        $respons->assertRedirect(route('warungku.konfigurasi', $warung));
+        $respons->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('anggota_warung', ['id' => $pivot->id]);
+        $this->assertNull($this->panel($anggota, $warung), 'Akun panel pasangan ini harus terhapus.');
+
+        $this->assertDatabaseHas('notifikasis', [
+            'pengguna_id' => $anggota->getKey(),
+            'tipe' => 'AKSES_DIHAPUS',
+        ]);
+    }
+
+    public function test_admin_tidak_boleh_menghapus_dirinya_sendiri(): void
+    {
+        $admin = $this->buatPengguna();
+        $warung = $this->buatWarung();
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        $pivot = DB::table('anggota_warung')
+            ->where('pengguna_id', $admin->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
+
+        $respons = $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.hapus', $warung), [
+                'keanggotaan' => $pivot->id,
+            ]);
+
+        $respons->assertSessionHas('error');
+        $this->assertDatabaseHas('anggota_warung', ['id' => $pivot->id]);
+    }
+
+    // ---------- 17. Log akses tercatat setelah pilih warung ----------
+
+    public function test_konfigurasi_menampilkan_log_akses_setelah_pilih_warung(): void
+    {
+        $pengguna = $this->buatPengguna(['nama' => 'Bu Siti']);
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Log')]);
+        $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        // Masuk panel → listener CatatLogin menulis login_logs.
+        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung));
+
+        $html = $this->actingAs($pengguna, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk()
+            ->getContent();
+
+        // Baris log menampilkan nama akun panel warung itu dan waktu berformat
+        // "Hari, DD/MM/YYYY HH:MM:SS" (hari Indonesia).
+        $this->assertStringContainsString('Log Akses Warung', $html);
+        $this->assertStringContainsString('Bu Siti', $html);
+        preg_match('/(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu), \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/', $html, $m);
+        $this->assertNotEmpty($m, 'Log akses harus memakai format Hari, DD/MM/YYYY HH:MM:SS.');
     }
 }

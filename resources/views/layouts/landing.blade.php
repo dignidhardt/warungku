@@ -21,7 +21,8 @@
              memakai route('warungku.index') karena rutenya sudah ada (S4) —
              satu sumber kebenaran nama rute.
              Saat pengguna sudah login (guard `pengguna`), tautan Masuk berubah
-             menjadi dropdown Akun: nama + UID, Pengaturan, dan Keluar. --}}
+             menjadi dropdown Akun: Pengaturan dan Keluar. `Download` adalah
+             placeholder (href="#") di antara Dokumentasi dan tombol Akun/Masuk. --}}
         <nav class="menu-tengah" aria-label="Menu utama">
             <a href="{{ url('/') }}"
                class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
@@ -29,12 +30,9 @@
                class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
             <a href="{{ url('/dokumentasi') }}"
                class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
+            <a href="#" class="tautan-download">Download</a>
 
             @if (auth('pengguna')->check())
-                @php
-                    $penggunaLanding = auth('pengguna')->user();
-                    $namaSingkat = explode(' ', trim((string) $penggunaLanding->nama))[0];
-                @endphp
                 <div class="akun-wrap">
                     <button type="button"
                             class="akun-btn {{ ($aktif ?? '') === 'pengaturan' ? 'aktif' : '' }}"
@@ -42,12 +40,11 @@
                             aria-haspopup="true"
                             aria-expanded="false"
                             aria-controls="akun-menu">
-                        Akun <span class="akun-nama">{{ $namaSingkat }}</span>
+                        Akun
                     </button>
                     <div class="akun-menu" id="akun-menu" hidden>
                         <div class="akun-kepala">
-                            <strong>{{ $penggunaLanding->nama }}</strong>
-                            <span class="akun-uid">UID: {{ $penggunaLanding->uid }}</span>
+                            <strong>{{ auth('pengguna')->user()->nama }}</strong>
                         </div>
                         <a href="{{ url('/pengaturan') }}" class="akun-item">Pengaturan</a>
                         <form action="{{ url('/keluar') }}" method="POST" class="akun-form">
@@ -93,6 +90,55 @@
                 </svg>
             </button>
 
+            {{-- Tombol Surat: daftar undangan PENDING milik pengguna login.
+                 Sisipan DI ANTARA tema-toggle dan lonceng-wrap sesuai urutan
+                 DOM eksisting (tema dulu, lalu lonceng). Tamu tidak punya
+                 undangan, jadi panelnya kosong (composer mengirim koleksi
+                 kosong). Badge angka = jumlah undangan menunggu. --}}
+            <div class="surat-wrap">
+                <button type="button"
+                        class="surat-btn"
+                        id="surat-btn"
+                        aria-label="Surat & undangan"
+                        aria-expanded="false"
+                        aria-controls="surat-panel">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round"
+                         aria-hidden="true">
+                        <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path>
+                        <path d="m22 6-10 7L2 6"></path>
+                    </svg>
+                    @if (($undanganMenunggu ?? collect())->count() > 0)
+                        <span class="surat-badge">{{ $undanganMenunggu->count() }}</span>
+                    @endif
+                </button>
+                <div class="surat-panel" id="surat-panel" hidden>
+                    @forelse ($undanganMenunggu ?? [] as $undangan)
+                        <div class="surat-item">
+                            <div class="surat-info">
+                                <strong>{{ $undangan->warung_nama }}</strong>
+                                @if ($undangan->pengundang)
+                                    <span class="surat-dari">Diundang {{ $undangan->pengundang }}</span>
+                                @endif
+                            </div>
+                            <div class="surat-aksi">
+                                <form action="{{ route('warungku.undangan.terima', $undangan->warung_id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="tombol kecil">Terima</button>
+                                </form>
+                                <form action="{{ route('warungku.undangan.tolak', $undangan->warung_id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="tombol kecil abu">Tolak</button>
+                                </form>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="surat-kosong">Tidak ada undangan.</p>
+                    @endforelse
+                </div>
+            </div>
+
             <div class="lonceng-wrap">
                 <button type="button"
                         class="lonceng-btn"
@@ -107,9 +153,31 @@
                         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                         <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                     </svg>
+                    @if (($notifikasiBelum ?? 0) > 0)
+                        <span class="lonceng-badge">{{ $notifikasiBelum }}</span>
+                    @endif
                 </button>
                 <div class="lonceng-panel" id="lonceng-panel" hidden>
-                    <p class="lonceng-kosong">Belum ada notifikasi.</p>
+                    @forelse ($notifikasi ?? [] as $notif)
+                        <div class="lonceng-item {{ $notif->dibaca_at === null ? 'belum-dibaca' : '' }}">
+                            <div class="lonceng-isi">
+                                <strong>{{ $notif->judul }}</strong>
+                                @if ($notif->isi)
+                                    <span class="lonceng-teks">{{ $notif->isi }}</span>
+                                @endif
+                                <span class="lonceng-waktu">{{ $notif->created_at?->diffForHumans() }}</span>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="lonceng-kosong">Belum ada notifikasi.</p>
+                    @endforelse
+
+                    @if (($notifikasiBelum ?? 0) > 0)
+                        <form action="{{ route('notifikasi.tandai-dibaca') }}" method="POST" class="lonceng-aksi">
+                            @csrf
+                            <button type="submit" class="tombol kecil abu">Tandai dibaca</button>
+                        </form>
+                    @endif
                 </div>
             </div>
         </div>
@@ -158,6 +226,39 @@
         (function () {
             var btn = document.getElementById('lonceng-btn');
             var panel = document.getElementById('lonceng-panel');
+            if (!btn || !panel) return;
+
+            function tutup() {
+                panel.hidden = true;
+                btn.setAttribute('aria-expanded', 'false');
+            }
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var akanBuka = panel.hidden;
+                panel.hidden = !akanBuka;
+                btn.setAttribute('aria-expanded', akanBuka ? 'true' : 'false');
+            });
+
+            panel.addEventListener('click', function (e) {
+                e.stopPropagation();
+            });
+
+            document.addEventListener('click', tutup);
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') tutup();
+            });
+        })();
+    </script>
+
+    {{-- Toggle dropdown Surat: pola sama dengan lonceng — klik tombol
+         membuka/menutup, klik di luar menutup, Escape menutup. Panel
+         ditutup default (atribut hidden). --}}
+    <script>
+        (function () {
+            var btn = document.getElementById('surat-btn');
+            var panel = document.getElementById('surat-panel');
             if (!btn || !panel) return;
 
             function tutup() {

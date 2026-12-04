@@ -11,18 +11,17 @@
 </head>
 <body class="halaman-landing">
     {{-- Top-bar landing: brand di kiri, menu publik center-aligned,
-         lonceng (placeholder) di kanan. Menu berada benar-benar di tengah
-         bar lewat grid 1fr auto 1fr — kolom kiri/kanan sama lebar. --}}
+         aksi kanan (Akun / Daftar-Masuk, tema, surat, lonceng) di kanan.
+         Menu berada benar-benar di tengah bar lewat grid 1fr auto 1fr —
+         kolom kiri/kanan sama lebar. --}}
     <header class="topbar-landing">
         <a href="{{ url('/') }}" class="brand-landing">Warungku</a>
 
-        {{-- Rute `/masuk` & `/daftar` dibuat di S2: sengaja memakai url()
-             (path) supaya layout S1 berdiri sendiri tanpa error. `Warungku`
-             memakai route('warungku.index') karena rutenya sudah ada (S4) —
-             satu sumber kebenaran nama rute.
-             Saat pengguna sudah login (guard `pengguna`), tautan Masuk berubah
-             menjadi dropdown Akun: Pengaturan dan Keluar. `Download` adalah
-             placeholder (href="#") di antara Dokumentasi dan tombol Akun/Masuk. --}}
+        {{-- Menu tengah: hanya tautan publik Home/Warungku/Dokumentasi/Download.
+             `Warungku` memakai route('warungku.index') (satu sumber kebenaran
+             nama rute); `Download` placeholder (href="#").
+             Saat login, dropdown Akun & tombol aksi lain ada di kanan-landing;
+             saat tamu, tautan Daftar/Masuk juga di kanan-landing. --}}
         <nav class="menu-tengah" aria-label="Menu utama">
             <a href="{{ url('/') }}"
                class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
@@ -31,7 +30,17 @@
             <a href="{{ url('/dokumentasi') }}"
                class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
             <a href="#" class="tautan-download">Download</a>
+        </nav>
 
+        {{-- Kanan top-bar: saat login diawali dropdown Akun (anak pertama),
+             lalu toggle tema, surat, lonceng. Saat tamu diawali tautan
+             Daftar | garis | Masuk sebelum toggle tema.
+             Toggle tema menulis `data-tema` di <html> dan
+             localStorage['warungku-tema'] (mekanisme sama dengan panel).
+             Ikon bulan/matahari berganti lewat CSS berdasarkan
+             :root[data-tema] — tidak bergantung pada JS saat load, jadi
+             tidak ada kedipan. Tampil untuk tamu maupun login. --}}
+        <div class="kanan-landing">
             @if (auth('pengguna')->check())
                 <div class="akun-wrap">
                     <button type="button"
@@ -54,17 +63,13 @@
                     </div>
                 </div>
             @else
+                <a href="{{ url('/daftar') }}"
+                   class="tautan-kanan {{ ($aktif ?? '') === 'daftar' ? 'aktif' : '' }}">Daftar</a>
+                <span class="pembatas-landing" aria-hidden="true"></span>
                 <a href="{{ url('/masuk') }}"
-                   class="{{ ($aktif ?? '') === 'masuk' ? 'aktif' : '' }}">Masuk</a>
+                   class="tautan-kanan {{ ($aktif ?? '') === 'masuk' ? 'aktif' : '' }}">Masuk</a>
             @endif
-        </nav>
 
-        {{-- Kanan top-bar: toggle tema + lonceng. Toggle tema menulis
-             `data-tema` di <html> dan localStorage['warungku-tema'] (mekanisme
-             yang sama dengan panel). Ikon bulan/matahari berganti lewat CSS
-             berdasarkan :root[data-tema] — tidak bergantung pada JS saat
-             load, jadi tidak ada kedipan. Tampil untuk tamu maupun login. --}}
-        <div class="kanan-landing">
             <button type="button"
                     class="tema-toggle-landing"
                     id="tema-toggle-landing"

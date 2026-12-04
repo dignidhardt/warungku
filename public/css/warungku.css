@@ -2192,16 +2192,53 @@ body.halaman-auth {
 
 .akun-form .akun-item { width: 100%; }
 
-.akun-keluar { color: var(--merah-teks); font-weight: 600; }
+/* Keluar identik dengan Pengaturan (font/ukuran/weight/padding/tinggi sama);
+   satu-satunya beda: warna teks merah sebagai penanda aksi destruktif. */
+.akun-keluar { color: var(--merah-teks); }
 
 .akun-keluar:hover { background: rgba(220, 53, 69, .08); }
 
-/* Grup kanan top-bar: toggle tema + lonceng berdampingan. */
+/* Grup kanan top-bar: toggle tema + lonceng berdampingan.
+   align-self: stretch membuat grup setinggi bar penuh, supaya garis
+   pembatas tamu (align-self: stretch) membentang atas→bawah top-bar. */
 .kanan-landing {
     justify-self: end;
+    align-self: stretch;
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+/* Tautan tamu Daftar/Masuk di kanan: teks pola sama dengan menu tengah
+   (14px, abu, hover/aktif toska) — bukan tombol berlatar. */
+.topbar-landing .kanan-landing .tautan-kanan {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--abu);
+    text-decoration: none;
+    padding: 4px 0;
+    border-bottom: 2px solid transparent;
+    transition: color .15s, border-color .15s;
+}
+
+.topbar-landing .kanan-landing .tautan-kanan:hover {
+    color: var(--toska-gelap);
+    text-decoration: none;
+}
+
+.topbar-landing .kanan-landing .tautan-kanan.aktif {
+    color: var(--toska-gelap);
+    font-weight: 700;
+    border-bottom-color: var(--toska);
+}
+
+/* Garis pembatas vertikal tamu: membentang penuh tinggi top-bar (60px)
+   lewat align-self: stretch, bukan setinggi teks. */
+.pembatas-landing {
+    align-self: stretch;
+    width: 1px;
+    background: var(--garis);
+    margin: 0 2px;
 }
 
 /* Toggle tema landing (bulan/matahari). Ukuran & bentuk sejajar lonceng;
@@ -2377,6 +2414,16 @@ body.halaman-auth {
     }
 
     .topbar-landing .menu-tengah a {
+        font-size: 13px;
+    }
+
+    /* Kanan: rapatkan tautan tamu & jarak grup agar tak overflow;
+       Daftar/Masuk/garis tetap tampil. */
+    .kanan-landing {
+        gap: 8px;
+    }
+
+    .topbar-landing .kanan-landing .tautan-kanan {
         font-size: 13px;
     }
 

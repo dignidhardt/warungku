@@ -186,6 +186,99 @@
                 </div>
             </div>
         </div>
+
+        {{-- Menu mobile (<=720px): satu dropdown untuk semua isi top bar
+             KECUALI toggle tema (tetap tombol terpisah di bar, keputusan pemilik).
+             Desktop >=721px: tombol & panel disembunyikan via CSS. --}}
+        <button type="button"
+                class="menu-landing-toggle"
+                id="menu-landing-toggle"
+                aria-label="Buka menu"
+                aria-expanded="false"
+                aria-controls="menu-landing">☰</button>
+
+        <div class="menu-landing" id="menu-landing" hidden>
+            <nav class="menu-landing-nav">
+                <a href="{{ url('/') }}" class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
+                <a href="{{ route('warungku.index') }}" class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
+                <a href="{{ url('/dokumentasi') }}" class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
+                <a href="#" class="tautan-download">Download</a>
+            </nav>
+
+            <div class="pembatas-menu-landing"></div>
+
+            {{-- Blok akun/tamu: URL sama dengan versi desktop. --}}
+            @if (auth('pengguna')->check())
+                <div class="akun-kepala"><strong>{{ auth('pengguna')->user()->nama }}</strong></div>
+                <a href="{{ url('/pengaturan') }}" class="akun-item">Pengaturan</a>
+                <form action="{{ url('/keluar') }}" method="POST" class="akun-form">
+                    @csrf
+                    <button type="submit" class="akun-item akun-keluar">Keluar</button>
+                </form>
+            @else
+                <a href="{{ url('/daftar') }}" class="akun-item {{ ($aktif ?? '') === 'daftar' ? 'aktif' : '' }}">Daftar</a>
+                <a href="{{ url('/masuk') }}" class="akun-item {{ ($aktif ?? '') === 'masuk' ? 'aktif' : '' }}">Masuk</a>
+            @endif
+
+            <div class="pembatas-menu-landing"></div>
+
+            {{-- Akordeon Undangan: isi identik .surat-panel (markup .surat-item +
+                 form Terima/Tolak + @csrf tetap utuh; tidak ada logika controller baru). --}}
+            <details class="menu-landing-akordeon">
+                <summary>Undangan @if (($undanganMenunggu ?? collect())->count() > 0)<span class="lonceng-badge badge-akordeon">{{ $undanganMenunggu->count() }}</span>@endif</summary>
+                <div class="menu-landing-akordeon-isi">
+                    @forelse ($undanganMenunggu ?? [] as $undangan)
+                        <div class="surat-item">
+                            <div class="surat-info">
+                                <strong>{{ $undangan->warung_nama }}</strong>
+                                @if ($undangan->pengundang)
+                                    <span class="surat-dari">Diundang {{ $undangan->pengundang }}</span>
+                                @endif
+                            </div>
+                            <div class="surat-aksi">
+                                <form action="{{ route('warungku.undangan.terima', $undangan->warung_id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="tombol kecil">Terima</button>
+                                </form>
+                                <form action="{{ route('warungku.undangan.tolak', $undangan->warung_id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="tombol kecil abu">Tolak</button>
+                                </form>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="surat-kosong">Tidak ada undangan.</p>
+                    @endforelse
+                </div>
+            </details>
+
+            {{-- Akordeon Notifikasi: isi identik .lonceng-panel (.lonceng-item +
+                 form Tandai-dibaca + @csrf). --}}
+            <details class="menu-landing-akordeon">
+                <summary>Notifikasi @if (($notifikasiBelum ?? 0) > 0)<span class="lonceng-badge badge-akordeon">{{ $notifikasiBelum }}</span>@endif</summary>
+                <div class="menu-landing-akordeon-isi">
+                    @forelse ($notifikasi ?? [] as $notif)
+                        <div class="lonceng-item {{ $notif->dibaca_at === null ? 'belum-dibaca' : '' }}">
+                            <div class="lonceng-isi">
+                                <strong>{{ $notif->judul }}</strong>
+                                @if ($notif->isi)
+                                    <span class="lonceng-teks">{{ $notif->isi }}</span>
+                                @endif
+                                <span class="lonceng-waktu">{{ $notif->created_at?->diffForHumans() }}</span>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="lonceng-kosong">Belum ada notifikasi.</p>
+                    @endforelse
+                    @if (($notifikasiBelum ?? 0) > 0)
+                        <form action="{{ route('notifikasi.tandai-dibaca') }}" method="POST" class="lonceng-aksi">
+                            @csrf
+                            <button type="submit" class="tombol kecil abu">Tandai dibaca</button>
+                        </form>
+                    @endif
+                </div>
+            </details>
+        </div>
     </header>
 
     @yield('konten')
@@ -280,6 +373,41 @@
 
             panel.addEventListener('click', function (e) {
                 e.stopPropagation();
+            });
+
+            document.addEventListener('click', tutup);
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') tutup();
+            });
+        })();
+    </script>
+
+    {{-- Toggle menu mobile: klik tombol buka/tutup #menu-landing, klik luar
+         menutup, Escape menutup, klik tautan menutup. NO-OP di >=721px:
+         tombol & panel display:none, jadi getBoundingClientRect == 0 dan
+         klik tak mungkin terjadi; guard tambahan bukan kebutuhan. --}}
+    <script>
+        (function () {
+            var btn = document.getElementById('menu-landing-toggle');
+            var panel = document.getElementById('menu-landing');
+            if (!btn || !panel) return;
+
+            function tutup() {
+                panel.hidden = true;
+                btn.setAttribute('aria-expanded', 'false');
+            }
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var akanBuka = panel.hidden;
+                panel.hidden = !akanBuka;
+                btn.setAttribute('aria-expanded', akanBuka ? 'true' : 'false');
+            });
+
+            panel.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (e.target.closest('a')) tutup();  // klik tautan nav → tutup
             });
 
             document.addEventListener('click', tutup);

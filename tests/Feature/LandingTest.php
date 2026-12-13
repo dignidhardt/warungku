@@ -36,18 +36,15 @@ class LandingTest extends TestCase
         $respons->assertSee('href="'.url('/dokumentasi').'"', false);
     }
 
-    public function test_home_dikosongkan_tanpa_hero_atau_sapaan(): void
+    public function test_home_tamu_menampilkan_hero_dan_cta(): void
     {
-        // Isi Home dihapus total (item 6): tidak ada hero, CTA, atau sapaan.
-        // Top-bar tetap dirender dari layout.
         $respons = $this->get('/');
 
-        $respons->assertOk();
-        $respons->assertDontSee('hero-landing', false);
-        $respons->assertDontSee('Satu akun untuk semua warungmu.', false);
-        $respons->assertDontSee('Buka Warungku', false);
-
-        // Shell landing tetap ada.
+        $respons->assertStatus(200);
+        $respons->assertSee('hero-landing', false);
+        $respons->assertSee('Daftar gratis', false);
+        $respons->assertSee('href="'.url('/daftar').'"', false);
+        $respons->assertSee('Gratis selama uji coba', false);
         $respons->assertSee('topbar-landing', false);
     }
 

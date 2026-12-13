@@ -2977,14 +2977,20 @@ body.halaman-auth {
 .waktu-log { color: var(--abu); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- Beranda publik ---------- */
-.hero-landing-gratis {
+.hero-landing p.hero-landing-gratis {
     display: inline-block;
-    margin-top: 10px;
-    padding: 4px 12px;
+    margin: 12px 0 0;
+    padding: 5px 12px;
     border-radius: 999px;
-    background: rgba(0, 0, 0, .18);
-    color: var(--putih);
+    background: rgba(0, 0, 0, .28);
+    color: #fff;
     font-size: 13px;
+    line-height: 1.5;
+    opacity: 1;
+}
+
+@media (max-width: 420px) {
+    .hero-landing p.hero-landing-gratis { font-size: 12px; }
 }
 
 .beranda-masalah,

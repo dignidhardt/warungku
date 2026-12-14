@@ -6,6 +6,7 @@
     <title>Login User — {{ $warung->nama }}</title>
     @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
+    @include('layouts._favicon')
 </head>
 <body class="halaman-auth">
     <div class="panel-user-wrap">

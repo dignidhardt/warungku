@@ -7,6 +7,7 @@
     <title>@yield('judul', config('warungku.nama_toko'))</title>
     @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
+    @include('layouts._favicon')
     @stack('gaya')
 </head>
 <body class="halaman-landing">
@@ -15,7 +16,10 @@
          Menu berada benar-benar di tengah bar lewat grid 1fr auto 1fr —
          kolom kiri/kanan sama lebar. --}}
     <header class="topbar-landing">
-        <a href="{{ url('/') }}" class="brand-landing">Warungku</a>
+        <a href="{{ url('/') }}" class="brand-landing">
+            <img src="{{ asset('img/warungku-mark.svg') }}" alt="" width="26" height="26">
+            <span>Warungku</span>
+        </a>
 
         {{-- Menu tengah: hanya tautan publik Home/Warungku/Dokumentasi/Download.
              `Warungku` memakai route('warungku.index') (satu sumber kebenaran

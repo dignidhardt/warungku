@@ -7,6 +7,7 @@
     <title>@yield('judul', 'Beranda') — {{ config('warungku.nama_toko') }}</title>
     @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
+    @include('layouts._favicon')
     {{-- Helper format rupiah. Dimuat blocking (bukan defer) supaya
          `window.Rupiah` sudah ada ketika script inline di bawah berjalan. --}}
     <script src="{{ asset('js/rupiah.js') }}"></script>

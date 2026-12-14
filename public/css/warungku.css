@@ -2074,16 +2074,30 @@ body.halaman-auth {
 
 .brand-landing {
     justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     font-size: 18px;
     font-weight: 700;
     letter-spacing: .3px;
-    color: var(--toska);
+    /* --toska-gelap = 4,71:1 di latar terang (AA untuk teks 18px).
+       --toska (#0D9D8D) hanya 3,21:1 dan gagal. Di tema gelap token ini
+       menjadi #2DD4BF (9,59:1). */
+    color: var(--toska-gelap);
     text-decoration: none;
+}
+
+.brand-landing img {
+    display: block;
+    width: 26px;
+    height: 26px;
+    flex: 0 0 auto;
 }
 
 .brand-landing:hover {
     color: var(--toska-gelap);
-    text-decoration: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* Menu publik: di tengah bar, sejajar horizontal. */

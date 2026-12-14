@@ -79,6 +79,15 @@ class LandingTest extends TestCase
         $respons->assertSee('kontainer-patokan', false);
     }
 
+    public function test_laman_download_tampil_untuk_tamu(): void
+    {
+        $respons = $this->get('/download');
+
+        $respons->assertOk();
+        $respons->assertSee('Download', false);
+        $respons->assertSee('kontainer-patokan', false);
+    }
+
     public function test_rute_warung_masuk_lama_dialihkan_ke_masuk(): void
     {
         // Rute dialihkan ke laman masuk pengguna sejak sesi S2.

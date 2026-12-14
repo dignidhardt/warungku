@@ -1438,6 +1438,10 @@ table.tabel tfoot td {
 
 .kontainer-dokumentasi h2 { font-size: 20px; color: var(--teks); }
 
+.kontainer-download { margin: 24px auto; padding: 0 24px; }
+
+.kontainer-download h2 { font-size: 20px; color: var(--teks); }
+
 /* ---------- Pengaturan: info akun + edit per baris ---------- */
 
 /* Laman Pengaturan memakai container patokan dengan ruang atas seperti laman

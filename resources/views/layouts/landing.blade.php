@@ -29,7 +29,7 @@
                class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
             <a href="{{ url('/dokumentasi') }}"
                class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
-            {{-- Download disembunyikan 2026-12-14: APK belum tersedia. --}}
+            <a href="{{ url('/download') }}" class="{{ ($aktif ?? '') === 'download' ? 'aktif' : '' }} tautan-download">Download</a>
         </nav>
 
         {{-- Kanan top-bar: saat login diawali dropdown Akun (anak pertama),
@@ -202,7 +202,7 @@
                 <a href="{{ url('/') }}" class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
                 <a href="{{ route('warungku.index') }}" class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
                 <a href="{{ url('/dokumentasi') }}" class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
-                {{-- Download disembunyikan 2026-12-14: APK belum tersedia. --}}
+                <a href="{{ url('/download') }}" class="{{ ($aktif ?? '') === 'download' ? 'aktif' : '' }} tautan-download">Download</a>
             </nav>
 
             <div class="pembatas-menu-landing"></div>

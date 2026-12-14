@@ -59,6 +59,9 @@ Route::get('/', [LandingController::class, 'home'])->name('landing.home');
 // Tamu maupun pengguna login bisa membukanya.
 Route::get('/dokumentasi', fn () => view('dokumentasi', ['aktif' => 'dokumentasi']))->name('dokumentasi');
 
+// Halaman placeholder publik; APK belum tersedia.
+Route::get('/download', fn () => view('download', ['aktif' => 'download']))->name('download');
+
 // Jalur login staff lama DITUTUP sejak login terpadu: /login (GET+POST)
 // dialihkan ke laman masuk pengguna. Nama rute `login`/`login.attempt` tetap
 // didaftarkan karena middleware `auth` bawaan dan controller lama masih

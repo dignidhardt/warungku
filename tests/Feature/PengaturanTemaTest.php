@@ -290,8 +290,9 @@ class PengaturanTemaTest extends TestCase
         $respons = $this->get('/');
 
         $respons->assertOk();
-        $respons->assertDontSee('tautan-download', false);
-        $respons->assertDontSee('>Download<', false);
+        $respons->assertSee('tautan-download', false);
+        $respons->assertSee('>Download<', false);
+        $respons->assertSee('href="'.url('/download').'"', false);
     }
 
     public function test_landing_saat_guest_tetap_masuk_tanpa_dropdown_akun(): void

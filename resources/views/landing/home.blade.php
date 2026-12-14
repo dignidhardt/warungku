@@ -6,21 +6,21 @@
     <div class="beranda-layar-bungkus">
         <div class="beranda-zona-toska">
         <section id="layar-1" class="layar layar-1">
+            <img src="{{ asset('img/warungku-mark-putih.svg') }}" alt="" aria-hidden="true" class="logo-hero">
             <h1>Satu akun untuk semua Warungku</h1>
         </section>
 
         <section id="layar-2" class="layar layar-2">
             <div class="layar-2-kiri" aria-hidden="true"></div>
             <div class="layar-2-kanan">
-                <div class="kotak-kutipan">
-                    <h2>Kalau Warung masih pakai buku tulis:</h2>
-                    <p>Stok tinggal sedikit baru ketahuan saat barangnya sudah habis.</p>
-                    <p>Uang kas dan uang pribadi tercampur, untungnya cuma perasaan.</p>
-                    <p>Laporan akhir bulan dihitung ulang tengah malam, itu pun sering salah.</p>
-                </div>
+                <h2>Kalau Warung masih pakai buku tulis:</h2>
+                <ul class="daftar-kutipan">
+                    <li>Stok tinggal sedikit baru ketahuan saat barangnya sudah habis.</li>
+                    <li>Uang kas dan uang pribadi tercampur, untungnya cuma perasaan.</li>
+                    <li>Laporan akhir bulan dihitung ulang tengah malam, itu pun sering salah.</li>
+                </ul>
             </div>
         </section>
-        </div>
 
         <section id="layar-3" class="layar layar-polos">
             <div class="kotak-tengah">
@@ -63,11 +63,13 @@
             </div>
         </section>
 
-        <section id="layar-5" class="layar layar-gradien layar-5">
+        <section id="layar-5" class="layar layar-5">
             <h2>Buat warung pertamamu sekarang.</h2>
             <p>Cukup nama, nomor HP, dan sandi.</p>
             <a class="tombol-putih" href="{{ url('/daftar') }}">Daftar gratis</a>
+            <img src="{{ asset('img/warungku-mark-putih.svg') }}" alt="" aria-hidden="true" class="logo-penutup">
         </section>
+        </div>
     </div>
 
     <aside class="indikator-layar" aria-label="Navigasi bagian beranda">

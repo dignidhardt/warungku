@@ -105,4 +105,28 @@ class LandingTest extends TestCase
         // Rute dialihkan ke laman masuk pengguna sejak sesi S2.
         $this->get('/warung/masuk')->assertRedirect(route('pengguna.masuk'));
     }
+
+    public function test_home_menampilkan_logo_putih_di_layar_satu_dan_lima(): void
+    {
+        $respons = $this->get('/');
+        $respons->assertStatus(200);
+        $content = $respons->getContent();
+        $this->assertSame(2, substr_count($content, 'img/warungku-mark-putih.svg'));
+        $this->assertSame(1, substr_count($content, 'class="logo-hero"'));
+        $this->assertSame(1, substr_count($content, 'class="logo-penutup"'));
+    }
+
+    public function test_home_layar_dua_memakai_daftar_kutipan_tanpa_kotak(): void
+    {
+        $respons = $this->get('/');
+        $respons->assertStatus(200);
+        $content = $respons->getContent();
+        $this->assertStringContainsString('daftar-kutipan', $content);
+        $this->assertStringNotContainsString('kotak-kutipan', $content);
+        $start = mb_strpos($content, '<ul class="daftar-kutipan">');
+        $end = mb_strpos($content, '</ul>', (int) $start);
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $this->assertSame(3, substr_count(mb_substr($content, $start, $end - $start), '<li>'));
+    }
 }

@@ -199,6 +199,11 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Teks layar 2 beranda tertutup elips**. Elips tepi panel (`.layar-2-kanan::before`)
+  menjorok 88 px ke dalam panel padahal padding kiri panel 48 px (mobile: tonjolan
+  atas 56 px vs padding atas 24 px), sehingga 40 px pertama judul dan teks butir
+  tertutup elips di tema terang maupun gelap. Anak panel kini dinaikkan di atas
+  elips (`position: relative; z-index: 1`) tanpa menggeser tata letak.
 - **Halaman Edit Produk 500 (TypeError)**. Relasi `kategori()` pada model
   Stok bertabrakan dengan kolom teks `kategori`: Eloquent mencari atribut
   lebih dulu, jadi `$produk->kategori` mengembalikan string, bukan objek

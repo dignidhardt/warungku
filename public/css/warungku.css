@@ -3088,6 +3088,13 @@ html { scroll-behavior: smooth; }
   background: var(--latar);
   pointer-events: none;
 }
+/* Elips ::before menjorok 88 px ke dalam panel, sedangkan padding kiri panel
+   48 px: teks statis akan dicat di bawah elips (huruf awal "tenggelam").
+   Anak panel diangkat satu lapis agar menimpa elips (warnanya sama, --latar). */
+.layar-2-kanan > * {
+  position: relative;
+  z-index: 1;
+}
 .layar-2-kanan h2 {
   color: var(--teks);
   font-size: clamp(26px, 2.3vw, 34px);

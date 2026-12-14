@@ -353,19 +353,29 @@ class PengaturanTemaTest extends TestCase
             ->assertSee('tema-toggle-landing', false);
     }
 
-    // ---------- 5. Home dikosongkan (S3) — top-bar tetap, tanpa sapaan ----------
+    // ---------- 5. Hero Home sejak a0c2402 — sapaan + CTA untuk pengguna login ----------
 
-    public function test_home_saat_login_tetap_menampilkan_topbar_tanpa_sapaan(): void
+    // Sejak a0c2402 Home kembali berisi hero (section.hero-landing). Untuk
+    // pengguna yang login, hero menampilkan sapaan "Halo, {nama}" dan CTA
+    // "Buka Warungku" ke route('warungku.index'). Untuk tamu, hero menampilkan
+    // CTA Daftar/Masuk — perilaku itu dikunci di LandingTest. Top-bar landing
+    // tetap dirender dalam kedua kasus.
+
+    public function test_home_saat_login_menampilkan_sapaan_dan_cta_buka_warungku(): void
     {
-        // Sejak S3 isi Home dihapus total: tidak ada sapaan "Halo,". Yang
-        // tersisa hanya top-bar landing (termasuk toggle tema di kanan).
+        // Sejak a0c2402 hero Home menampilkan sapaan dan CTA "Buka Warungku"
+        // untuk pengguna yang login. Top-bar landing tetap dirender.
         $pengguna = $this->buatPengguna(['nama' => 'Budi Santoso']);
 
         $this->actingAs($pengguna, 'pengguna')
             ->get('/')
             ->assertOk()
             ->assertSee('topbar-landing', false)
-            ->assertDontSee('Halo,', false);
+            ->assertSee('hero-landing', false)
+            ->assertSee('Halo,', false)
+            ->assertSee('Budi Santoso', false)
+            ->assertSee('Buka Warungku', false)
+            ->assertSee('href="'.route('warungku.index').'"', false);
     }
 
     // ---------- 6. Panel tetap sehat (regresi tema tidak mematikan panel) ----------

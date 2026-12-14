@@ -4,12 +4,13 @@
 
 @section('konten')
     <div class="beranda-layar-bungkus">
-        <section id="layar-1" class="layar layar-gradien layar-1">
+        <div class="beranda-zona-toska">
+        <section id="layar-1" class="layar layar-1">
             <h1>Satu akun untuk semua Warungku</h1>
         </section>
 
         <section id="layar-2" class="layar layar-2">
-            <div class="layar-2-kiri layar-gradien" aria-hidden="true"></div>
+            <div class="layar-2-kiri" aria-hidden="true"></div>
             <div class="layar-2-kanan">
                 <div class="kotak-kutipan">
                     <h2>Kalau Warung masih pakai buku tulis:</h2>
@@ -19,6 +20,7 @@
                 </div>
             </div>
         </section>
+        </div>
 
         <section id="layar-3" class="layar layar-polos">
             <div class="kotak-tengah">

@@ -3014,7 +3014,16 @@ body.halaman-auth {
 /* ---------- Beranda 5 layar ---------- */
 html { scroll-behavior: smooth; }
 
-.beranda-layar-bungkus { position: relative; }
+.beranda-zona-toska { position: relative; isolation: isolate; }
+
+.beranda-zona-toska::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--toska), var(--toska-gelap));
+    z-index: -1;
+    pointer-events: none;
+}
 
 .layar {
     min-height: calc(100vh - 60px);
@@ -3034,6 +3043,7 @@ html { scroll-behavior: smooth; }
 }
 
 .layar-1 h1 {
+    color: #fff;
     font-size: clamp(34px, 5vw, 60px);
     font-weight: 800;
     line-height: 1.12;
@@ -3199,6 +3209,7 @@ html { scroll-behavior: smooth; }
 
 @media (max-width: 720px) {
     .layar { min-height: 0; padding: 56px 20px; }
+    .layar-1, .layar-5 { min-height: 62vh; }
     .layar-2 { grid-template-columns: 1fr; }
     .layar-2-kiri { min-height: 120px; }
     .layar-2-kanan { padding: 24px 20px; }

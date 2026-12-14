@@ -36,16 +36,28 @@ class LandingTest extends TestCase
         $respons->assertSee('href="'.url('/dokumentasi').'"', false);
     }
 
-    public function test_home_tamu_menampilkan_hero_dan_cta(): void
+    public function test_home_tamu_menampilkan_lima_layar(): void
     {
         $respons = $this->get('/');
 
         $respons->assertStatus(200);
-        $respons->assertSee('hero-landing', false);
-        $respons->assertSee('Daftar gratis', false);
-        $respons->assertSee('href="'.url('/daftar').'"', false);
-        $respons->assertSee('Gratis selama uji coba', false);
+        $respons->assertSee('Satu akun untuk semua Warungku', false);
+        $respons->assertSee('id="layar-1"', false);
+        $respons->assertSee('id="layar-2"', false);
+        $respons->assertSee('id="layar-3"', false);
+        $respons->assertSee('id="layar-4"', false);
+        $respons->assertSee('id="layar-5"', false);
+        $respons->assertSee('indikator-layar', false);
         $respons->assertSee('topbar-landing', false);
+        $respons->assertDontSee('Gratis selama uji coba', false);
+        $respons->assertDontSee('masih dalam pengembangan', false);
+    }
+
+    public function test_indikator_layar_punya_lima_tautan(): void
+    {
+        $respons = $this->get('/');
+
+        $this->assertSame(5, substr_count($respons->getContent(), 'href="#layar-'));
     }
 
     public function test_topbar_memakai_class_menu_tengah(): void

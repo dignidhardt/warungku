@@ -3,71 +3,99 @@
 @section('judul', 'Warungku')
 
 @section('konten')
-    <section class="hero-landing">
-        <div class="hero-landing-isi">
-            @if (auth('pengguna')->check())
-                <h1>Halo, {{ auth('pengguna')->user()->nama }}</h1>
-                <p>Satu akun untuk semua warungmu.</p>
-                <div class="hero-landing-aksi">
-                    <a class="tombol-putih" href="{{ route('warungku.index') }}">Buka Warungku</a>
+    <div class="beranda-layar-bungkus">
+        <section id="layar-1" class="layar layar-gradien layar-1">
+            <h1>Satu akun untuk semua Warungku</h1>
+        </section>
+
+        <section id="layar-2" class="layar layar-2">
+            <div class="layar-2-kiri layar-gradien" aria-hidden="true"></div>
+            <div class="layar-2-kanan">
+                <div class="kotak-kutipan">
+                    <h2>Kalau Warung masih pakai buku tulis:</h2>
+                    <p>Stok tinggal sedikit baru ketahuan saat barangnya sudah habis.</p>
+                    <p>Uang kas dan uang pribadi tercampur, untungnya cuma perasaan.</p>
+                    <p>Laporan akhir bulan dihitung ulang tengah malam, itu pun sering salah.</p>
                 </div>
-            @else
-                <h1>Gratis aplikasi kasir warung — stok dan uang ikut tercatat.</h1>
-                <p>Satu akun untuk semua warung. Tanpa alat tambahan, cukup dari browser.</p>
-                <div class="hero-landing-aksi">
-                    <a class="tombol-putih" href="{{ url('/daftar') }}">Daftar gratis</a>
-                    <a class="tombol-outline-putih" href="{{ url('/masuk') }}">Masuk</a>
+            </div>
+        </section>
+
+        <section id="layar-3" class="layar layar-polos">
+            <div class="kotak-tengah">
+                <h2>Yang dicatat Warungku</h2>
+                <div class="kotak-tengah-grid">
+                    <div class="butir-fitur">
+                        <h3>Kasir</h3>
+                        <p>Pilih barang, bayar, struk selesai. Riwayat dan retur tetap tercatat.</p>
+                    </div>
+                    <div class="butir-fitur">
+                        <h3>Stok</h3>
+                        <p>Stok berkurang sendiri tiap transaksi, lengkap dengan riwayat perubahannya.</p>
+                    </div>
+                    <div class="butir-fitur">
+                        <h3>Uang</h3>
+                        <p>Kas masuk-keluar, laba rugi, dan Tutup Buku harian.</p>
+                    </div>
+                    <div class="butir-fitur">
+                        <h3>Laporan</h3>
+                        <p>Ekspor ke Excel atau PDF kalau perlu diserahkan ke orang lain.</p>
+                    </div>
                 </div>
-                <p class="hero-landing-gratis">Gratis selama uji coba · tanpa kartu kredit</p>
-            @endif
-        </div>
-    </section>
-
-    <section class="beranda-masalah">
-        <h2>Kalau warung masih pakai buku tulis</h2>
-        <ul class="beranda-daftar">
-            <li class="beranda-butir">Stok tinggal sedikit baru ketahuan saat barangnya sudah habis.</li>
-            <li class="beranda-butir">Uang kas dan uang pribadi tercampur, untungnya cuma perasaan.</li>
-            <li class="beranda-butir">Laporan akhir bulan dihitung ulang tengah malam, itu pun sering salah.</li>
-        </ul>
-    </section>
-
-    <section class="beranda-fitur">
-        <h2>Yang dicatat Warungku</h2>
-        <div class="beranda-fitur-grid">
-            <div class="beranda-kartu">
-                <h3>Kasir</h3>
-                <p>Pilih barang, bayar, struk selesai. Riwayat dan retur tetap tercatat.</p>
             </div>
-            <div class="beranda-kartu">
-                <h3>Stok</h3>
-                <p>Stok berkurang sendiri tiap transaksi, lengkap dengan riwayat perubahannya.</p>
-            </div>
-            <div class="beranda-kartu">
-                <h3>Uang</h3>
-                <p>Kas masuk-keluar, laba rugi, dan Tutup Buku harian.</p>
-            </div>
-            <div class="beranda-kartu">
-                <h3>Laporan</h3>
-                <p>Ekspor ke Excel atau PDF kalau perlu diserahkan ke orang lain.</p>
-            </div>
-        </div>
-    </section>
+        </section>
 
-    <section class="beranda-tim">
-        <h2>Dipakai bertiga pun bisa</h2>
-        <ul class="beranda-daftar">
-            <li class="beranda-butir">Peran terpisah: admin, kasir, gudang — masing-masing hanya melihat yang perlu.</li>
-            <li class="beranda-butir">Undang anggota pakai kode; undangannya masuk ke menu Surat.</li>
-            <li class="beranda-butir">Satu akun untuk banyak warung. Pindah warung tanpa keluar-masuk.</li>
-        </ul>
-    </section>
+        <section id="layar-4" class="layar layar-polos">
+            <div class="kotak-tengah">
+                <h2>Dipakai bertiga pun bisa</h2>
+                <div class="kotak-tengah-grid">
+                    <div class="butir-fitur">
+                        <p>Peran terpisah: admin, kasir, gudang — masing-masing hanya melihat yang perlu.</p>
+                    </div>
+                    <div class="butir-fitur">
+                        <p>Undang anggota pakai kode; undangannya masuk ke menu Surat.</p>
+                    </div>
+                    <div class="butir-fitur">
+                        <p>Satu akun untuk banyak warung. Pindah warung tanpa keluar-masuk.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-    <p class="beranda-catatan">Warungku masih dalam pengembangan dan dipakai terbatas. Selama masa uji coba, gratis. Kalau ada yang aneh, itu bagian dari uji coba.</p>
+        <section id="layar-5" class="layar layar-gradien layar-5">
+            <h2>Buat warung pertamamu sekarang.</h2>
+            <p>Cukup nama, nomor HP, dan sandi.</p>
+            <a class="tombol-putih" href="{{ url('/daftar') }}">Daftar gratis</a>
+        </section>
+    </div>
 
-    <section class="beranda-penutup">
-        <h2>Buat warung pertamamu sekarang.</h2>
-        <p>Cukup nama, nomor HP, dan sandi.</p>
-        <a class="tombol" href="{{ url('/daftar') }}">Daftar gratis</a>
-    </section>
+    <aside class="indikator-layar" aria-label="Navigasi bagian beranda">
+        <a class="indikator-titik" href="#layar-1" aria-label="Bagian 1">1</a>
+        <a class="indikator-titik" href="#layar-2" aria-label="Bagian 2">2</a>
+        <a class="indikator-titik" href="#layar-3" aria-label="Bagian 3">3</a>
+        <a class="indikator-titik" href="#layar-4" aria-label="Bagian 4">4</a>
+        <a class="indikator-titik" href="#layar-5" aria-label="Bagian 5">5</a>
+    </aside>
+
+    <script>
+        if ('IntersectionObserver' in window) {
+            var pengamat = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (!entry.isIntersecting) {
+                        return;
+                    }
+                    document.querySelectorAll('.indikator-titik').forEach(function (titik) {
+                        titik.classList.remove('aktif');
+                    });
+                    var titikAktif = document.querySelector('.indikator-titik[href="#' + entry.target.id + '"]');
+                    if (titikAktif) {
+                        titikAktif.classList.add('aktif');
+                    }
+                });
+            }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+
+            document.querySelectorAll('.layar').forEach(function (layar) {
+                pengamat.observe(layar);
+            });
+        }
+    </script>
 @endsection

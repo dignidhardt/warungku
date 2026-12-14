@@ -3040,7 +3040,7 @@ html { scroll-behavior: smooth; }
 }
 
 .logo-hero {
-  height: 64px;
+  height: 120px;
   width: auto;
   display: block;
   margin: 0 auto 24px;
@@ -3057,7 +3057,7 @@ html { scroll-behavior: smooth; }
 
 .layar-2 {
     display: grid;
-    grid-template-columns: 0.85fr 1.2fr;
+    grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr;
     align-items: stretch;
     padding: 0;
@@ -3069,12 +3069,24 @@ html { scroll-behavior: smooth; }
 }
 
 .layar-2-kanan {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  padding: 48px 48px 48px 112px;
-  background: radial-gradient(ellipse 88px 50% at 0 50%, transparent 99.4%, var(--latar) 100%);
+  padding: 48px;
+  background: var(--latar);
+}
+.layar-2-kanan::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -88px;
+  width: 176px;
+  border-radius: 50%;
+  background: var(--latar);
+  pointer-events: none;
 }
 .layar-2-kanan h2 {
   color: var(--teks);
@@ -3107,7 +3119,8 @@ html { scroll-behavior: smooth; }
 
 .kotak-tengah {
   width: 100%;
-  max-width: none;
+  max-width: 880px;
+  margin: 0 auto;
   background: var(--putih);
   border: 1px solid var(--garis);
   border-radius: var(--radius);
@@ -3121,12 +3134,13 @@ html { scroll-behavior: smooth; }
     font-weight: 800;
     color: var(--teks);
     margin-bottom: 24px;
+    text-align: center;
 }
 
 .kotak-tengah-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 32px 48px;
+    grid-template-columns: 1fr;
+    gap: 24px;
 }
 
 .butir-fitur h3 {
@@ -3175,27 +3189,10 @@ html { scroll-behavior: smooth; }
 .layar-5 .tombol-putih:hover { background: var(--tint); }
 
 .layar-5 {
-  position: relative;
-  padding-top: 128px;
   color: #fff;
 }
-.layar-5::before {
-  content: '';
-  position: absolute;
-  top: -72px;
-  left: 50%;
-  width: 160%;
-  height: 144px;
-  transform: translateX(-50%);
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: linear-gradient(180deg, rgba(0,0,0,.13), rgba(0,0,0,0) 70%);
-  pointer-events: none;
-}
-.layar-4 {
-  padding-bottom: 96px;
-}
 .logo-penutup {
-  height: 40px;
+  height: 64px;
   width: auto;
   display: block;
   margin: 36px auto 0;
@@ -3242,26 +3239,29 @@ html { scroll-behavior: smooth; }
 @media (max-width:720px) {
   .layar { min-height: 0; padding: 56px 20px; }
   .layar-1, .layar-5 { min-height: 62vh; }
-  .layar-5 { padding-top: 80px; }
-  .layar-4 { padding-bottom: 64px; }
-  .layar-5::before {
-    top: -40px;
-    height: 80px;
-    width: 200%;
-  }
   .layar-2 { grid-template-columns: 1fr; }
   .layar-2-kiri { min-height: 120px; }
   .layar-2-kanan {
-    padding: 72px 20px 24px;
-    background: radial-gradient(ellipse 50% 56px at 50% 0, transparent 99.4%, var(--latar) 100%);
+    padding: 24px 20px;
+    background: var(--latar);
+    position: relative;
+  }
+  .layar-2-kanan::before {
+    top: -56px;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 112px;
+    border-radius: 50%;
   }
   .layar-polos { padding: 16px; }
   .indikator-layar { display: none; }
   .kotak-tengah { padding: 24px; }
   .kotak-tengah-grid { grid-template-columns: 1fr; }
   .layar-1 h1 { font-size: 30px; }
-  .logo-hero { height: 48px; margin: 0 auto 18px; }
-  .logo-penutup { height: 32px; margin: 24px auto 0; }
+  .logo-hero { height: 80px; margin: 0 auto 18px; }
+  .logo-penutup { height: 48px; margin: 24px auto 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

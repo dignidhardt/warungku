@@ -20,7 +20,10 @@
 
         <div class="statistik">
             <div class="label">Transaksi Hari Ini</div>
-            <div class="nilai">{{ $transaksiHariIni }} <span class="satuan">nota</span></div>
+            <div class="baris-nilai">
+                <div class="nilai">{{ $transaksiHariIni }}</div>
+                <span class="tanda-info" tabindex="0" role="note" aria-label="nota" data-info="nota">!</span>
+            </div>
         </div>
 
         <div class="statistik kuning">
@@ -40,26 +43,34 @@
         <div class="baris-statistik">
             <div class="statistik hijau">
                 <div class="label">Omzet Bersih Bulan Ini</div>
-                <div class="nilai">{{ uang($labaRugi['omzet_bersih']) }}</div>
-                <div class="kecil">{{ $totalTransaksiBulanIni }} nota</div>
+                <div class="baris-nilai">
+                    <div class="nilai">{{ uang($labaRugi['omzet_bersih']) }}</div>
+                    <span class="tanda-info" tabindex="0" role="note" aria-label="{{ $totalTransaksiBulanIni }} nota" data-info="{{ $totalTransaksiBulanIni }} nota">!</span>
+                </div>
             </div>
 
             <div class="statistik kuning">
                 <div class="label">Laba Kotor Bulan Ini</div>
-                <div class="nilai">{{ uang($labaRugi['laba_kotor']) }}</div>
-                <div class="kecil">HPP {{ uang($labaRugi['hpp']) }}</div>
+                <div class="baris-nilai">
+                    <div class="nilai">{{ uang($labaRugi['laba_kotor']) }}</div>
+                    <span class="tanda-info" tabindex="0" role="note" aria-label="HPP {{ uang($labaRugi['hpp']) }}" data-info="HPP {{ uang($labaRugi['hpp']) }}">!</span>
+                </div>
             </div>
 
             <div class="statistik merah">
                 <div class="label">Biaya Operasional</div>
-                <div class="nilai">{{ uang($labaRugi['biaya_operasional']) }}</div>
-                <div class="kecil">Prive {{ uang($labaRugi['prive']) }} (bukan biaya)</div>
+                <div class="baris-nilai">
+                    <div class="nilai">{{ uang($labaRugi['biaya_operasional']) }}</div>
+                    <span class="tanda-info" tabindex="0" role="note" aria-label="Prive {{ uang($labaRugi['prive']) }} (bukan biaya)" data-info="Prive {{ uang($labaRugi['prive']) }} (bukan biaya)">!</span>
+                </div>
             </div>
 
             <div class="statistik {{ $labaRugi['laba_bersih'] >= 0 ? 'hijau' : 'merah' }}">
                 <div class="label">Laba Bersih Bulan Ini</div>
-                <div class="nilai">{{ uang($labaRugi['laba_bersih']) }}</div>
-                <div class="kecil">Setelah biaya operasional</div>
+                <div class="baris-nilai">
+                    <div class="nilai">{{ uang($labaRugi['laba_bersih']) }}</div>
+                    <span class="tanda-info" tabindex="0" role="note" aria-label="Setelah biaya operasional" data-info="Setelah biaya operasional">!</span>
+                </div>
             </div>
         </div>
 
@@ -68,8 +79,10 @@
                 <h3>Nilai Persediaan</h3>
                 <div class="statistik hijau" style="margin:0;">
                     <div class="label">Uang tertahan di rak</div>
-                    <div class="nilai">{{ uang($nilaiPersediaan) }}</div>
-                    <div class="kecil">Dihitung dari stok × harga beli</div>
+                    <div class="baris-nilai">
+                        <div class="nilai">{{ uang($nilaiPersediaan) }}</div>
+                        <span class="tanda-info" tabindex="0" role="note" aria-label="Dihitung dari stok × harga beli" data-info="Dihitung dari stok × harga beli">!</span>
+                    </div>
                 </div>
 
                 <div class="baris-data" style="margin-top:12px;">
@@ -94,7 +107,6 @@
 
             <div class="kartu mb-0" style="min-width: 320px;">
                 <h3>Saran Pembelian</h3>
-                <p class="kecil">Barang yang stoknya menipis, diurutkan dari yang paling sering terjual.</p>
 
                 @forelse ($saranPembelian as $saran)
                     <div class="baris-data">

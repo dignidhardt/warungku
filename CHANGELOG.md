@@ -72,6 +72,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Beranda**: sub-judul kartu ringkasan (nota di Transaksi Hari Ini, jumlah nota bulan ini, HPP, Prive, "Setelah biaya operasional", dan "Dihitung dari stok × harga beli") pindah ke ikon `!` dengan tooltip saat hover/focus; kalimat pembuka di kartu Saran Pembelian dihapus.
 - **Tema dihapus total** (light-mode only): toggle tema gelap/terang hilang dari top-bar panel dan landing beserta skrip `_tema`, variabel CSS tema gelap, dan ikon bulan/matahari. Label "Warung" di atas nama warung pada sidebar juga dihapus.
 - **Keuangan**: tombol preset rentang **Bulan ini** (tanggal 1 s.d. hari ini), **Hari ini**, **Minggu ini** (Senin s.d. hari ini) di antara field Dari dan Sampai; tombol **31 Hari** (hari ini − 31 hari s.d. hari ini) dan **7 Hari** (hari ini − 7 hari s.d. hari ini, literal rolling) mengapit deretan tombol preset; tombol **Tampilkan** jadi ikon kaca pembesar dengan lebar tetap; tanggal di field Dari/Sampai rata tengah; sub-judul kartu Ringkasan pindah ke ikon `!` dengan tooltip (teks lama dipertahankan); teks "Tutup Buku Hari Ini" di Ringkasan dan catatan Prive di Buku Kas dihapus; tombol Cetak di Laba Rugi & Buku Kas jadi ikon PDF di kanan-bawah container Perhitungan / Rincian Arus Kas.
 - Tombol buka/tutup sidebar di navbar panel (sebelah teks Warungku) memakai logo Warungku `img/warungku-mark.svg` menggantikan simbol hamburger `☰`; fungsi buka-tutup sidebar tidak berubah.

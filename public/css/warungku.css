@@ -3075,7 +3075,10 @@ html { scroll-behavior: smooth; }
 
 /* Carousel beranda (>720px): bungkus = viewport geser horizontal,
    zona = track berisi 5 slide berjajar. Di <=720px di-reset ke tumpukan
-   vertikal (lihat blok media di bawah). */
+   vertikal (lihat blok media di bawah). Panggung = pembungkus relatif untuk
+   indikator garis di tengah bawah. */
+.beranda-panggung { position: relative; }
+
 .beranda-layar-bungkus {
   overflow-x: auto;
   overflow-y: hidden;
@@ -3119,7 +3122,7 @@ html { scroll-behavior: smooth; }
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0 24px;
+    padding: 24px 24px 64px;
     scroll-margin-top: 60px;
     text-align: center;
 }
@@ -3140,112 +3143,62 @@ html { scroll-behavior: smooth; }
     margin: 0;
 }
 
-.layar-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr;
-    align-items: stretch;
-    padding: 0;
-    text-align: left;
+/* Slide 2-4: teks langsung di atas gradien, tanpa kotak (menyerupai slide 1 & 5). */
+.isi-layar {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  text-align: left;
 }
 
-.layar-2-kiri {
-    min-height: 100%;
-}
+.isi-layar-sempit { max-width: 720px; }
 
-.layar-2-kanan {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  padding: 48px;
-  background: var(--latar);
-}
-.layar-2-kanan::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -88px;
-  width: 176px;
-  border-radius: 50%;
-  background: var(--latar);
-  pointer-events: none;
-}
-/* Elips ::before menjorok 88 px ke dalam panel, sedangkan padding kiri panel
-   48 px: teks statis akan dicat di bawah elips (huruf awal "tenggelam").
-   Anak panel diangkat satu lapis agar menimpa elips (warnanya sama, --latar). */
-.layar-2-kanan > * {
-  position: relative;
-  z-index: 1;
-}
-.layar-2-kanan h2 {
-  color: var(--teks);
-  font-size: clamp(26px, 2.3vw, 34px);
+.isi-layar h2 {
+  font-size: clamp(28px, 2.6vw, 38px);
   font-weight: 800;
-  margin-bottom: 20px;
+  color: #fff;
+  margin-bottom: 24px;
+  text-align: center;
 }
+
 .daftar-kutipan {
   list-style: none;
-  margin: 0;
+  margin: 0 auto;
   padding: 0;
   max-width: 640px;
 }
+
 .daftar-kutipan li {
-  color: var(--teks-lembut);
+  color: rgba(255, 255, 255, .92);
   font-size: clamp(17px, 1.5vw, 20px);
   line-height: 1.55;
   margin-bottom: 14px;
 }
+
 .daftar-kutipan li::before {
   content: '>';
-  color: var(--toska-gelap);
+  color: #fff;
   font-weight: 700;
   margin-right: 10px;
 }
 
-.layar-polos {
-  padding: 24px;
-}
-
-.kotak-tengah {
-  width: 100%;
-  max-width: 880px;
-  margin: 0 auto;
-  background: var(--putih);
-  border: 1px solid var(--garis);
-  border-radius: var(--radius);
-  box-shadow: var(--bayang);
-  padding: clamp(28px, 3vw, 56px);
-  text-align: left;
-}
-
-.kotak-tengah h2 {
-    font-size: clamp(28px, 2.6vw, 38px);
-    font-weight: 800;
-    color: var(--teks);
-    margin-bottom: 24px;
-    text-align: center;
-}
-
-.kotak-tengah-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 24px;
+.daftar-fitur {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
 }
 
 .butir-fitur h3 {
-    font-size: clamp(18px, 1.5vw, 22px);
-    font-weight: 700;
-    color: var(--toska-gelap);
-    margin-bottom: 8px;
+  font-size: clamp(18px, 1.5vw, 22px);
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 8px;
 }
 
 .butir-fitur p {
-    color: var(--teks-lembut);
-    font-size: clamp(16px, 1.4vw, 19px);
-    line-height: 1.6;
+  color: rgba(255, 255, 255, .9);
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.6;
 }
 
 .layar-5 h2 {
@@ -3291,13 +3244,13 @@ html { scroll-behavior: smooth; }
 }
 
 .indikator-layar {
-    position: fixed;
-    right: 20px;
-    top: 50%;
-    transform: translateY(-50%);
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
     display: flex;
-    flex-direction: column;
-    gap: 10px;
+    flex-direction: row;
+    gap: 4px;
     z-index: 30;
 }
 
@@ -3305,27 +3258,34 @@ html { scroll-behavior: smooth; }
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    background: #fff;
-    border: 1px solid var(--garis);
-    border-radius: 8px;
-    color: var(--teks-lembut);
-    font-size: 13px;
-    font-weight: 700;
+    width: 40px;
+    height: 24px;
     text-decoration: none;
-    transition: all .18s;
 }
 
-.indikator-titik:hover {
-    border-color: var(--toska);
-    color: var(--toska-gelap);
+.indikator-titik::before {
+    content: '';
+    display: block;
+    width: 26px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .4);
+    transition: background .2s, width .2s;
 }
 
-.indikator-titik.aktif {
-    background: var(--toska);
-    border-color: var(--toska);
-    color: #fff;
+.indikator-titik:hover::before {
+    background: rgba(255, 255, 255, .75);
+}
+
+.indikator-titik.aktif::before {
+    width: 34px;
+    background: #fff;
+}
+
+.indikator-titik:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+    border-radius: 999px;
 }
 
 @media (max-width:720px) {
@@ -3333,26 +3293,8 @@ html { scroll-behavior: smooth; }
   .beranda-zona-toska { display: block; width: auto; }
   .layar { flex: none; width: auto; min-height: 0; padding: 56px 20px; }
   .layar-1, .layar-5 { min-height: 62vh; }
-  .layar-2 { grid-template-columns: 1fr; }
-  .layar-2-kiri { min-height: 120px; }
-  .layar-2-kanan {
-    padding: 24px 20px;
-    background: var(--latar);
-    position: relative;
-  }
-  .layar-2-kanan::before {
-    top: -56px;
-    bottom: auto;
-    left: 0;
-    right: 0;
-    width: auto;
-    height: 112px;
-    border-radius: 50%;
-  }
-  .layar-polos { padding: 16px; }
+  .layar-polos { padding: 24px 16px; }
   .indikator-layar { display: none; }
-  .kotak-tengah { padding: 24px; }
-  .kotak-tengah-grid { grid-template-columns: 1fr; }
   .layar-1 h1 { font-size: 30px; }
   .logo-hero { height: 80px; margin: 0 auto 18px; }
   .logo-penutup { height: 48px; margin: 24px auto 0; }

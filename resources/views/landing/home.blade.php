@@ -3,6 +3,7 @@
 @section('judul', 'Warungku')
 
 @section('konten')
+    <div class="beranda-panggung">
     <div class="beranda-layar-bungkus">
         <div class="beranda-zona-toska">
         <section id="layar-1" class="layar layar-1">
@@ -11,8 +12,7 @@
         </section>
 
         <section id="layar-2" class="layar layar-2">
-            <div class="layar-2-kiri" aria-hidden="true"></div>
-            <div class="layar-2-kanan">
+            <div class="isi-layar isi-layar-sempit">
                 <h2>Kalau Warung masih pakai buku tulis:</h2>
                 <ul class="daftar-kutipan">
                     <li>Stok tinggal sedikit baru ketahuan saat barangnya sudah habis.</li>
@@ -23,9 +23,9 @@
         </section>
 
         <section id="layar-3" class="layar layar-polos">
-            <div class="kotak-tengah">
+            <div class="isi-layar">
                 <h2>Yang dicatat Warungku</h2>
-                <div class="kotak-tengah-grid">
+                <div class="daftar-fitur">
                     <div class="butir-fitur">
                         <h3>Kasir</h3>
                         <p>Pilih barang, bayar, struk selesai. Riwayat dan retur tetap tercatat.</p>
@@ -47,9 +47,9 @@
         </section>
 
         <section id="layar-4" class="layar layar-polos">
-            <div class="kotak-tengah">
+            <div class="isi-layar">
                 <h2>Dipakai bertiga pun bisa</h2>
-                <div class="kotak-tengah-grid">
+                <div class="daftar-fitur">
                     <div class="butir-fitur">
                         <p>Peran terpisah: admin, kasir, gudang — masing-masing hanya melihat yang perlu.</p>
                     </div>
@@ -73,12 +73,13 @@
     </div>
 
     <aside class="indikator-layar" aria-label="Navigasi bagian beranda">
-        <a class="indikator-titik" href="#layar-1" aria-label="Bagian 1">1</a>
-        <a class="indikator-titik" href="#layar-2" aria-label="Bagian 2">2</a>
-        <a class="indikator-titik" href="#layar-3" aria-label="Bagian 3">3</a>
-        <a class="indikator-titik" href="#layar-4" aria-label="Bagian 4">4</a>
-        <a class="indikator-titik" href="#layar-5" aria-label="Bagian 5">5</a>
+        <a class="indikator-titik" href="#layar-1" aria-label="Bagian 1"></a>
+        <a class="indikator-titik" href="#layar-2" aria-label="Bagian 2"></a>
+        <a class="indikator-titik" href="#layar-3" aria-label="Bagian 3"></a>
+        <a class="indikator-titik" href="#layar-4" aria-label="Bagian 4"></a>
+        <a class="indikator-titik" href="#layar-5" aria-label="Bagian 5"></a>
     </aside>
+    </div>
 
     <script>
         (function () {

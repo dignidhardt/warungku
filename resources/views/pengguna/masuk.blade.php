@@ -10,8 +10,8 @@
 </head>
 <body class="halaman-auth">
     <div class="kotak-auth">
-        <h1>{{ config('warungku.nama_toko') }}</h1>
-        <p class="sub">Masuk ke akun Anda</p>
+        <img src="{{ asset('img/warungku-mark-putih.svg') }}" class="logo-auth" alt="" aria-hidden="true">
+        <h1>Masuk ke akun Anda</h1>
 
         @if (session('error'))
             <div class="pesan galat">{{ session('error') }}</div>

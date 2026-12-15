@@ -11,8 +11,8 @@
 </head>
 <body class="halaman-auth">
     <div class="kotak-auth kotak-auth-lebar">
-        <h1>{{ config('warungku.nama_toko') }}</h1>
-        <p class="sub">Lengkapi data akun</p>
+        <img src="{{ asset('img/warungku-mark-putih.svg') }}" class="logo-auth" alt="" aria-hidden="true">
+        <h1>Lengkapi data akun</h1>
 
         @if (session('error'))
             <div class="pesan galat">{{ session('error') }}</div>

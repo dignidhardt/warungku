@@ -20,7 +20,7 @@
                 </form>
             </div>
 
-            <h1>Masuk ke {{ config('warungku.nama_toko') }}</h1>
+            <h1>Masuk ke Warungku</h1>
             <p class="sub">Masuk sebagai admin, kasir, atau gudang</p>
 
             @if (session('success'))

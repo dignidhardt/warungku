@@ -982,4 +982,25 @@ class PenggunaAuthTest extends TestCase
 
         $this->get('/auth/google/pengguna')->assertStatus(429);
     }
+
+    public function test_halaman_masuk_memakai_judul_dan_logo_baru(): void
+    {
+        $response = $this->get('/masuk');
+
+        $response->assertOk();
+        $response->assertSee('img/warungku-mark-putih.svg', false);
+        $response->assertSee('Masuk ke akun Anda', false);
+        $response->assertSee('logo-auth', false);
+    }
+
+    public function test_halaman_daftar_memuat_tautan_persetujuan_dan_font(): void
+    {
+        $response = $this->get('/daftar');
+
+        $response->assertOk();
+        $response->assertSee('persetujuan-auth', false);
+        $response->assertSee(route('syarat'), false);
+        $response->assertSee(route('privasi'), false);
+        $response->assertSee('Buat akun Warungku', false);
+    }
 }

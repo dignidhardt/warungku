@@ -2,6 +2,14 @@
    Aksen utama #0D9D8D, gelap #0B7E72, latar #F7FAF9, tint #E6F6F3.
    Merah hanya untuk hal fungsional (error / tombol hapus). */
 
+@font-face {
+    font-family: 'Inter';
+    src: url('../fonts/inter-variable-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
 /* Atribut [hidden] HARUS menang atas display eksplisit (.badge-verif,
    .baris-otp, dsb. memakai display flex/inline-flex yang menimpa
    UA-stylesheet bila tidak diguard — bug badge "terverifikasi" tampil
@@ -1851,38 +1859,55 @@ body.halaman-auth {
     min-height: 100vh;
     background: linear-gradient(135deg, #0D9D8D 0%, #0B7E72 100%);
     padding: 20px;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
 }
+body.halaman-auth * { font-family: inherit; }
 
 .kotak-auth {
-    width: 100%;
-    max-width: 400px;
-    background: var(--putih);
-    padding: 36px 32px;
-    border-radius: 14px;
-    box-shadow: 0 18px 40px rgba(0, 0, 0, .25);
+    width: 100%; max-width: 400px; background: transparent; padding: 0;
+    border-radius: 0; box-shadow: none;
 }
 
-.kotak-auth-lebar { max-width: 480px; }
+.kotak-auth-lebar { max-width: 440px; }
+
+.logo-auth { display: block; width: 44px; height: 44px; margin-bottom: 18px; }
 
 .kotak-auth h1 {
-    font-size: 21px;
-    color: var(--teks);
-    text-align: center;
-    margin-bottom: 4px;
+    font-size: 26px; line-height: 1.2; font-weight: 700; color: #fff;
+    text-align: left; margin: 0 0 6px;
 }
 
 .kotak-auth p.sub {
-    text-align: center;
-    color: var(--abu);
-    font-size: 13px;
-    margin-bottom: 24px;
+    text-align: left; color: rgba(255,255,255,.78); font-size: 13px; margin-bottom: 22px;
 }
 
-.kotak-auth .masuk {
-    width: 100%;
-    height: 44px;
-    margin-top: 6px;
+.halaman-auth .bidang { margin-bottom: 14px; }
+.halaman-auth .bidang label {
+    color: rgba(255,255,255,.85); font-size: 12.5px; font-weight: 500; margin-bottom: 7px;
 }
+.halaman-auth .bidang input,
+.halaman-auth .bidang select,
+.halaman-auth .bidang textarea {
+    height: 44px; border: 1px solid #DDDDDD; border-radius: 10px;
+    background: #F7F7F7; color: #111827; font-size: 14px;
+}
+.halaman-auth .bidang textarea { height: auto; padding: 10px 12px; }
+.halaman-auth .bidang input::placeholder { color: #7A8490; opacity: 1; }
+.halaman-auth .bidang input:focus,
+.halaman-auth .bidang select:focus,
+.halaman-auth .bidang textarea:focus {
+    outline: 2px solid rgba(255,255,255,.45); outline-offset: 1px; border-color: #fff;
+}
+.halaman-auth .bidang input[readonly] { background: #EDEDED; color: #334155; }
+
+.kotak-auth .masuk {
+    width: 100%; height: 46px; margin-top: 8px; background: #171717;
+    border-color: #171717; color: #fff; border-radius: 10px; font-weight: 600;
+}
+.kotak-auth .masuk:hover { background: #000; border-color: #000; }
+
+.halaman-auth .baris-otp .tombol { background: #171717; border-color: #171717; color: #fff; }
+.halaman-auth .baris-verifikasi input, .halaman-auth .baris-otp input { height: 44px; }
 
 .kotak-auth .ingat {
     display: flex;
@@ -1894,6 +1919,8 @@ body.halaman-auth {
 }
 
 .kotak-auth .ingat input { width: 16px; height: 16px; }
+
+.halaman-auth .ingat { color: rgba(255,255,255,.9); }
 
 .kotak-auth .pemisah {
     display: flex;
@@ -1911,6 +1938,9 @@ body.halaman-auth {
     height: 1px;
     background: var(--garis);
 }
+
+.kotak-auth .pemisah { color: rgba(255,255,255,.7); }
+.kotak-auth .pemisah::before, .kotak-auth .pemisah::after { background: rgba(255,255,255,.35); }
 
 .kotak-auth .tombol-google {
     display: flex;
@@ -1936,6 +1966,15 @@ body.halaman-auth {
     text-decoration: none;
 }
 
+.kotak-auth .tombol-google {
+    background: transparent; border: 1px solid rgba(255,255,255,.5); color: #fff;
+    height: 46px; border-radius: 10px;
+}
+.kotak-auth .tombol-google:hover {
+    background: rgba(255,255,255,.12); border-color: #fff; box-shadow: none;
+}
+.kotak-auth .ikon-g { background: #fff; border-color: #fff; color: #4285f4; }
+
 .kotak-auth .ikon-g {
     display: inline-flex;
     align-items: center;
@@ -1957,6 +1996,24 @@ body.halaman-auth {
     font-size: 13px;
     color: var(--abu);
 }
+
+.halaman-auth .tautan-bawah { color: rgba(255,255,255,.8); }
+.halaman-auth .tautan-bawah a {
+    color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+}
+.halaman-auth .tautan-bawah a:hover { color: rgba(255,255,255,.8); }
+
+.persetujuan-auth {
+    margin-top: 14px; text-align: left; font-size: 12px; line-height: 1.5;
+    color: rgba(255,255,255,.75);
+}
+.persetujuan-auth a {
+    color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+}
+
+.halaman-auth .pesan { background: #fff; border-color: #E2E8F0; color: #334155; }
+.halaman-auth .pesan.galat { color: #B42318; }
+.halaman-auth .pesan.sukses, .halaman-auth .pesan.info { color: #0B7E72; }
 
 /* Baris input + tombol verifikasi inline (telepon/email). */
 .baris-verifikasi {

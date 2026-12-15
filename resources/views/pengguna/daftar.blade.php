@@ -11,8 +11,8 @@
 </head>
 <body class="halaman-auth">
     <div class="kotak-auth kotak-auth-lebar">
-        <h1>{{ config('warungku.nama_toko') }}</h1>
-        <p class="sub">Daftar akun pengguna</p>
+        <img src="{{ asset('img/warungku-mark-putih.svg') }}" class="logo-auth" alt="" aria-hidden="true">
+        <h1>Buat akun Warungku</h1>
 
         @if (session('error'))
             <div class="pesan galat">{{ session('error') }}</div>
@@ -74,6 +74,12 @@
 
             <button type="submit" class="tombol blok masuk">Daftar</button>
         </form>
+
+        <p class="persetujuan-auth">
+            Dengan mendaftar, Anda menyetujui
+            <a href="{{ route('syarat') }}">Syarat</a> &amp;
+            <a href="{{ route('privasi') }}">Kebijakan Privasi</a>.
+        </p>
 
         @if (filled(config('services.google.client_id')))
             <div class="pemisah">atau</div>

@@ -149,8 +149,8 @@ class LandingTest extends TestCase
         $respons->assertSee('Jelajahi', false);
         $respons->assertSee('Akun', false);
         $respons->assertSee('Kontak', false);
-        $respons->assertSee('mailto:mlrasyidnibros@gmail.com', false);
-        $respons->assertSee('tel:+62-815-7322-8070', false);
+        $respons->assertSee('mailto:kelompok2-rpl-sium26@example.com', false);
+        $respons->assertSee('tel:+62-811-2345-6789', false);
         $respons->assertSee('href="'.url('/privasi').'"', false);
         $respons->assertSee('href="'.url('/syarat').'"', false);
         $respons->assertSee('href="'.url('/daftar').'"', false);

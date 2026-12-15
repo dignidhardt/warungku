@@ -329,8 +329,8 @@
         </nav>
         <div class="footer-kolom footer-kontak">
             <h2 class="footer-judul">Kontak</h2>
-            <a href="mailto:mlrasyidnibros@gmail.com">mlrasyidnibros@gmail.com</a>
-            <a href="tel:+62-815-7322-8070">0815-7322-8070</a>
+            <a href="mailto:kelompok2-rpl-sium26@example.com">kelompok2-rpl-sium26@example.com</a>
+            <a href="tel:+62-811-2345-6789">081123456789</a>
         </div>
     </div>
     <div class="footer-landing-bawah">

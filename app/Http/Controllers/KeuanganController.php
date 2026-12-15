@@ -28,15 +28,36 @@ class KeuanganController extends Controller
      */
     public function index(Request $request)
     {
-        // Periode bulanan dari satu field <input type="month"> (YYYY-MM).
-        $periodeInput = (string) $request->input('periode', '');
-        if (preg_match('/^(\d{4})-(\d{2})$/', $periodeInput, $cocok)) {
-            $tahun = (int) $cocok[1];
-            $bulan = (int) $cocok[2];
+        // Rentang tanggal dari field Dari/Sampai (YYYY-MM-DD). Keduanya
+        // harus valid; bila tidak, fallback ke periode bulanan lama
+        // (`periode` YYYY-MM, untuk tautan lama), lalu ke bulan berjalan.
+        // Rentang tidak boleh setengah-setengah: satu kosong/tidak valid
+        // berarti keduanya diambil dari sumber berikutnya.
+        $dariInput = trim((string) $request->query('dari', ''));
+        $sampaiInput = trim((string) $request->query('sampai', ''));
+
+        $dariValid = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dariInput, $cocokDari)
+            && checkdate((int) $cocokDari[2], (int) $cocokDari[3], (int) $cocokDari[1]);
+        $sampaiValid = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $sampaiInput, $cocokSampai)
+            && checkdate((int) $cocokSampai[2], (int) $cocokSampai[3], (int) $cocokSampai[1]);
+
+        if ($dariValid && $sampaiValid) {
+            $dari = Carbon::createFromFormat('Y-m-d', $dariInput)->startOfDay();
+            $sampai = Carbon::createFromFormat('Y-m-d', $sampaiInput)->startOfDay();
+
+            if ($dari->gt($sampai)) {
+                [$dari, $sampai] = [$sampai, $dari];
+            }
+
+            $sampai = $sampai->copy()->endOfDay();
+        } elseif (preg_match('/^(\d{4})-(\d{2})$/', trim((string) $request->query('periode', '')), $cocokPeriode)
+            && (int) $cocokPeriode[2] >= 1 && (int) $cocokPeriode[2] <= 12) {
+            [$dari, $sampai] = $this->laporan->rentangBulan((int) $cocokPeriode[2], (int) $cocokPeriode[1]);
         } else {
-            $bulan = now()->month;
-            $tahun = now()->year;
+            $dari = now()->startOfMonth()->startOfDay();
+            $sampai = now()->endOfMonth()->endOfDay();
         }
+
         $tab = in_array($request->input('tab'), ['ringkasan', 'laba-rugi', 'buku-kas'], true)
             ? $request->input('tab')
             : 'ringkasan';
@@ -44,27 +65,33 @@ class KeuanganController extends Controller
         $data = [];
 
         if ($tab === 'laba-rugi') {
-            $data['data'] = $this->laporan->labaRugi($bulan, $tahun);
+            $data['data'] = $this->laporan->labaRugiRentang($dari, $sampai);
         } elseif ($tab === 'buku-kas') {
-            $baris = $this->laporan->bukuKas($bulan, $tahun);
+            $baris = $this->laporan->bukuKasRentang($dari, $sampai);
             $data['baris'] = $baris;
             $data['totalMasuk'] = (int) $baris->sum('masuk');
             $data['totalKeluar'] = (int) $baris->sum('keluar');
         } else {
-            $data['labaRugi'] = $this->laporan->labaRugi($bulan, $tahun);
+            $data['labaRugi'] = $this->laporan->labaRugiRentang($dari, $sampai);
             $data['pengeluaranTerbaru'] = Pengeluaran::with('kategoriPengeluaran')
+                ->whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
                 ->latest('tanggal')
                 ->limit(5)
                 ->get();
-            $data['pembelianTerbaru'] = Pembelian::latest('tanggal')->limit(5)->get();
+            $data['pembelianTerbaru'] = Pembelian::whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
+                ->latest('tanggal')->limit(5)->get();
         }
 
         return view('keuangan.index', $data + [
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'periode' => sprintf('%04d-%02d', $tahun, $bulan),
+            'bulan' => (int) $dari->month,
+            'tahun' => (int) $dari->year,
+            'periode' => $dari->format('Y-m'),
             'tab' => $tab,
             'daftarTahun' => $this->laporan->daftarTahun(),
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'dariInput' => $dari->toDateString(),
+            'sampaiInput' => $sampai->toDateString(),
         ]);
     }
 

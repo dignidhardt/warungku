@@ -3564,3 +3564,27 @@ html { scroll-behavior: smooth; }
 .judul-kiri h3 {
     line-height: 28px;
 }
+
+/* ===== Field tanggal kustom (ikon kalender kiri, tampil MM/DD/YY) ===== */
+.bidang .tanggal-field { position: relative; display: block; width: 152px; max-width: 100%; height: 42px; border: 1px solid var(--garis-teguh); border-radius: 10px; background: var(--putih); box-sizing: border-box; }
+
+.bidang .tanggal-field .tanggal-ikon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--teks-lembut); pointer-events: none; z-index: 1; }
+.bidang .tanggal-field .tanggal-ikon svg { width: 16px; height: 16px; display: block; }
+
+.bidang .tanggal-field .tanggal-tampil { position: relative; z-index: 0; display: block; width: 100%; height: 40px; margin: 0; padding: 0 12px 0 34px; border: 0; border-radius: 10px; background: transparent; color: var(--teks); font-size: 14px; line-height: 40px; box-sizing: border-box; pointer-events: none; }
+
+.bidang .tanggal-field .tanggal-asli { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; background: transparent; }
+
+.bidang .tanggal-field:focus-within { outline: 2px solid rgba(13,157,141,.25); border-color: var(--toska); }
+.bidang .tanggal-field .tanggal-asli:focus { outline: none; }
+
+/* ===== Filter rentang tanggal (laman Keuangan) ===== */
+.baris-filter.filter-rentang { align-items: flex-end; gap: 12px; }
+.filter-rentang .pemisah-rentang { flex: 1 1 40px; min-width: 24px; height: 1px; background: var(--garis-teguh); align-self: flex-end; margin-bottom: 21px; }
+.filter-rentang .grup-sampai { margin-left: 0; }
+.filter-rentang .bidang-tetap .tanggal-field { width: 152px; }
+
+@media (max-width: 640px) {
+    .filter-rentang .pemisah-rentang { display: none; }
+    .filter-rentang .bidang-tetap .tanggal-field { width: 152px; }
+}

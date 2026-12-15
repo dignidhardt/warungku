@@ -73,6 +73,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 ### Diubah
 
 - Tombol kembali pada 17 halaman diganti ikon panah kiri di sisi kiri judul (partial `partials/tombol-kembali`); teks lama dipindah ke `aria-label`/`title`.
+- Field tanggal kustom di seluruh aplikasi (ikon kalender, tampil MM/DD/YY, kalender native, tidak bisa diketik manual) dan laman Keuangan kini memakai filter rentang tanggal Dari–Sampai menggantikan pilihan bulan.
 - **Placeholder dropdown Kategori dikosongkan** di laman Pemasukan dan
   Pengeluaran: opsi kosong tidak lagi berteks "— pilih —" melainkan label
   kosong.

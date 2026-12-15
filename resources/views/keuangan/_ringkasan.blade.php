@@ -34,7 +34,7 @@
         <strong>Prive bulan ini: {{ uang($labaRugi['prive']) }}</strong> —
         uang yang diambil pemilik untuk keperluan pribadi. Tidak dihitung biaya usaha, jadi tidak
         mengurangi laba di atas, tapi tetap mengurangi uang di laci.
-        <a href="{{ route('keuangan.index', ['tab' => 'buku-kas', 'periode' => $periode]) }}">Lihat di Buku Kas</a>.
+        <a href="{{ route('keuangan.index', ['tab' => 'buku-kas', 'dari' => $dariInput, 'sampai' => $sampaiInput]) }}">Lihat di Buku Kas</a>.
     </div>
 @endif
 

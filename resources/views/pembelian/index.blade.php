@@ -23,7 +23,7 @@
         <form action="{{ route('pembelian.index') }}" method="GET" class="baris-filter kanan-atas" style="margin-bottom:18px;">
             <div class="bidang bidang-tetap">
                 <label for="tanggal">Tanggal</label>
-                <input type="date" id="tanggal" name="tanggal" value="{{ $tanggal }}">
+                @include('partials.input-tanggal', ['id' => 'tanggal', 'name' => 'tanggal', 'value' => $tanggal])
             </div>
 
             <button type="submit" class="tombol">Tampilkan</button>

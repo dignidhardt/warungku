@@ -9,23 +9,28 @@
         </div>
 
         <nav class="baris-tab tanpa-cetak">
-            <a href="{{ route('keuangan.index', ['tab' => 'ringkasan', 'periode' => $periode]) }}"
+            <a href="{{ route('keuangan.index', ['tab' => 'ringkasan', 'dari' => $dariInput, 'sampai' => $sampaiInput]) }}"
                class="{{ $tab === 'ringkasan' ? 'aktif' : '' }}">Ringkasan</a>
-            <a href="{{ route('keuangan.index', ['tab' => 'laba-rugi', 'periode' => $periode]) }}"
+            <a href="{{ route('keuangan.index', ['tab' => 'laba-rugi', 'dari' => $dariInput, 'sampai' => $sampaiInput]) }}"
                class="{{ $tab === 'laba-rugi' ? 'aktif' : '' }}">Laba Rugi</a>
-            <a href="{{ route('keuangan.index', ['tab' => 'buku-kas', 'periode' => $periode]) }}"
+            <a href="{{ route('keuangan.index', ['tab' => 'buku-kas', 'dari' => $dariInput, 'sampai' => $sampaiInput]) }}"
                class="{{ $tab === 'buku-kas' ? 'aktif' : '' }}">Buku Kas</a>
         </nav>
     </div>
 
-    {{-- Satu filter periode bersama untuk ketiga tab; tab ikut dikirim
-         supaya memindah periode tidak memindahkan tab. --}}
+    {{-- Satu filter rentang bersama untuk ketiga tab; tab ikut dikirim
+         supaya memindah rentang tidak memindahkan tab. --}}
     <div class="kartu tanpa-cetak">
-        <form action="{{ route('keuangan.index') }}" method="GET" class="baris-filter kanan-atas">
+        <form action="{{ route('keuangan.index') }}" method="GET" class="baris-filter filter-rentang">
             <input type="hidden" name="tab" value="{{ $tab }}">
             <div class="bidang bidang-tetap">
-                <label for="periode">Bulan</label>
-                <input type="month" id="periode" name="periode" value="{{ $periode }}">
+                <label for="dari">Dari</label>
+                @include('partials.input-tanggal', ['id' => 'dari', 'name' => 'dari', 'value' => $dariInput])
+            </div>
+            <span class="pemisah-rentang" aria-hidden="true"></span>
+            <div class="bidang bidang-tetap">
+                <label for="sampai">Sampai</label>
+                @include('partials.input-tanggal', ['id' => 'sampai', 'name' => 'sampai', 'value' => $sampaiInput])
             </div>
             <button type="submit" class="tombol">Tampilkan</button>
         </form>

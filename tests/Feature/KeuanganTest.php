@@ -782,4 +782,183 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertViewHas('adaFilter', false);
     }
+
+    /* ---------------- Filter rentang tanggal Keuangan ---------------- */
+
+    public function test_keuangan_default_rentang_awal_sampai_akhir_bulan_berjalan(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index'))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString());
+    }
+
+    public function test_keuangan_memfilter_tabel_berdasarkan_rentang_tanggal(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
+
+        // Satu entri di dalam rentang, satu di luar (bulan sebelumnya).
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => '2026-12-10',
+            'jumlah' => 1000,
+            'user_id' => $admin->id,
+        ]);
+        Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => '2026-11-15',
+            'jumlah' => 7000,
+            'user_id' => $admin->id,
+        ]);
+
+        // Tab laba rugi: hanya biaya dalam rentang yang terhitung.
+        $this->actingAs($admin)
+            ->get(route('keuangan.index', [
+                'tab' => 'laba-rugi',
+                'dari' => '2026-12-01',
+                'sampai' => '2026-12-31',
+            ]))
+            ->assertOk()
+            ->assertViewHas('data', fn ($data) => $data['biaya_operasional'] === 1000);
+
+        // Tab buku kas: hanya arus dalam rentang yang muncul.
+        $this->actingAs($admin)
+            ->get(route('keuangan.index', [
+                'tab' => 'buku-kas',
+                'dari' => '2026-12-01',
+                'sampai' => '2026-12-31',
+            ]))
+            ->assertOk()
+            ->assertViewHas('totalKeluar', 1000)
+            ->assertViewHas('baris', fn ($baris) => $baris->count() === 1 && (int) $baris->sum('keluar') === 1000);
+    }
+
+    public function test_keuangan_menukar_dari_sampai_bila_terbalik(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index', [
+                'dari' => '2026-12-31',
+                'sampai' => '2026-12-01',
+            ]))
+            ->assertOk()
+            ->assertViewHas('dariInput', '2026-12-01')
+            ->assertViewHas('sampaiInput', '2026-12-31');
+    }
+
+    public function test_keuangan_tanggal_tidak_valid_jatuh_ke_default_tanpa_500(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index', ['dari' => 'abcd-13-99', 'sampai' => 'xyz']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString());
+    }
+
+    public function test_ringkasan_keuangan_memfilter_kartu_terbaru_dengan_rentang(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
+
+        $dalamRentang = Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => '2026-12-10',
+            'jumlah' => 1000,
+            'user_id' => $admin->id,
+        ]);
+        $luarRentang = Pengeluaran::create([
+            'kategori_id' => $kategori->id,
+            'kategori' => 'Listrik',
+            'tanggal' => '2026-11-15',
+            'jumlah' => 7000,
+            'user_id' => $admin->id,
+        ]);
+
+        Pembelian::create([
+            'nomor_pembelian' => 'PB-DALAM',
+            'supplier' => 'Toko Dalam',
+            'tanggal' => '2026-12-12',
+            'total' => 5000,
+            'user_id' => $admin->id,
+        ]);
+        Pembelian::create([
+            'nomor_pembelian' => 'PB-LUAR',
+            'supplier' => 'Toko Luar',
+            'tanggal' => '2026-11-20',
+            'total' => 9000,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index', [
+                'dari' => '2026-12-01',
+                'sampai' => '2026-12-31',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'pengeluaranTerbaru',
+                fn ($terbaru) => $terbaru->contains('id', $dalamRentang->id)
+                    && ! $terbaru->contains('id', $luarRentang->id)
+            )
+            ->assertViewHas(
+                'pembelianTerbaru',
+                fn ($terbaru) => $terbaru->contains('nomor_pembelian', 'PB-DALAM')
+                    && ! $terbaru->contains('nomor_pembelian', 'PB-LUAR')
+            );
+    }
+
+    public function test_tautan_tab_dan_buku_kas_membawa_rentang_tanggal(): void
+    {
+        $admin = $this->admin();
+
+        // Prive > 0 supaya tautan "Lihat di Buku Kas" ikut ter-render.
+        $prive = $this->buatKategoriPengeluaran('Prive', true);
+        Pengeluaran::create([
+            'kategori_id' => $prive->id,
+            'kategori' => 'Prive',
+            'tanggal' => '2026-12-10',
+            'jumlah' => 250000,
+            'user_id' => $admin->id,
+        ]);
+
+        $dari = '2026-12-01';
+        $sampai = '2026-12-31';
+
+        $response = $this->actingAs($admin)
+            ->get(route('keuangan.index', ['dari' => $dari, 'sampai' => $sampai]))
+            ->assertOk()
+            ->assertDontSee('name="periode"', false);
+
+        foreach (['ringkasan', 'laba-rugi', 'buku-kas'] as $tab) {
+            $response->assertSee(
+                route('keuangan.index', ['tab' => $tab, 'dari' => $dari, 'sampai' => $sampai])
+            );
+        }
+
+        $response->assertSee('Lihat di Buku Kas')
+            ->assertSee(
+                route('keuangan.index', ['tab' => 'buku-kas', 'dari' => $dari, 'sampai' => $sampai])
+            );
+    }
+
+    public function test_periode_bulanan_lama_tetap_diterima_keuangan(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index', ['periode' => '2026-11', 'tab' => 'buku-kas']))
+            ->assertOk()
+            ->assertViewHas('dariInput', '2026-11-01')
+            ->assertViewHas('sampaiInput', '2026-11-30');
+    }
 }

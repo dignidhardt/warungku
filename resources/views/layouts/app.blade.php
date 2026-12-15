@@ -11,6 +11,7 @@
     {{-- Helper format rupiah. Dimuat blocking (bukan defer) supaya
          `window.Rupiah` sudah ada ketika script inline di bawah berjalan. --}}
     <script src="{{ asset('js/rupiah.js') }}"></script>
+    <script src="{{ asset('js/tanggal.js') }}"></script>
     @stack('gaya')
 </head>
 <body>

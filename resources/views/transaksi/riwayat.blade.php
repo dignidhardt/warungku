@@ -22,12 +22,12 @@
 
             <div class="bidang">
                 <label for="dari">Dari tanggal</label>
-                <input type="date" id="dari" name="dari" value="{{ $dari->format('Y-m-d') }}">
+                @include('partials.input-tanggal', ['id' => 'dari', 'name' => 'dari', 'value' => $dari->format('Y-m-d')])
             </div>
 
             <div class="bidang">
                 <label for="sampai">Sampai tanggal</label>
-                <input type="date" id="sampai" name="sampai" value="{{ $sampai->format('Y-m-d') }}">
+                @include('partials.input-tanggal', ['id' => 'sampai', 'name' => 'sampai', 'value' => $sampai->format('Y-m-d')])
             </div>
 
             <button type="submit" class="tombol">Terapkan</button>

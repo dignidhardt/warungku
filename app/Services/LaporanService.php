@@ -26,6 +26,11 @@ class LaporanService
     {
         [$mulai, $selesai] = $this->rentangBulan($bulan, $tahun);
 
+        return $this->transaksiRentang($mulai, $selesai);
+    }
+
+    public function transaksiRentang(Carbon $mulai, Carbon $selesai): Collection
+    {
         return Transaksi::aktif()
             ->whereBetween('created_at', [$mulai, $selesai])
             ->with('kasir')
@@ -97,7 +102,13 @@ class LaporanService
     public function labaRugi(int $bulan, int $tahun): array
     {
         [$mulai, $selesai] = $this->rentangBulan($bulan, $tahun);
-        $transaksi = $this->transaksiPeriode($bulan, $tahun);
+
+        return $this->labaRugiRentang($mulai, $selesai);
+    }
+
+    public function labaRugiRentang(Carbon $mulai, Carbon $selesai): array
+    {
+        $transaksi = $this->transaksiRentang($mulai, $selesai);
 
         $penjualan = (int) $transaksi->sum('grand_total');
         $retur = (int) $transaksi->sum('dikembalikan');
@@ -157,9 +168,15 @@ class LaporanService
     public function bukuKas(int $bulan, int $tahun): Collection
     {
         [$mulai, $selesai] = $this->rentangBulan($bulan, $tahun);
+
+        return $this->bukuKasRentang($mulai, $selesai);
+    }
+
+    public function bukuKasRentang(Carbon $mulai, Carbon $selesai): Collection
+    {
         $baris = collect();
 
-        foreach ($this->transaksiPeriode($bulan, $tahun) as $trx) {
+        foreach ($this->transaksiRentang($mulai, $selesai) as $trx) {
             $baris->push([
                 'tanggal' => $trx->created_at->toDateTimeString(),
                 'keterangan' => 'Penjualan '.$trx->nomor_transaksi.' ('.$trx->label_metode.')',

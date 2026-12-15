@@ -81,25 +81,69 @@
     </aside>
 
     <script>
-        if ('IntersectionObserver' in window) {
-            var pengamat = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
-                    if (!entry.isIntersecting) {
-                        return;
-                    }
-                    document.querySelectorAll('.indikator-titik').forEach(function (titik) {
-                        titik.classList.remove('aktif');
-                    });
-                    var titikAktif = document.querySelector('.indikator-titik[href="#' + entry.target.id + '"]');
-                    if (titikAktif) {
-                        titikAktif.classList.add('aktif');
-                    }
-                });
-            }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+        (function () {
+            var wadah = document.querySelector('.beranda-layar-bungkus');
+            var titik = Array.prototype.slice.call(document.querySelectorAll('.indikator-titik'));
+            if (!wadah || titik.length === 0) return;
 
-            document.querySelectorAll('.layar').forEach(function (layar) {
-                pengamat.observe(layar);
+            var JUMLAH = titik.length;
+            var desktop = window.matchMedia('(min-width: 721px)');
+            var gerakHalus = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            function indeksSekarang() {
+                if (wadah.clientWidth === 0) return 0;
+                var i = Math.round(wadah.scrollLeft / wadah.clientWidth);
+                return Math.max(0, Math.min(JUMLAH - 1, i));
+            }
+
+            function tandaiAktif(i) {
+                titik.forEach(function (t, n) {
+                    t.classList.toggle('aktif', n === i);
+                });
+            }
+
+            function geserKe(i) {
+                i = Math.max(0, Math.min(JUMLAH - 1, i));
+                wadah.scrollTo({
+                    left: i * wadah.clientWidth,
+                    behavior: gerakHalus ? 'smooth' : 'auto'
+                });
+                tandaiAktif(i);
+            }
+
+            titik.forEach(function (t, i) {
+                t.addEventListener('click', function (e) {
+                    if (!desktop.matches) return; // di HP indikator tersembunyi; anchor biasa
+                    e.preventDefault();
+                    geserKe(i);
+                });
             });
-        }
+
+            var antrean = false;
+            wadah.addEventListener('scroll', function () {
+                if (antrean) return;
+                antrean = true;
+                window.requestAnimationFrame(function () {
+                    antrean = false;
+                    if (desktop.matches) tandaiAktif(indeksSekarang());
+                });
+            }, { passive: true });
+
+            document.addEventListener('keydown', function (e) {
+                if (!desktop.matches) return;
+                if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+                var el = e.target;
+                if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+                var sekarang = indeksSekarang();
+                var tujuan = e.key === 'ArrowRight' ? sekarang + 1 : sekarang - 1;
+                tujuan = Math.max(0, Math.min(JUMLAH - 1, tujuan));
+                if (tujuan === sekarang) return;
+                e.preventDefault();
+                geserKe(tujuan);
+            });
+
+            tandaiAktif(indeksSekarang());
+        })();
     </script>
 @endsection

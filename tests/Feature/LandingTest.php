@@ -18,11 +18,20 @@ class LandingTest extends TestCase
 
         $respons->assertOk();
 
-        // Brand + menu tengah (tamu: Masuk + Dokumentasi).
+        // Brand + menu tengah (tamu: Home + Warungku + Download; Dokumentasi
+        // hanya ada di footer, tidak di top bar).
         $respons->assertSee('Warungku', false);
         $respons->assertSee('Home', false);
         $respons->assertSee('Masuk', false);
         $respons->assertSee('Dokumentasi', false);
+
+        $html = $respons->getContent();
+        foreach (['menu-tengah', 'menu-landing-nav'] as $kelas) {
+            $pola = '/<nav class="'.preg_quote($kelas, '/').'"[^>]*>(.*?)<\/nav>/s';
+            $this->assertSame(1, preg_match($pola, $html, $cocok), "nav $kelas tidak ditemukan");
+            $this->assertStringNotContainsString('Dokumentasi', $cocok[1]);
+            $this->assertStringNotContainsString('/dokumentasi', $cocok[1]);
+        }
 
         // Lonceng placeholder (aria-label) beserta teks kosongnya.
         $respons->assertSee('Notifikasi', false);
@@ -48,6 +57,7 @@ class LandingTest extends TestCase
         $respons->assertSee('id="layar-4"', false);
         $respons->assertSee('id="layar-5"', false);
         $respons->assertSee('indikator-layar', false);
+        $respons->assertSee('beranda-layar-bungkus', false);
         $respons->assertSee('topbar-landing', false);
         $respons->assertDontSee('Gratis selama uji coba', false);
         $respons->assertDontSee('masih dalam pengembangan', false);

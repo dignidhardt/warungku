@@ -21,9 +21,11 @@
             <span>Warungku</span>
         </a>
 
-        {{-- Menu tengah: hanya tautan publik Home/Warungku/Dokumentasi/Download.
+        {{-- Menu tengah: hanya tautan publik Home/Warungku/Download.
              `Warungku` memakai route('warungku.index') (satu sumber kebenaran
-             nama rute); `Download` placeholder (href="#").
+             nama rute); `Download` halaman placeholder.
+             Dokumentasi sengaja tidak ada di top bar (permintaan pemilik);
+             tautannya tetap tersedia di footer.
              Saat login, dropdown Akun & tombol aksi lain ada di kanan-landing;
              saat tamu, tautan Daftar/Masuk juga di kanan-landing. --}}
         <nav class="menu-tengah" aria-label="Menu utama">
@@ -31,8 +33,6 @@
                class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
             <a href="{{ route('warungku.index') }}"
                class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
-            <a href="{{ url('/dokumentasi') }}"
-               class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
             <a href="{{ url('/download') }}" class="{{ ($aktif ?? '') === 'download' ? 'aktif' : '' }} tautan-download">Download</a>
         </nav>
 
@@ -205,7 +205,6 @@
             <nav class="menu-landing-nav">
                 <a href="{{ url('/') }}" class="{{ ($aktif ?? '') === 'home' ? 'aktif' : '' }}">Home</a>
                 <a href="{{ route('warungku.index') }}" class="{{ ($aktif ?? '') === 'warungku' ? 'aktif' : '' }}">Warungku</a>
-                <a href="{{ url('/dokumentasi') }}" class="{{ ($aktif ?? '') === 'dokumentasi' ? 'aktif' : '' }}">Dokumentasi</a>
                 <a href="{{ url('/download') }}" class="{{ ($aktif ?? '') === 'download' ? 'aktif' : '' }} tautan-download">Download</a>
             </nav>
 

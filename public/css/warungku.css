@@ -3071,10 +3071,25 @@ body.halaman-auth * { font-family: inherit; }
 /* ---------- Beranda 5 layar ---------- */
 html { scroll-behavior: smooth; }
 
+/* Carousel beranda (>720px): bungkus = viewport geser horizontal,
+   zona = track berisi 5 slide berjajar. Di <=720px di-reset ke tumpukan
+   vertikal (lihat blok media di bawah). */
+.beranda-layar-bungkus {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.beranda-layar-bungkus::-webkit-scrollbar { display: none; }
+
 .beranda-zona-toska {
   position: relative;
   isolation: isolate;
-  overflow-x: clip;
+  display: flex;
+  width: 500%;
+  overflow-x: visible;
 }
 .beranda-zona-toska::before {
   content: '';
@@ -3087,6 +3102,11 @@ html { scroll-behavior: smooth; }
 .layar {
     min-height: calc(100vh - 60px);
     min-height: calc(100dvh - 60px);
+    flex: 0 0 20%;
+    width: 20%;
+    min-width: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3301,7 +3321,9 @@ html { scroll-behavior: smooth; }
 }
 
 @media (max-width:720px) {
-  .layar { min-height: 0; padding: 56px 20px; }
+  .beranda-layar-bungkus { overflow: visible; scroll-snap-type: none; }
+  .beranda-zona-toska { display: block; width: auto; }
+  .layar { flex: none; width: auto; min-height: 0; padding: 56px 20px; }
   .layar-1, .layar-5 { min-height: 62vh; }
   .layar-2 { grid-template-columns: 1fr; }
   .layar-2-kiri { min-height: 120px; }
@@ -3349,7 +3371,7 @@ html { scroll-behavior: smooth; }
 .umpan-balik-halaman {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 20px 20px 0;
+  padding: 20px 20px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3410,6 +3432,7 @@ html { scroll-behavior: smooth; }
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--abu);
+  margin: 0 0 12px;
 }
 
 .footer-kolom a {

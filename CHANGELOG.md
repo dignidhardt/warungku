@@ -9,6 +9,16 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Backup & pulihkan warung** — menu admin `/backup`: backup manual dan
+  otomatis harian (03:00, `warungku:backup-harian`, retensi 14 versi) ke
+  arsip `.zip` terenkripsi AES-256 (`manifest.json`, `data/*.json`,
+  `files/metode-bayar/*`, `SHA256SUMS`), tujuan **Backup lokal server
+  Warungku** (`storage/app/backup-lokal`) dan **Google Drive** (OAuth per
+  admin, folder "Warungku", scope `drive.file`, token terenkripsi). Tabel
+  baru `backup_arsips` dan `backup_google_drives`; sandi arsip dari
+  `WARUNGKU_BACKUP_PASSPHRASE` (tanpa fallback). Pulihkan hanya ke warung
+  kosongan lewat transaksi DB dengan remap ID/FK, mempertahankan admin
+  pemulih; batas 200 MB. Test `tests/Feature/BackupTest.php` (12 kasus).
 - **Patch UI simpel v3** — master **Metode Bayar** (`/master/metode-bayar`,
   admin) dengan tabel `metode_bayars` (nama + kode unik) dan seeder Tunai,
   QRIS, Transfer, Kartu debit. Dropdown kasir dan validasi transaksi kini

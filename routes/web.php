@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LandingController;
@@ -330,6 +331,25 @@ Route::middleware('auth')->group(function () {
         Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
         Route::get('/laporan/export-excel', [LaporanController::class, 'exportExcel'])->name('laporan.excel');
         Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
+    });
+
+    // ---------- Backup (khusus admin) ----------
+    // Arsip .zip terenkripsi per warung: tujuan "Backup lokal server
+    // Warungku" + Google Drive admin warung. Rute statis wajib SEBELUM
+    // rute berparameter `/backup/{arsip}/...`.
+    Route::middleware(IsAdmin::class)->group(function () {
+        Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
+        Route::post('/backup/jalankan', [BackupController::class, 'jalankan'])
+            ->middleware('throttle:5,1')
+            ->name('backup.jalankan');
+        Route::get('/backup/drive/hubungkan', [BackupController::class, 'hubungkanDrive'])->name('backup.drive.hubungkan');
+        Route::post('/backup/drive/putuskan', [BackupController::class, 'putuskanDrive'])->name('backup.drive.putuskan');
+        Route::post('/backup/restore', [BackupController::class, 'restore'])
+            ->middleware('throttle:3,1')
+            ->name('backup.restore');
+        Route::get('/backup/{arsip}/unduh', [BackupController::class, 'unduh'])->name('backup.unduh');
+        Route::get('/backup/{arsip}/unduh-drive', [BackupController::class, 'unduhDrive'])->name('backup.unduh-drive');
+        Route::delete('/backup/{arsip}', [BackupController::class, 'hapus'])->name('backup.hapus');
     });
 
     // ---------- Tutup buku: pekerjaan akhir shift, admin & kasir ----------

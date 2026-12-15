@@ -97,6 +97,7 @@
             <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Inventaris</a>
             <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
             <a href="{{ route('master.data-warung') }}" class="{{ request()->routeIs('master.*') && ! request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Data Warung</a>
+            <a href="{{ route('backup.index') }}" class="{{ request()->routeIs('backup.*') ? 'aktif' : '' }}">Backup</a>
         @elseif (auth()->user()->isGudang())
             <div class="pemisah"></div>
             <div class="label">Gudang</div>

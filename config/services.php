@@ -45,6 +45,21 @@ return [
     ],
 
     /*
+    | Google Drive (backup per warung) — OAuth admin warung.
+    |
+    | Kredensial SENGAJA membaca nilai yang sama dengan blok `google` di
+    | atas (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / redirect yang sama,
+    | yang sudah terdaftar di Google Console). Intent dibedakan hanya
+    | lewat state berawalan `backup-drive:`; scope Drive diminta saat
+    | redirect di BackupController, bukan login biasa.
+    */
+    'google_drive' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', 'http://127.0.0.1:8010/auth/google/callback'),
+    ],
+
+    /*
     | Fonnte (WhatsApp gateway) — OTP verifikasi nomor telepon.
     |
     | Dibaca lewat config('services.fonnte.token') di OtpService, bukan env()

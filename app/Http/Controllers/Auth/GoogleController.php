@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -49,6 +50,15 @@ class GoogleController extends Controller
      */
     public function handleCallback(Request $request)
     {
+        // Intent menghubungkan Google Drive (fitur Backup Warungku): state
+        // berawalan `backup-drive:` diserahkan ke BackupController yang
+        // memvalidasi state-nya sendiri (hash_equals + prefix) sebelum
+        // menukar code. Deteksi ini HARUS sebelum cek `error` di bawah dan
+        // TIDAK mengubah alur login/daftar/verifikasi yang sudah ada.
+        if (str_starts_with((string) $request->input('state'), BackupController::DRIVE_STATE_PREFIX)) {
+            return app(BackupController::class)->callbackDrive($request);
+        }
+
         // Google mengirim `?error=access_denied` bila pengguna menutup
         // popup persetujuan, dan `?error=...` lain bila konfigurasi salah.
         if ($request->filled('error')) {

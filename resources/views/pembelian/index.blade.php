@@ -5,7 +5,6 @@
 @section('konten')
     <div class="judul-halaman">
         <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali ke Inventaris'])
             <div>
                 <h2>Riwayat Pembelian</h2>
             </div>

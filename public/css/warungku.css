@@ -3080,6 +3080,12 @@ html { scroll-behavior: smooth; }
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  cursor: grab;
+}
+
+.beranda-layar-bungkus.menggeser {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .beranda-layar-bungkus::-webkit-scrollbar { display: none; }
@@ -3321,7 +3327,7 @@ html { scroll-behavior: smooth; }
 }
 
 @media (max-width:720px) {
-  .beranda-layar-bungkus { overflow: visible; scroll-snap-type: none; }
+  .beranda-layar-bungkus { overflow: visible; scroll-snap-type: none; cursor: auto; }
   .beranda-zona-toska { display: block; width: auto; }
   .layar { flex: none; width: auto; min-height: 0; padding: 56px 20px; }
   .layar-1, .layar-5 { min-height: 62vh; }

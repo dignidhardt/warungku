@@ -143,6 +143,71 @@
                 geserKe(tujuan);
             });
 
+            // Geser dengan klik kiri + drag (mouse) di desktop:
+            // tarik ke kiri = slide berikutnya, tarik ke kanan = slide sebelumnya.
+            // Touch/trackpad tetap memakai scroll horizontal native.
+            var seret = null;
+            var waktuSeret = 0;
+
+            wadah.addEventListener('pointerdown', function (e) {
+                if (!desktop.matches || e.pointerType !== 'mouse' || e.button !== 0) return;
+                seret = { x: e.clientX, awal: wadah.scrollLeft, id: e.pointerId, pindah: false };
+            });
+
+            wadah.addEventListener('pointermove', function (e) {
+                if (!seret || e.pointerId !== seret.id) return;
+                var dx = e.clientX - seret.x;
+                if (!seret.pindah) {
+                    if (Math.abs(dx) < 6) return;
+                    seret.pindah = true;
+                    waktuSeret = Date.now();
+                    wadah.classList.add('menggeser');
+                    wadah.style.scrollSnapType = 'none';
+                    try { wadah.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
+                }
+                wadah.scrollLeft = seret.awal - dx;
+            });
+
+            function selesaiSeret(e) {
+                if (!seret || e.pointerId !== seret.id) return;
+                var s = seret;
+                seret = null;
+                wadah.classList.remove('menggeser');
+                wadah.style.scrollSnapType = '';
+                try { wadah.releasePointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
+                if (!s.pindah) return;
+                if (e.type === 'pointerup') waktuSeret = Date.now();
+                var dx = e.clientX - s.x;
+                var sekarang = Math.max(0, Math.min(JUMLAH - 1, Math.round(s.awal / wadah.clientWidth)));
+                var ambang = Math.max(40, Math.min(80, wadah.clientWidth * 0.06));
+                var tujuan = sekarang;
+                if (Math.abs(dx) >= ambang) tujuan = dx < 0 ? sekarang + 1 : sekarang - 1;
+                geserKe(tujuan);
+            }
+
+            wadah.addEventListener('pointerup', selesaiSeret);
+            wadah.addEventListener('pointercancel', function (e) {
+                if (!seret || e.pointerId !== seret.id) return;
+                var s = seret;
+                seret = null;
+                wadah.classList.remove('menggeser');
+                wadah.style.scrollSnapType = '';
+                geserKe(Math.max(0, Math.min(JUMLAH - 1, Math.round(s.awal / wadah.clientWidth))));
+            });
+
+            // Drag tidak boleh ikut menekan tautan/tombol di dalam slide.
+            wadah.addEventListener('click', function (e) {
+                if (waktuSeret && Date.now() - waktuSeret < 400) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    waktuSeret = 0;
+                }
+            }, true);
+
+            wadah.addEventListener('dragstart', function (e) {
+                if (desktop.matches) e.preventDefault();
+            });
+
             tandaiAktif(indeksSekarang());
         })();
     </script>

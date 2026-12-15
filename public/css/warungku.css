@@ -2113,6 +2113,8 @@ body.halaman-auth * { font-family: inherit; }
 .halaman-landing {
     background: var(--latar);
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 
 .topbar-landing {
@@ -3376,7 +3378,7 @@ html { scroll-behavior: smooth; }
 
 .umpan-balik-halaman {
   max-width: 1100px;
-  margin: 0 auto;
+  margin: auto auto 0;
   padding: 20px 20px 28px;
   display: flex;
   align-items: center;

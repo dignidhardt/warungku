@@ -17,7 +17,7 @@
 <body>
 
 <header class="navbar">
-    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Buka/tutup menu" aria-expanded="false">☰</button>
+    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Buka/tutup menu" aria-expanded="false"><img src="{{ asset('img/warungku-mark.svg') }}" alt="" width="28" height="28"></button>
     <h1>{{ config('warungku.nama_toko') }}</h1>
 
     {{-- Toggle tema di samping judul. Satu tombol ikon: bulan sabit saat

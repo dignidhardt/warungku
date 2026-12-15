@@ -56,17 +56,22 @@
             // - Kasir: Beranda, Kasir.
             // - Gudang: hanya Beranda di menu umum, sisanya di blok Gudang.
             if (auth()->user()->isGudang()) {
-                $menuUmum = [['route' => 'home', 'label' => 'Beranda']];
+                $menuUmum = [
+                    ['route' => 'home', 'label' => 'Beranda'],
+                    ['route' => 'chatbot.index', 'label' => 'Chatbot'],
+                ];
             } elseif (auth()->user()->isAdmin()) {
                 $menuUmum = [
                     ['route' => 'home', 'label' => 'Beranda'],
                     ['route' => 'transaksi.index', 'label' => 'Kasir'],
                     ['route' => 'laporan.index', 'label' => 'Laporan'],
+                    ['route' => 'chatbot.index', 'label' => 'Chatbot'],
                 ];
             } else {
                 $menuUmum = [
                     ['route' => 'home', 'label' => 'Beranda'],
                     ['route' => 'transaksi.index', 'label' => 'Kasir'],
+                    ['route' => 'chatbot.index', 'label' => 'Chatbot'],
                 ];
             }
         @endphp

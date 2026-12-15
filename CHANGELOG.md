@@ -9,6 +9,17 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Chatbot Warungku** — menu `/chatbot` untuk semua peran (admin, kasir,
+  gudang): tanya-jawab data warung aktif lewat 9Router (tool-calling
+  read-only, model default `orchestrator`) dengan tiga alat: `ringkasan_warung`,
+  `laporan_penjualan`, dan `baca_tabel` (whitelist 23 tabel, selalu
+  difilter `warung_id`, tanpa kolom sandi/token/`google_id`/`remember_token`).
+  Riwayat percakapan per pengguna per warung disimpan di tabel baru
+  `chatbot_pesans` (migrasi `2026_12_15_000004`), tombol hapus percakapan,
+  batas 2000 karakter, throttle 20/menit, loop tool maks 6 putaran; gagal
+  gateway → pesan ramah tanpa balasan palsu. Config lewat
+  `CHATBOT_BASE_URL`/`CHATBOT_API_KEY`/`CHATBOT_MODEL` (kunci hanya di server).
+  Test `tests/Feature/ChatbotTest.php` (12 kasus).
 - **Backup & pulihkan warung** — menu admin `/backup`: backup manual dan
   otomatis harian (03:00, `warungku:backup-harian`, retensi 14 versi) ke
   arsip `.zip` terenkripsi AES-256 (`manifest.json`, `data/*.json`,

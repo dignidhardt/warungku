@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BackupController;
+use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LandingController;
@@ -351,6 +352,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/backup/{arsip}/unduh-drive', [BackupController::class, 'unduhDrive'])->name('backup.unduh-drive');
         Route::delete('/backup/{arsip}', [BackupController::class, 'hapus'])->name('backup.hapus');
     });
+
+    // ---------- Chatbot (semua peran) ----------
+    // Asisten AI tanya-jawab data warung aktif via 9Router (tool-calling,
+    // read-only). Tanpa IsAdmin: admin, kasir, dan gudang boleh memakai.
+    Route::get('/chatbot', [ChatbotController::class, 'index'])->name('chatbot.index');
+    Route::post('/chatbot/kirim', [ChatbotController::class, 'kirim'])->middleware('throttle:20,1')->name('chatbot.kirim');
+    Route::delete('/chatbot/hapus', [ChatbotController::class, 'hapus'])->name('chatbot.hapus');
 
     // ---------- Tutup buku: pekerjaan akhir shift, admin & kasir ----------
     // Laman sendiri (di atas grup admin) supaya kasir bisa membukanya tanpa

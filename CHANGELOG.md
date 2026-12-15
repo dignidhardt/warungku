@@ -72,6 +72,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Keuangan**: tombol preset rentang **Bulan ini** (tanggal 1 s.d. hari ini), **Hari ini**, **Minggu ini** (Senin s.d. hari ini) di antara field Dari dan Sampai; tombol **Tampilkan** jadi ikon kaca pembesar dengan lebar tetap; tanggal di field Dari/Sampai rata tengah; sub-judul kartu Ringkasan pindah ke ikon `!` dengan tooltip (teks lama dipertahankan); teks "Tutup Buku Hari Ini" di Ringkasan dan catatan Prive di Buku Kas dihapus; tombol Cetak di Laba Rugi & Buku Kas jadi ikon PDF di kanan-bawah container Perhitungan / Rincian Arus Kas.
 - Tombol buka/tutup sidebar di navbar panel (sebelah teks Warungku) memakai logo Warungku `img/warungku-mark.svg` menggantikan simbol hamburger `☰`; fungsi buka-tutup sidebar tidak berubah.
 - Tombol kembali pada 17 halaman diganti ikon panah kiri di sisi kiri judul (partial `partials/tombol-kembali`); teks lama dipindah ke `aria-label`/`title`.
 - Field tanggal kustom di seluruh aplikasi (ikon kalender, tampil MM/DD/YY, kalender native, tidak bisa diketik manual) dan laman Keuangan kini memakai filter rentang tanggal Dari–Sampai menggantikan pilihan bulan.

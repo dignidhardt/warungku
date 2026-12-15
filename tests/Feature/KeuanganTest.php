@@ -961,4 +961,74 @@ class KeuanganTest extends TestCase
             ->assertViewHas('dariInput', '2026-11-01')
             ->assertViewHas('sampaiInput', '2026-11-30');
     }
+
+    public function test_rentang_preset_hari_ini(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => 'hari-ini']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+    }
+
+    public function test_rentang_preset_bulan_ini(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => 'bulan-ini']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+    }
+
+    public function test_rentang_preset_minggu_ini(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => 'minggu-ini']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfWeek(\Illuminate\Support\Carbon::MONDAY)->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+    }
+
+    public function test_rentang_preset_tidak_valid_diabaikan(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => 'abc', 'dari' => '2026-12-01', 'sampai' => '2026-12-31']))
+            ->assertOk()
+            ->assertViewHas('dariInput', '2026-12-01')
+            ->assertViewHas('sampaiInput', '2026-12-31');
+
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => 'abc']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString());
+    }
+
+    public function test_form_keuangan_punya_tombol_preset_dan_kontrol_ikon(): void
+    {
+        $ringkasan = $this->actingAs($this->admin())
+            ->get(route('keuangan.index'))
+            ->assertOk()
+            ->assertSee('Bulan ini')
+            ->assertSee('Hari ini')
+            ->assertSee('Minggu ini')
+            ->assertSee('aria-label="Tampilkan"', false)
+            ->assertSee('value="bulan-ini"', false)
+            ->assertSee('value="hari-ini"', false)
+            ->assertSee('value="minggu-ini"', false);
+
+        $html = $ringkasan->getContent();
+        $this->assertLessThan(strpos($html, 'Hari ini'), strpos($html, 'Bulan ini'));
+        $this->assertLessThan(strpos($html, 'Minggu ini'), strpos($html, 'Hari ini'));
+
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['tab' => 'laba-rugi']))
+            ->assertOk()
+            ->assertSee('aria-label="Cetak"', false);
+
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['tab' => 'buku-kas']))
+            ->assertOk()
+            ->assertSee('aria-label="Cetak"', false);
+    }
 }

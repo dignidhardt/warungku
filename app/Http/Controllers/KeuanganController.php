@@ -41,7 +41,17 @@ class KeuanganController extends Controller
         $sampaiValid = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $sampaiInput, $cocokSampai)
             && checkdate((int) $cocokSampai[2], (int) $cocokSampai[3], (int) $cocokSampai[1]);
 
-        if ($dariValid && $sampaiValid) {
+        $rentang = trim((string) $request->query('rentang', ''));
+        $presetRentang = [
+            'hari-ini' => [Carbon::today(), Carbon::today()],
+            'bulan-ini' => [Carbon::today()->startOfMonth(), Carbon::today()],
+            'minggu-ini' => [Carbon::today()->startOfWeek(Carbon::MONDAY), Carbon::today()],
+        ];
+
+        if (isset($presetRentang[$rentang])) {
+            [$dari, $sampai] = $presetRentang[$rentang];
+            $sampai = $sampai->copy()->endOfDay();
+        } elseif ($dariValid && $sampaiValid) {
             $dari = Carbon::createFromFormat('Y-m-d', $dariInput)->startOfDay();
             $sampai = Carbon::createFromFormat('Y-m-d', $sampaiInput)->startOfDay();
 

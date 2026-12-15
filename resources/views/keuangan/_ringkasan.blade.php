@@ -1,31 +1,40 @@
+@php
+    $infoOmzet = 'Penjualan '.uang($labaRugi['penjualan']).($labaRugi['retur'] > 0 ? ' − retur '.uang($labaRugi['retur']) : '');
+    $infoLabaKotor = 'Setelah harga pokok '.uang($labaRugi['hpp']);
+    $infoBiaya = 'Tidak termasuk prive';
+    $infoLabaBersih = $labaRugi['jumlah_transaksi'].' nota';
+@endphp
 <div class="baris-statistik">
     <div class="statistik hijau">
         <div class="label">Omzet Bersih</div>
-        <div class="nilai">{{ uang($labaRugi['omzet_bersih']) }}</div>
-        <div class="kecil">
-            Penjualan {{ uang($labaRugi['penjualan']) }}
-            @if ($labaRugi['retur'] > 0)
-                − retur {{ uang($labaRugi['retur']) }}
-            @endif
+        <div class="baris-nilai">
+            <div class="nilai">{{ uang($labaRugi['omzet_bersih']) }}</div>
+            <span class="tanda-info" tabindex="0" role="note" aria-label="{{ $infoOmzet }}" data-info="{{ $infoOmzet }}">!</span>
         </div>
     </div>
 
     <div class="statistik kuning">
         <div class="label">Laba Kotor</div>
-        <div class="nilai">{{ uang($labaRugi['laba_kotor']) }}</div>
-        <div class="kecil">Setelah harga pokok {{ uang($labaRugi['hpp']) }}</div>
+        <div class="baris-nilai">
+            <div class="nilai">{{ uang($labaRugi['laba_kotor']) }}</div>
+            <span class="tanda-info" tabindex="0" role="note" aria-label="{{ $infoLabaKotor }}" data-info="{{ $infoLabaKotor }}">!</span>
+        </div>
     </div>
 
     <div class="statistik">
         <div class="label">Biaya Operasional</div>
-        <div class="nilai">{{ uang($labaRugi['biaya_operasional']) }}</div>
-        <div class="kecil">Tidak termasuk prive</div>
+        <div class="baris-nilai">
+            <div class="nilai">{{ uang($labaRugi['biaya_operasional']) }}</div>
+            <span class="tanda-info" tabindex="0" role="note" aria-label="{{ $infoBiaya }}" data-info="{{ $infoBiaya }}">!</span>
+        </div>
     </div>
 
     <div class="statistik {{ $labaRugi['laba_bersih'] >= 0 ? 'hijau' : 'merah' }}">
         <div class="label">Laba Bersih</div>
-        <div class="nilai">{{ uang($labaRugi['laba_bersih']) }}</div>
-        <div class="kecil">{{ $labaRugi['jumlah_transaksi'] }} nota</div>
+        <div class="baris-nilai">
+            <div class="nilai">{{ uang($labaRugi['laba_bersih']) }}</div>
+            <span class="tanda-info" tabindex="0" role="note" aria-label="{{ $infoLabaBersih }}" data-info="{{ $infoLabaBersih }}">!</span>
+        </div>
     </div>
 </div>
 
@@ -87,8 +96,4 @@
             <p class="redup">Belum ada pembelian tercatat.</p>
         @endforelse
     </div>
-</div>
-
-<div class="kecil" style="margin-top: 12px;">
-    <a href="{{ route('keuangan.tutup-buku') }}" class="tautan">Tutup Buku Hari Ini</a> — catat kas fisik dan simpan laporan kas harian.
 </div>

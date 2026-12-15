@@ -3598,3 +3598,25 @@ html { scroll-behavior: smooth; }
     .filter-rentang .pemisah-rentang { display: none; }
     .filter-rentang .bidang-tetap .tanggal-field { width: 152px; }
 }
+
+/* ===== Keuangan: preset rentang, kunci lensa, tooltip ringkasan ===== */
+.filter-rentang .pemisah-preset { flex: 1 1 auto; min-width: 0; align-self: flex-end; height: 42px; display: flex; align-items: center; gap: 8px; }
+.filter-rentang .pemisah-preset .garis-preset { flex: 1 1 12px; min-width: 8px; height: 1px; background: var(--garis-teguh); }
+.filter-rentang .pemisah-preset .tombol.kecil { flex: 0 0 auto; white-space: nowrap; }
+.filter-rentang .bidang .tanggal-field .tanggal-tampil { text-align: center; padding-left: 34px; padding-right: 34px; }
+.filter-rentang .tombol-lensa { flex: 0 0 111px; width: 111px; padding: 0; }
+.filter-rentang .tombol-lensa svg { width: 18px; height: 18px; display: block; }
+.baris-nilai { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.baris-nilai .nilai { margin-top: 0; }
+.tanda-info { position: relative; flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--garis-teguh); background: var(--latar); color: var(--abu); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; cursor: help; }
+.tanda-info::after { content: attr(data-info); position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 240px; padding: 8px 10px; border-radius: 8px; background: #1F2937; color: #fff; font-size: 12px; font-weight: 500; line-height: 1.4; text-align: left; white-space: normal; box-shadow: 0 6px 18px rgba(0,0,0,.18); opacity: 0; visibility: hidden; pointer-events: none; z-index: 30; transition: opacity .12s ease; }
+.tanda-info:hover::after, .tanda-info:focus-visible::after { opacity: 1; visibility: visible; }
+.tanda-info:focus-visible { outline: 2px solid rgba(13,157,141,.35); outline-offset: 2px; }
+.aksi-cetak-bawah { margin: 16px 0 0; justify-content: flex-end; }
+.tombol-pdf { width: 40px; height: 40px; padding: 0; }
+.tombol-pdf svg { width: 20px; height: 20px; display: block; }
+@media (max-width: 640px) {
+    .filter-rentang .pemisah-preset { flex: 1 1 100%; height: auto; flex-wrap: wrap; justify-content: center; order: 5; }
+    .filter-rentang .pemisah-preset .garis-preset { display: none; }
+    .filter-rentang .tombol-lensa { order: 6; }
+}

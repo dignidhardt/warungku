@@ -1,7 +1,3 @@
-<div class="flex tanpa-cetak aksi-cetak">
-    <button type="button" class="tombol abu" onclick="window.print()">Cetak</button>
-</div>
-
 <div class="kartu">
     <h3>Perhitungan</h3>
 
@@ -55,6 +51,15 @@
                 </tr>
             </tbody>
         </table>
+    </div>
+    <div class="flex aksi-cetak aksi-cetak-bawah tanpa-cetak">
+        <button type="button" class="tombol abu tombol-pdf" onclick="window.print()" aria-label="Cetak" title="Cetak">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
+                <path d="M14 2v4h4"></path>
+                <text x="12" y="17" text-anchor="middle" font-size="6.5" font-weight="700" fill="currentColor" stroke="none">PDF</text>
+            </svg>
+        </button>
     </div>
 </div>
 

@@ -10,8 +10,21 @@
         </div>
 
         <div class="flex">
-            <a href="{{ route('laporan.excel', ['bulan' => $bulanSelected, 'tahun' => $tahunSelected]) }}" class="tombol hijau">Export Excel</a>
-            <a href="{{ route('laporan.pdf', ['bulan' => $bulanSelected, 'tahun' => $tahunSelected]) }}" class="tombol merah">Export PDF</a>
+            <a href="{{ route('laporan.excel', ['bulan' => $bulanSelected, 'tahun' => $tahunSelected]) }}" class="tombol hijau tombol-ekspor" aria-label="Export Excel" title="Export Excel">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
+                    <path d="M14 2v4h4"></path>
+                    <path d="M8 10.5h8v9H8z"></path>
+                    <path d="M12 10.5v9M8 15h8"></path>
+                </svg>
+            </a>
+            <a href="{{ route('laporan.pdf', ['bulan' => $bulanSelected, 'tahun' => $tahunSelected]) }}" class="tombol merah tombol-ekspor" aria-label="Export PDF" title="Export PDF">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
+                    <path d="M14 2v4h4"></path>
+                    <text x="12" y="17" text-anchor="middle" font-size="6.5" font-weight="700" fill="currentColor" stroke="none">PDF</text>
+                </svg>
+            </a>
         </div>
     </div>
 

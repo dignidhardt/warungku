@@ -3485,3 +3485,6 @@ html { scroll-behavior: smooth; }
     .filter-rentang .pemisah-preset { order: 5; flex: 1 1 100%; height: auto; flex-wrap: wrap; justify-content: center; row-gap: 6px; }
     .filter-rentang .pemisah-preset .garis-preset { display: none; }
 }
+/* Tombol ekspor ikon (Excel/PDF) di Laporan: persegi 40px, isi SVG saja. */
+.tombol-ekspor { width: 40px; height: 40px; padding: 0; flex: 0 0 auto; }
+.tombol-ekspor svg { width: 20px; height: 20px; display: block; }

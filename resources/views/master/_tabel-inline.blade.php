@@ -24,6 +24,8 @@
 --}}
 @php
     $pakaiPrive = $pakaiPrive ?? false;
+    $pakaiKode = $pakaiKode ?? false;
+    $pakaiProduk = $pakaiProduk ?? false;
 @endphp
 
 <div class="kartu">
@@ -46,11 +48,19 @@
         <table class="tabel tabel-inline" id="tabel-inline"
                data-simpan="{{ $ruteSimpan }}"
                data-ubah="{{ $ruteUbah }}"
-               data-hapus="{{ $ruteHapus }}">
+               data-hapus="{{ $ruteHapus }}"
+               data-pakai-kode="{{ $pakaiKode ? '1' : '0' }}"
+               data-pakai-produk="{{ $pakaiProduk ? '1' : '0' }}">
             <thead>
                 <tr>
                     <th class="kolom-no">No.</th>
                     <th>Nama</th>
+                    @if ($pakaiKode)
+                        <th class="kolom-kode">Kode Barang</th>
+                    @endif
+                    @if ($pakaiProduk)
+                        <th class="tengah kolom-produk">Produk</th>
+                    @endif
                     <th class="kolom-edit">Edit</th>
                     <th class="tengah kolom-hapus">Hapus</th>
                 </tr>
@@ -65,6 +75,16 @@
                                 <span class="lencana kuning">Prive</span>
                             @endif
                         </td>
+                        @if ($pakaiKode)
+                            <td class="kolom-kode">
+                                <input type="text" class="input-inline input-kode" value="{{ $item->kode_barang }}"
+                                       maxlength="3" placeholder="Otomatis" pattern="[A-Za-z0-9]{3}"
+                                       aria-label="Kode barang {{ $item->nama }}">
+                            </td>
+                        @endif
+                        @if ($pakaiProduk)
+                            <td class="tengah kolom-produk">{{ $item->produk_count ?? 0 }}</td>
+                        @endif
                         <td class="kolom-edit">
                             <input type="text" class="input-inline" value="{{ $item->nama }}"
                                    maxlength="50" aria-label="Ubah nama {{ $item->nama }}">
@@ -109,6 +129,8 @@
     const ruteSimpan = tabel.dataset.simpan;
     const ruteUbah = tabel.dataset.ubah;
     const ruteHapus = tabel.dataset.hapus;
+    const pakaiKode = tabel.dataset.pakaiKode === '1';
+    const pakaiProduk = tabel.dataset.pakaiProduk === '1';
     const maksPanjang = 50;
 
     let timerNotif = null;
@@ -146,6 +168,35 @@
 
         if (input) {
             input.focus();
+        }
+    }
+
+    /* Nilai yang dikirim untuk satu baris: nama + (opsional) kode barang. */
+    function ambilNilai(baris) {
+        const inputNama = baris.querySelector('.kolom-edit .input-inline')
+            || baris.querySelector('.kolom-nama .input-baru');
+        const data = { nama: inputNama ? inputNama.value.trim() : '' };
+
+        if (pakaiKode) {
+            const inputKode = baris.querySelector('.kolom-kode .input-kode');
+            data.kode_barang = inputKode ? inputKode.value.trim() : '';
+        }
+
+        return data;
+    }
+
+    /* Pasang isi kolom kode pada baris yang sudah tersimpan. */
+    function tulisSelBaris(baris, item) {
+        baris.querySelector('.teks-nama').textContent = item.nama;
+        const inputNama = baris.querySelector('.kolom-edit .input-inline');
+        if (inputNama) {
+            inputNama.value = item.nama;
+        }
+        if (pakaiKode) {
+            const inputKode = baris.querySelector('.kolom-kode .input-kode');
+            if (inputKode && item.kode_barang) {
+                inputKode.value = item.kode_barang;
+            }
         }
     }
 
@@ -196,7 +247,7 @@
        input ber-class `input-baru` sengaja dilewati. */
     isi.addEventListener('keydown', async function (e) {
         if (e.key !== 'Enter' || !e.target.classList.contains('input-inline')
-            || e.target.classList.contains('input-baru')) {
+            || e.target.closest('.baris-baru')) {
             return;
         }
 
@@ -211,9 +262,9 @@
         }
 
         const id = baris.dataset.id;
-        const nilai = e.target.value.trim();
+        const nilai = ambilNilai(baris);
 
-        if (nilai === '') {
+        if (nilai.nama === '') {
             pesan('Nama tidak boleh kosong.', true);
             return;
         }
@@ -221,9 +272,8 @@
         kunciBaris(baris);
 
         try {
-            const hasil = await kirim('PUT', ruteUbah.replace('__ID__', id), { nama: nilai });
-            baris.querySelector('.teks-nama').textContent = hasil.item.nama;
-            e.target.value = hasil.item.nama;
+            const hasil = await kirim('PUT', ruteUbah.replace('__ID__', id), nilai);
+            tulisSelBaris(baris, hasil.item);
 
             // Lencana "Prive" mengikuti nama: hilang saat diganti, muncul
             // saat nama baru adalah "Prive".
@@ -293,12 +343,23 @@
 
         const baris = document.createElement('tr');
         baris.className = 'baris-baru';
+
+        const selKode = pakaiKode
+            ? '<td class="kolom-kode">' +
+                '<input type="text" class="input-inline input-kode" maxlength="3" ' +
+                'placeholder="AAA" aria-label="Kode barang baru">' +
+              '</td>'
+            : '';
+        const selProduk = pakaiProduk ? '<td class="tengah kolom-produk">—</td>' : '';
+
         baris.innerHTML =
             '<td class="kolom-no">—</td>' +
             '<td class="kolom-nama">' +
                 '<input type="text" class="input-inline input-baru" maxlength="' + maksPanjang + '" ' +
                 'placeholder="Nama baru…" aria-label="Nama baru">' +
             '</td>' +
+            selKode +
+            selProduk +
             '<td class="kolom-edit"><span class="kecil redup">tekan Enter untuk menyimpan</span></td>' +
             '<td class="tengah kolom-hapus">' +
                 '<button type="button" class="tombol-minus batal-baru" aria-label="Batal" title="Batal">−</button>' +
@@ -309,15 +370,17 @@
     });
 
     isi.addEventListener('keydown', async function (e) {
-        if (e.key !== 'Enter' || !e.target.classList.contains('input-baru')) {
+        const barisBaru = e.target.closest('.baris-baru');
+
+        if (e.key !== 'Enter' || !barisBaru
+            || !(e.target.classList.contains('input-baru') || e.target.classList.contains('input-kode'))) {
             return;
         }
 
         e.preventDefault();
 
-        const input = e.target;
-        const baris = input.closest('tr');
-        const nilai = input.value.trim();
+        const baris = barisBaru;
+        const nilai = ambilNilai(baris);
 
         // Auto-repeat Enter di baris baru bisa membuat dua POST; selama
         // baris ini masih terkirim, Enter berikutnya diabaikan.
@@ -325,7 +388,7 @@
             return;
         }
 
-        if (nilai === '') {
+        if (nilai.nama === '') {
             pesan('Nama tidak boleh kosong.', true);
             return;
         }
@@ -333,17 +396,25 @@
         kunciBaris(baris);
 
         try {
-            const hasil = await kirim('POST', ruteSimpan, { nama: nilai });
+            const hasil = await kirim('POST', ruteSimpan, nilai);
 
             baris.dataset.id = hasil.item.id;
             baris.classList.remove('baris-baru');
+
+            const selKode = pakaiKode
+                ? '<td class="kolom-kode"><input type="text" class="input-inline input-kode" maxlength="3" placeholder="Otomatis" pattern="[A-Za-z0-9]{3}" aria-label="Kode barang"></td>'
+                : '';
+            const selProduk = pakaiProduk ? '<td class="tengah kolom-produk">0</td>' : '';
+
             baris.innerHTML =
                 '<td class="kolom-no">' + hasil.item.id + '</td>' +
                 '<td class="kolom-nama"><strong class="teks-nama"></strong></td>' +
+                selKode +
+                selProduk +
                 '<td class="kolom-edit"><input type="text" class="input-inline" maxlength="' + maksPanjang + '" aria-label="Ubah nama"></td>' +
                 '<td class="tengah kolom-hapus"><button type="button" class="tombol-minus" aria-label="Hapus" title="Hapus">−</button></td>';
 
-            baris.querySelector('.teks-nama').textContent = hasil.item.nama;
+            tulisSelBaris(baris, hasil.item);
             // Kategori pengeluaran menandai baris "Prive" dengan lencana;
             // baris baru yang baru tersimpan harus ikut menampilkannya.
             if (hasil.item.prive) {
@@ -352,8 +423,6 @@
                 lencana.textContent = 'Prive';
                 baris.querySelector('.kolom-nama').appendChild(lencana);
             }
-            const inputEdit = baris.querySelector('.input-inline');
-            inputEdit.value = hasil.item.nama;
             pesan(hasil.message);
         } catch (galat) {
             pesan(galat.message, true);

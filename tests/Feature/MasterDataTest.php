@@ -979,4 +979,46 @@ class MasterDataTest extends TestCase
             ['nama' => 'QRIS (Default)', 'tipe' => 'qris', 'aktif' => true, 'is_default' => true]
         );
     }
+
+    public function test_kategori_produk_memakai_tabel_inline_dengan_kode_barang(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('master.kategori'))
+            ->assertOk()
+            ->assertSee('tabel-inline', false)
+            ->assertSee('tambah-baris', false)
+            ->assertDontSee('Tambah Kategori');
+
+        $jawab = $this->actingAs($admin)
+            ->postJson(route('master.kategori.simpan'), ['nama' => 'Snack', 'kode_barang' => 'SNK'])
+            ->assertOk()
+            ->assertJsonPath('item.kode_barang', 'SNK');
+
+        $id = $jawab->json('item.id');
+
+        $this->actingAs($admin)
+            ->putJson(route('master.kategori.ubah', $id), ['nama' => 'Snack Ringan', 'kode_barang' => 'SNR'])
+            ->assertOk()
+            ->assertJsonPath('item.kode_barang', 'SNR');
+
+        $this->assertDatabaseHas('kategoris', [
+            'id' => $id,
+            'nama' => 'Snack Ringan',
+            'kode_barang' => 'SNR',
+        ]);
+    }
+
+    public function test_metode_bayar_memakai_tabel_vertikal(): void
+    {
+        $admin = $this->admin();
+        $this->buatMetodeDasar();
+
+        $this->actingAs($admin)
+            ->get(route('master.metode-bayar'))
+            ->assertOk()
+            ->assertSee('tabel-metode', false)
+            ->assertDontSee('grid-metode', false);
+    }
 }

@@ -157,21 +157,110 @@
         input.dispatchEvent(new Event('input', { bubbles: true }));
     };
 
+    /* Format bulat: "Rp.1.250.000" — hanya digit, prefix Rp. selalu ada,
+       tanpa desimal. String kosong tetap kosong. */
+    const formatBulat = function (nilai) {
+        const bersih = String(nilai == null ? '' : nilai).replace(/[^0-9]/g, '');
+
+        if (bersih === '') {
+            return '';
+        }
+
+        return 'Rp.' + bersih.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    };
+
+    /* Mode bulat (data-rupiah-bulat): input tampilan selalu "Rp." + titik
+       ribuan; angka polosnya dikirim lewat input tersembunyi bernama field
+       aslinya (data-rupiah-tujuan), jadi server tetap menerima integer. */
+    const pasangBulat = function (input) {
+        if (!input) {
+            return;
+        }
+
+        const nama = input.dataset.rupiahAsli || input.dataset.rupiahTujuan || '';
+        const target = nama === ''
+            ? null
+            : (input.form || document).querySelector('[data-rupiah-tujuan="' + nama + '"]');
+        let mentah = String(input.value == null ? '' : input.value).replace(/[^0-9]/g, '');
+
+        const simpan = function () {
+            if (target) {
+                target.value = mentah;
+            }
+        };
+
+        const tulis = function () {
+            input.value = formatBulat(mentah);
+            simpan();
+        };
+
+        input.addEventListener('input', function () {
+            // Kursor dipertahankan: hitung berapa digit di kiri kursor,
+            // lalu kembalikan ke posisi setelah digit ke-N pada teks baru.
+            const posisiLama = input.selectionStart || 0;
+            const digitKiri = input.value.slice(0, posisiLama).replace(/\D/g, '').length;
+
+            mentah = input.value.replace(/\D/g, '');
+            tulis();
+
+            if (document.activeElement !== input) {
+                return;
+            }
+
+            let posisiBaru = 0;
+            if (digitKiri > 0) {
+                let hitung = 0;
+                posisiBaru = input.value.length;
+                for (let i = 0; i < input.value.length; i++) {
+                    if (/\d/.test(input.value[i])) {
+                        hitung++;
+                        if (hitung === digitKiri) {
+                            posisiBaru = i + 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            input.setSelectionRange(posisiBaru, posisiBaru);
+        });
+
+        input.addEventListener('focus', function () {
+            input.select();
+        });
+
+        input.addEventListener('blur', function () {
+            tulis();
+        });
+
+        if (input.form) {
+            input.form.addEventListener('submit', simpan);
+        }
+
+        tulis();
+    };
+
     global.Rupiah = {
         format: format,
+        formatBulat: formatBulat,
         keAngka: keAngka,
         ribuanSaja: ribuanSaja,
         pasang: pasang,
+        pasangBulat: pasangBulat,
         pasangSemua: pasangSemua,
         setNilai: setNilai,
     };
 
     // Otomatis dipasang begitu DOM siap.
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () {
-            pasangSemua();
-        });
-    } else {
+    const pasangSemuaOtomatis = function () {
         pasangSemua();
+        document.querySelectorAll('[data-rupiah-bulat]').forEach(function (input) {
+            pasangBulat(input);
+        });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', pasangSemuaOtomatis);
+    } else {
+        pasangSemuaOtomatis();
     }
 })(window);

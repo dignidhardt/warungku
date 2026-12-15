@@ -6,37 +6,30 @@
     <div class="judul-halaman">
         <div>
             <h2>Riwayat Pembelian</h2>
-            <p>Pembelian ke pemasok pada periode ini. Pencatatan dilakukan di menu Inventaris.</p>
         </div>
 
         <a href="{{ route('stok.index') }}" class="tombol abu">Kembali ke Inventaris</a>
     </div>
 
     <div class="kartu">
-        <h3>Riwayat Pembelian — {{ \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y') }}</h3>
+        <h3>
+            Riwayat Pembelian
+            @if ($adaFilter)
+                — {{ \Illuminate\Support\Carbon::parse($tanggal)->translatedFormat('d M Y') }}
+            @endif
+        </h3>
 
-        <form action="{{ route('pembelian.index') }}" method="GET" class="baris-filter" style="margin-bottom:18px;">
-            <div class="bidang">
-                <label for="bulan">Bulan</label>
-                <select id="bulan" name="bulan">
-                    @foreach (range(1, 12) as $b)
-                        <option value="{{ $b }}" @selected($bulan === $b)>
-                            {{ \Illuminate\Support\Carbon::create(2000, $b, 1)->translatedFormat('F') }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="bidang">
-                <label for="tahun">Tahun</label>
-                <select id="tahun" name="tahun">
-                    @foreach ($daftarTahun as $t)
-                        <option value="{{ $t }}" @selected($tahun === (int) $t)>{{ $t }}</option>
-                    @endforeach
-                </select>
+        <form action="{{ route('pembelian.index') }}" method="GET" class="baris-filter kanan-atas" style="margin-bottom:18px;">
+            <div class="bidang bidang-tetap">
+                <label for="tanggal">Tanggal</label>
+                <input type="date" id="tanggal" name="tanggal" value="{{ $tanggal }}">
             </div>
 
             <button type="submit" class="tombol">Tampilkan</button>
+
+            @if ($adaFilter)
+                <a href="{{ route('pembelian.index') }}" class="tombol abu">Semua</a>
+            @endif
         </form>
 
         <div class="tabel-bungkus">
@@ -76,7 +69,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="kosong">Belum ada pembelian pada periode ini.</td>
+                            <td colspan="6" class="kosong">Belum ada pembelian{{ $adaFilter ? ' pada tanggal ini' : '' }}.</td>
                         </tr>
                     @endforelse
                 </tbody>

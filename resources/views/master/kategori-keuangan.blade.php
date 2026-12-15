@@ -6,8 +6,9 @@
     <div class="judul-halaman">
         <div>
             <h2>{{ $judul }}</h2>
-            <p>Opsi kategori untuk pencatatan {{ $pakaiPrive ? 'pengeluaran' : 'pemasukan' }}.</p>
         </div>
+
+        <a href="{{ route('master.data-warung') }}" class="tombol abu">Back</a>
     </div>
 
     <div class="kontainer-patokan">

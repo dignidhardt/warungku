@@ -6,7 +6,6 @@
     <div class="judul-halaman">
         <div>
             <h2>Selamat datang, {{ auth()->user()->name }}</h2>
-            <p>{{ now()->translatedFormat('l, d F Y') }} — ringkasan usaha warungku.</p>
         </div>
         @if (auth()->user()->isAdmin() || auth()->user()->role === \App\Models\User::ROLE_KASIR)
             <a href="{{ route('transaksi.index') }}" class="tombol hijau">Mulai Transaksi</a>

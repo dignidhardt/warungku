@@ -6,7 +6,6 @@
     <div class="judul-halaman">
         <div>
             <h2>Inventaris</h2>
-            <p>Diurutkan dari stok paling sedikit. {{ $produk->total() }} produk terdaftar.</p>
         </div>
 
         <div class="flex">
@@ -44,14 +43,14 @@
             </div>
         </div>
 
-        <form action="{{ route('stok.index') }}" method="GET" class="baris-filter" style="margin-bottom:18px;">
-            <div class="bidang cari">
+        <form action="{{ route('stok.index') }}" method="GET" class="baris-filter filter-produk" style="margin-bottom:18px;">
+            <div class="bidang bidang-cari">
                 <label for="cari">Cari produk</label>
                 <input type="text" id="cari" name="cari" value="{{ $keyword }}"
                        placeholder="Nama, barcode, atau kategori...">
             </div>
 
-            <div class="bidang">
+            <div class="bidang bidang-status">
                 <label for="status">Status stok</label>
                 <select id="status" name="status">
                     <option value="">Semua</option>
@@ -60,7 +59,11 @@
                 </select>
             </div>
 
-            <button type="submit" class="tombol">Cari</button>
+            <button type="submit" class="tombol-ikon" aria-label="Cari" title="Cari">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                    <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+            </button>
 
             @if ($keyword !== '' || $status)
                 <a href="{{ route('stok.index') }}" class="tombol abu">Reset</a>

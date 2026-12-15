@@ -1,4 +1,4 @@
-<div class="flex tanpa-cetak">
+<div class="flex tanpa-cetak aksi-cetak">
     <button type="button" class="tombol abu" onclick="window.print()">Cetak</button>
 </div>
 

@@ -34,12 +34,12 @@
         <strong>Prive bulan ini: {{ uang($labaRugi['prive']) }}</strong> —
         uang yang diambil pemilik untuk keperluan pribadi. Tidak dihitung biaya usaha, jadi tidak
         mengurangi laba di atas, tapi tetap mengurangi uang di laci.
-        <a href="{{ route('keuangan.index', ['tab' => 'buku-kas', 'bulan' => $bulan, 'tahun' => $tahun]) }}">Lihat di Buku Kas</a>.
+        <a href="{{ route('keuangan.index', ['tab' => 'buku-kas', 'periode' => $periode]) }}">Lihat di Buku Kas</a>.
     </div>
 @endif
 
 <div class="baris-statistik">
-    <div class="kartu mb-0" style="min-width: 320px;">
+    <div class="kartu mb-0 kartu-terbaru" style="min-width: 320px;">
         <div class="judul-panel">
             <h3>Pengeluaran Terbaru</h3>
             <div class="kecil">
@@ -65,7 +65,7 @@
         @endforelse
     </div>
 
-    <div class="kartu mb-0" style="min-width: 320px;">
+    <div class="kartu mb-0 kartu-terbaru" style="min-width: 320px;">
         <div class="judul-panel">
             <h3>Pembelian Terbaru</h3>
             <div class="kecil">

@@ -3438,3 +3438,92 @@ html { scroll-behavior: smooth; }
     align-items: flex-start;
   }
 }
+
+
+/* ---------- Koreksi UI laman usaha (15 Des 2026) ---------- */
+
+/* Tombol ikon persegi: isi hanya SVG; teksnya tetap ada di aria-label/title. */
+.tombol-ikon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-tombol);
+    background: var(--toska);
+    color: #fff;
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background .15s;
+}
+
+.tombol-ikon:hover { background: var(--toska-gelap); }
+
+.tombol-ikon svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+.tombol-ikon.kecil {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+}
+
+.tombol-ikon.kecil svg {
+    width: 15px;
+    height: 15px;
+}
+
+/* Baris form pencatatan: Kategori sempit, Keterangan memakai sisa ruang
+   (paling lebar), Tanggal & Jumlah lebar tetap. */
+.baris-filter .bidang-sempit { flex: 0 0 160px; width: 160px; }
+.baris-filter .bidang-lebar { flex: 1 1 320px; min-width: 240px; }
+.baris-filter .bidang-tetap { flex: 0 0 auto; }
+.baris-filter .bidang-jumlah { flex: 0 0 180px; width: 180px; }
+
+/* Filter rata kanan (Riwayat Pemasukan/Pengeluaran/Pembelian, Keuangan). */
+.baris-filter.kanan-atas { justify-content: flex-end; }
+
+/* Oval peran di tabel Anggota: satu lebar untuk Admin, Kasir, Gudang. */
+.lencana.peran {
+    min-width: 78px;
+    text-align: center;
+}
+
+/* Inventaris: Cari produk tidak merentang penuh, Status stok lebih lega. */
+.baris-filter.filter-produk .bidang-cari {
+    flex: 0 0 260px;
+    width: 260px;
+    min-width: 0;
+}
+
+.baris-filter.filter-produk .bidang-status { flex: 0 0 auto; }
+
+.baris-filter.filter-produk .bidang-status select {
+    width: 160px;
+    min-width: 160px;
+    padding: 0 14px;
+    font-size: 15px;
+}
+
+/* Jarak tombol Cetak ke container di bawahnya (Laba Rugi & Buku Kas). */
+.aksi-cetak { margin-bottom: 16px; }
+
+/* Ringkasan: jarak judul panel ke isi pertama (baris atau teks kosong). */
+.kartu-terbaru .judul-panel { margin-bottom: 10px; }
+.kartu-terbaru .judul-panel + .baris-data { padding-top: 0; }
+.kartu-terbaru .judul-panel + p.redup { margin: 10px 0 0; }
+
+/* Kategori Produk: kolom Kode Barang pada tabel inline. */
+.tabel-inline .kolom-kode { width: 110px; }
+.tabel-inline .kolom-kode .input-inline { text-transform: uppercase; }
+
+/* Metode Bayar: tabel vertikal (pengganti grid kartu). */
+.tabel-metode .toggle-form { margin: 0; justify-content: center; }
+.tabel-metode tr.nonaktif .metode-nama strong { color: var(--abu); }
+.tabel-metode .metode-nama { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tabel-metode .metode-aksi { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }

@@ -6,10 +6,12 @@
     <div class="judul-halaman">
         <div>
             <h2>Satuan Jual</h2>
-            <p>Satuan kemasan yang dipakai saat menjual barang (karung, dus, renceng). Boleh kosong kalau produk dijual per satuan dasar.</p>
         </div>
 
-        <a href="{{ route('master.satuan-beli') }}" class="tombol abu">Satuan Beli</a>
+        <div class="flex">
+            <a href="{{ route('master.data-warung') }}" class="tombol abu">Back</a>
+            <a href="{{ route('master.satuan-beli') }}" class="tombol abu">Satuan Beli</a>
+        </div>
     </div>
 
     <div class="kontainer-patokan">

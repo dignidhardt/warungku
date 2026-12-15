@@ -6,10 +6,12 @@
     <div class="judul-halaman">
         <div>
             <h2>Pemasok</h2>
-            <p>Daftar pemasok barang dagangan. Dipakai otomatis di form Pembelian.</p>
         </div>
 
-        <a href="{{ route('master.supplier.create') }}" class="tombol">+ Tambah Pemasok</a>
+        <div class="flex">
+            <a href="{{ route('master.data-warung') }}" class="tombol abu">Back</a>
+            <a href="{{ route('master.supplier.create') }}" class="tombol">+ Tambah Pemasok</a>
+        </div>
     </div>
 
     <div class="kontainer-patokan">

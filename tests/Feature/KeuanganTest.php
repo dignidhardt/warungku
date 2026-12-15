@@ -681,7 +681,7 @@ class KeuanganTest extends TestCase
             ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 2);
     }
 
-    public function test_pengeluaran_filter_bulan_masih_berjalan(): void
+    public function test_pengeluaran_filter_tanggal_harian(): void
     {
         $admin = $this->admin();
         $kategori = $this->buatKategoriPengeluaran('Listrik');
@@ -703,18 +703,17 @@ class KeuanganTest extends TestCase
             'user_id' => $admin->id,
         ]);
 
-        // Filter bulan/tahun dikirim -> hanya entri bulan itu.
+        // Filter satu tanggal dikirim -> hanya entri tanggal itu.
         $this->actingAs($admin)
             ->get(route('keuangan.pengeluaran', [
-                'bulan' => $bulanLalu->month,
-                'tahun' => $bulanLalu->year,
+                'tanggal' => $bulanLalu->copy()->startOfMonth()->toDateString(),
             ]))
             ->assertOk()
             ->assertViewHas('adaFilter', true)
             ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 1);
     }
 
-    public function test_pemasukan_default_menampilkan_semua_entri_dan_filter_bulan(): void
+    public function test_pemasukan_default_menampilkan_semua_entri_dan_filter_tanggal(): void
     {
         $admin = $this->admin();
         $kategori = $this->buatKategoriPemasukan('Titipan');
@@ -741,14 +740,46 @@ class KeuanganTest extends TestCase
             ->assertViewHas('adaFilter', false)
             ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 2);
 
-        // Filter bulan tetap tersedia.
+        // Filter satu tanggal: ambil tanggal entri kedua (bulan berbeda).
         $this->actingAs($admin)
             ->get(route('keuangan.pemasukan', [
-                'bulan' => now()->month,
-                'tahun' => now()->year,
+                'tanggal' => now()->startOfMonth()->toDateString(),
             ]))
             ->assertOk()
             ->assertViewHas('adaFilter', true)
             ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 1);
+    }
+
+    public function test_pemasukan_dan_pengeluaran_memakai_filter_satu_tanggal(): void
+    {
+        $admin = $this->admin();
+
+        foreach ([
+            route('keuangan.pemasukan') => 'Simpan Pemasukan',
+            route('keuangan.pengeluaran') => 'Simpan Pengeluaran',
+        ] as $url => $label) {
+            $this->actingAs($admin)->get($url)
+                ->assertOk()
+                ->assertSee('name="tanggal"', false)
+                ->assertDontSee('name="bulan"', false)
+                ->assertDontSee('name="tahun"', false)
+                ->assertDontSee('— Semua')
+                ->assertSee('data-rupiah-bulat', false)
+                ->assertSee('aria-label="'.$label.'"', false);
+        }
+
+        $tanggal = now()->toDateString();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan', ['tanggal' => $tanggal]))
+            ->assertOk()
+            ->assertViewHas('adaFilter', true)
+            ->assertSee('— '.now()->translatedFormat('d M Y'));
+
+        // Tanggal tidak valid tidak boleh membuat error; dianggap tanpa filter.
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan', ['tanggal' => '0000-13-45']))
+            ->assertOk()
+            ->assertViewHas('adaFilter', false);
     }
 }

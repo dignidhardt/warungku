@@ -56,14 +56,19 @@ class MasterDataController extends Controller
 
     public function kategori(Request $request)
     {
+        $cari = trim((string) $request->get('cari', ''));
+
         $daftar = Kategori::withCount('produk')
+            ->when($cari !== '', function ($query) use ($cari) {
+                $query->where('nama', 'like', '%'.$cari.'%');
+            })
             ->orderBy('nama')
             ->paginate(25)
             ->withQueryString();
 
         return view('master.kategori', [
             'daftar' => $daftar,
-            'cari' => trim((string) $request->get('cari', '')),
+            'cari' => $cari,
         ]);
     }
 
@@ -94,14 +99,14 @@ class MasterDataController extends Controller
             $kode = $this->kodeKategoriOtomatis($data['nama']);
         }
 
-        Kategori::create([
+        $kategori = Kategori::create([
             'nama' => huruf_awal_besar($data['nama']),
             'kode_barang' => $kode,
         ]);
 
-        return redirect()
-            ->route('master.kategori')
-            ->with('success', "Kategori '{$data['nama']}' berhasil ditambahkan.");
+        return $this->jawab($request, 'master.kategori', "Kategori '{$kategori->nama}' berhasil ditambahkan.", [
+            'item' => ['id' => $kategori->id, 'nama' => $kategori->nama, 'kode_barang' => $kategori->kode_barang],
+        ]);
     }
 
     public function ubahKategori(Request $request, Kategori $kategori)
@@ -133,12 +138,12 @@ class MasterDataController extends Controller
             'kode_barang' => $kode !== '' ? $kode : $kategori->kode_barang,
         ]);
 
-        return redirect()
-            ->route('master.kategori')
-            ->with('success', "Kategori '{$kategori->nama}' berhasil diperbarui.");
+        return $this->jawab($request, 'master.kategori', "Kategori '{$kategori->nama}' berhasil diperbarui.", [
+            'item' => ['id' => $kategori->id, 'nama' => $kategori->nama, 'kode_barang' => $kategori->kode_barang],
+        ]);
     }
 
-    public function hapusKategori(Kategori $kategori)
+    public function hapusKategori(Request $request, Kategori $kategori)
     {
         $nama = $kategori->nama;
         $jumlahProduk = $kategori->produk()->count();
@@ -152,9 +157,7 @@ class MasterDataController extends Controller
             ? " {$jumlahProduk} produk yang memakainya jadi tanpa kategori."
             : '';
 
-        return redirect()
-            ->route('master.kategori')
-            ->with('success', "Kategori '{$nama}' berhasil dihapus.{$catatan}");
+        return $this->jawab($request, 'master.kategori', "Kategori '{$nama}' berhasil dihapus.{$catatan}");
     }
 
     /* ---------------- Satuan Jual (satuan kemasan) ---------------- */

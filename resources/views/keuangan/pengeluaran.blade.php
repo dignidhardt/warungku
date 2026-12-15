@@ -6,12 +6,11 @@
     <div class="judul-halaman">
         <div>
             <h2>Pengeluaran</h2>
-            <p>Log biaya operasional dan prive pemilik. Bisa dicatat langsung dari laman ini.</p>
         </div>
     </div>
 
-    {{-- Form pencatatan pengeluaran (dipindah dari Inventaris). Lebarnya sama
-         dengan container tabel di bawah karena keduanya memakai `.kartu`. --}}
+    {{-- Form pencatatan pengeluaran (dipindah dari Inventaris). Pola sama
+         dengan Pemasukan: Keterangan paling lebar. --}}
     @if (auth()->user()->isAdmin() || auth()->user()->isGudang())
         <div class="kartu">
             <h3>Simpan Pengeluaran</h3>
@@ -20,10 +19,10 @@
                 @csrf
 
                 <div class="baris-filter">
-                    <div class="bidang cari">
+                    <div class="bidang bidang-sempit">
                         <label for="kategori_id">Kategori</label>
                         <select id="kategori_id" name="kategori_id" required>
-                            <option value="">— pilih kategori —</option>
+                            <option value="">— pilih —</option>
                             @foreach ($kategori as $k)
                                 <option value="{{ $k->id }}" @selected((int) old('kategori_id') === $k->id)>
                                     {{ $k->nama }}{{ $k->adalah_prive ? ' (Prive)' : '' }}
@@ -32,22 +31,29 @@
                         </select>
                     </div>
 
-                    <div class="bidang">
-                        <label for="tanggal-pengeluaran">Tanggal</label>
-                        <input type="date" id="tanggal-pengeluaran" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" required>
-                    </div>
-
-                    <div class="bidang">
-                        <label for="jumlah-pengeluaran">Jumlah (Rp)</label>
-                        <input type="number" id="jumlah-pengeluaran" name="jumlah" min="1" step="100" required>
-                    </div>
-
-                    <div class="bidang cari">
+                    <div class="bidang bidang-lebar">
                         <label for="keterangan-pengeluaran">Keterangan</label>
                         <input type="text" id="keterangan-pengeluaran" name="keterangan" placeholder="Opsional, mis. listrik bulan ini">
                     </div>
 
-                    <button type="submit" class="tombol">Simpan Pengeluaran</button>
+                    <div class="bidang bidang-tetap">
+                        <label for="tanggal-pengeluaran">Tanggal</label>
+                        <input type="date" id="tanggal-pengeluaran" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" required>
+                    </div>
+
+                    <div class="bidang bidang-jumlah">
+                        <label for="jumlah-pengeluaran">Jumlah (Rp)</label>
+                        <input type="text" id="jumlah-pengeluaran" inputmode="numeric" autocomplete="off"
+                               placeholder="Rp." data-rupiah-bulat data-rupiah-asli="jumlah"
+                               value="{{ old('jumlah') ? 'Rp.' . number_format((int) old('jumlah'), 0, ',', '.') : '' }}">
+                        <input type="hidden" name="jumlah" data-rupiah-tujuan="jumlah" value="{{ old('jumlah') }}">
+                    </div>
+
+                    <button type="submit" class="tombol-ikon" aria-label="Simpan Pengeluaran" title="Simpan Pengeluaran">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                                        <path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/>
+                                    </svg>
+                    </button>
                 </div>
             </form>
         </div>
@@ -57,31 +63,14 @@
         <h3>
             Riwayat Pengeluaran
             @if ($adaFilter)
-                — {{ \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y') }}
-            @else
-                — Semua
+                — {{ \Illuminate\Support\Carbon::parse($tanggal)->translatedFormat('d M Y') }}
             @endif
         </h3>
 
-        <form action="{{ route('keuangan.pengeluaran') }}" method="GET" class="baris-filter" style="margin-bottom:18px;">
-            <div class="bidang">
-                <label for="bulan">Bulan</label>
-                <select id="bulan" name="bulan">
-                    @foreach (range(1, 12) as $b)
-                        <option value="{{ $b }}" @selected($bulan === $b)>
-                            {{ \Illuminate\Support\Carbon::create(2000, $b, 1)->translatedFormat('F') }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="bidang">
-                <label for="tahun">Tahun</label>
-                <select id="tahun" name="tahun">
-                    @foreach ($daftarTahun as $t)
-                        <option value="{{ $t }}" @selected($tahun === (int) $t)>{{ $t }}</option>
-                    @endforeach
-                </select>
+        <form action="{{ route('keuangan.pengeluaran') }}" method="GET" class="baris-filter kanan-atas" style="margin-bottom:18px;">
+            <div class="bidang bidang-tetap">
+                <label for="tanggal">Tanggal</label>
+                <input type="date" id="tanggal" name="tanggal" value="{{ $tanggal }}">
             </div>
 
             <button type="submit" class="tombol">Tampilkan</button>

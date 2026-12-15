@@ -72,6 +72,19 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Koreksi UI laman usaha.** Pemasukan & Pengeluaran: urutan field
+  Kategori (sempit) → Keterangan (paling lebar) → Tanggal → Jumlah
+  (`Rp.` + titik ribuan, integer saja) → tombol ikon simpan; filter riwayat
+  jadi satu field Tanggal rata kanan; judul tanpa "— Semua" dan subjudul
+  dihapus. Riwayat Pembelian memakai filter Tanggal yang sama.
+  Anggota: tombol simpan ikon, oval peran seragam, subjudul dihapus.
+  Inventaris: tombol Cari ikon, field Cari lebih pendek, Status Stok lebih
+  lega, subjudul dihapus. Data Warung: tombol Back di laman master,
+  subjudul dihapus, Kategori Produk jadi tabel inline dengan kode barang,
+  tombol tambah seragam kotak Plus, Metode Bayar jadi tabel vertikal.
+  Keuangan: filter satu field Bulan (`input month`) di Ringkasan, Laba
+  Rugi, dan Buku Kas; jarak Cetak dan judul panel dirapikan. Beranda:
+  baris tanggal dihapus.
 - **Keuangan jadi log murni.** Laman Pemasukan dan Pengeluaran hanya
   menampilkan riwayat per bulan; form pencatatan pindah ke Inventaris.
   Rute POST lama dihapus, rute hapus log tetap.

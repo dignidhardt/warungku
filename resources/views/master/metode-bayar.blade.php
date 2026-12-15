@@ -6,96 +6,99 @@
     <div class="judul-halaman">
         <div>
             <h2>Metode Bayar</h2>
-            <p>Metode aktif tampil di laman Kasir. QRIS (Default) memakai gateway pembayaran.</p>
         </div>
 
-        <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
+        <div class="flex">
+            <a href="{{ route('master.data-warung') }}" class="tombol abu">Back</a>
+            <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
+        </div>
     </div>
 
     <div class="kontainer-patokan">
         <div class="kartu">
             <h3>Daftar Metode Bayar</h3>
 
-        @if ($daftar->isEmpty())
-            <p class="kosong">Belum ada metode bayar. Tambahkan dulu supaya kasir punya pilihan.</p>
-        @else
-            <div class="grid-metode">
-                @foreach ($daftar as $item)
-                    <div class="kartu-metode {{ $item->aktif ? '' : 'nonaktif' }}" data-kode="{{ $item->kode }}">
-                        <div class="kartu-metode-gambar">
-                            @if ($item->is_default)
-                                <span class="teks-qris">QRIS</span>
-                            @elseif ($item->tipe === 'tunai')
-                                <svg class="ikon-uang" viewBox="0 0 64 40" aria-hidden="true">
-                                    <rect x="1" y="1" width="62" height="38" rx="5" fill="#E6F6F3" stroke="#0D9D8D" stroke-width="2"/>
-                                    <rect x="9" y="9" width="46" height="22" rx="3" fill="#0D9D8D" opacity=".18"/>
-                                    <circle cx="32" cy="20" r="7" fill="none" stroke="#0B7E72" stroke-width="2"/>
-                                    <text x="32" y="24" text-anchor="middle" font-size="9" font-weight="700" fill="#0B7E72">Rp</text>
-                                </svg>
-                            @elseif ($item->gambar)
-                                <img src="{{ asset('storage/'.$item->gambar) }}" alt="Gambar {{ $item->nama }}">
-                            @else
-                                <span class="teks-qris">QRIS</span>
-                            @endif
-                        </div>
-
-                        <div class="kartu-metode-isi">
-                            <div class="kartu-metode-judul">
-                                <strong>{{ $item->nama }}</strong>
-                                @if ($item->is_default)
-                                    <span class="lencana biru">Default</span>
-                                @endif
-                            </div>
-                            <p class="kartu-metode-deskripsi">
-                                {{ $item->deskripsi ?: ($item->tipe === 'tunai' ? 'Pembayaran tunai di kasir.' : 'Pembayaran QRIS.') }}
-                            </p>
-
-                            @if (! $item->is_default)
-                                <div class="kartu-metode-aksi">
-                                    <form action="{{ route('master.metode-bayar.toggle', $item) }}" method="POST" class="toggle-form">
-                                        @csrf
-                                        <button type="submit" class="toggle-switch {{ $item->aktif ? 'hidup' : '' }}"
-                                                aria-pressed="{{ $item->aktif ? 'true' : 'false' }}"
-                                                aria-label="{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }} {{ $item->nama }}"
-                                                title="{{ $item->aktif ? 'Aktif — tampil di Kasir' : 'Nonaktif — hilang dari Kasir' }}">
-                                            <span class="toggle-knob"></span>
-                                        </button>
-                                        <span class="toggle-label">{{ $item->aktif ? 'Aktif' : 'Nonaktif' }}</span>
-                                    </form>
-
-                                    <div class="kartu-metode-tombol">
-                                        <button type="button" class="tombol kecil abu btn-edit-metode"
-                                                data-id="{{ $item->id }}"
-                                                data-nama="{{ $item->nama }}"
-                                                data-tipe="{{ $item->tipe }}"
-                                                data-deskripsi="{{ $item->deskripsi }}"
-                                                data-gambar="{{ $item->gambar ? asset('storage/'.$item->gambar) : '' }}"
-                                                data-ubah="{{ route('master.metode-bayar.ubah', $item) }}">
-                                            Edit
-                                        </button>
-
-                                        @if ($item->kode !== 'tunai')
-                                            <form action="{{ route('master.metode-bayar.hapus', $item) }}" method="POST"
-                                                  data-konfirmasi="Hapus metode {{ $item->nama }}? Transaksi lama tetap terbaca."
-                                                  onsubmit="return confirm(this.dataset.konfirmasi)">
+            @if ($daftar->isEmpty())
+                <p class="kosong">Belum ada metode bayar. Tambahkan dulu supaya kasir punya pilihan.</p>
+            @else
+                <div class="tabel-bungkus">
+                    <table class="tabel tabel-metode">
+                        <thead>
+                            <tr>
+                                <th>Nama</th>
+                                <th>Deskripsi</th>
+                                <th class="tengah">Status</th>
+                                <th class="kanan">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($daftar as $item)
+                                <tr data-kode="{{ $item->kode }}" class="{{ $item->aktif ? '' : 'nonaktif' }}">
+                                    <td>
+                                        <div class="metode-nama">
+                                            <strong>{{ $item->nama }}</strong>
+                                            @if ($item->is_default)
+                                                <span class="lencana biru">Default</span>
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td class="kecil">
+                                        {{ $item->deskripsi ?: ($item->tipe === 'tunai' ? 'Pembayaran tunai di kasir.' : 'Pembayaran QRIS.') }}
+                                    </td>
+                                    <td class="tengah">
+                                        @if ($item->is_default)
+                                            <span class="lencana hijau">Aktif</span>
+                                        @else
+                                            <form action="{{ route('master.metode-bayar.toggle', $item) }}" method="POST" class="toggle-form">
                                                 @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="tombol kecil merah">Hapus</button>
+                                                <button type="submit" class="toggle-switch {{ $item->aktif ? 'hidup' : '' }}"
+                                                        aria-pressed="{{ $item->aktif ? 'true' : 'false' }}"
+                                                        aria-label="{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }} {{ $item->nama }}"
+                                                        title="{{ $item->aktif ? 'Aktif — tampil di Kasir' : 'Nonaktif — hilang dari Kasir' }}">
+                                                    <span class="toggle-knob"></span>
+                                                </button>
+                                                <span class="toggle-label">{{ $item->aktif ? 'Aktif' : 'Nonaktif' }}</span>
                                             </form>
                                         @endif
-                                    </div>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                @endforeach
-            </div>
+                                    </td>
+                                    <td class="kanan">
+                                        @if (! $item->is_default)
+                                            <div class="metode-aksi">
+                                                <button type="button" class="tombol kecil abu btn-edit-metode"
+                                                        data-id="{{ $item->id }}"
+                                                        data-nama="{{ $item->nama }}"
+                                                        data-tipe="{{ $item->tipe }}"
+                                                        data-deskripsi="{{ $item->deskripsi }}"
+                                                        data-gambar="{{ $item->gambar ? asset('storage/'.$item->gambar) : '' }}"
+                                                        data-ubah="{{ route('master.metode-bayar.ubah', $item) }}">
+                                                    Edit
+                                                </button>
 
-            <div class="paginasi">
-                <span>Menampilkan {{ $daftar->firstItem() ?? 0 }}–{{ $daftar->lastItem() ?? 0 }} dari {{ $daftar->total() }} metode</span>
-                <div class="tautan">{{ $daftar->links('pagination::warungku') }}</div>
-            </div>
-        @endif
+                                                @if ($item->kode !== 'tunai')
+                                                    <form action="{{ route('master.metode-bayar.hapus', $item) }}" method="POST"
+                                                          data-konfirmasi="Hapus metode {{ $item->nama }}? Transaksi lama tetap terbaca."
+                                                          onsubmit="return confirm(this.dataset.konfirmasi)">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="tombol kecil merah">Hapus</button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <span class="kecil redup">—</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="paginasi">
+                    <span>Menampilkan {{ $daftar->firstItem() ?? 0 }}–{{ $daftar->lastItem() ?? 0 }} dari {{ $daftar->total() }} metode</span>
+                    <div class="tautan">{{ $daftar->links('pagination::warungku') }}</div>
+                </div>
+            @endif
         </div>
     </div>
 

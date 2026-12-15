@@ -6,7 +6,6 @@
     <div class="judul-halaman">
         <div>
             <h2>Data Warung</h2>
-            <p>Semua master data warung dalam satu tempat. Pilih salah satu untuk mengelola isinya.</p>
         </div>
     </div>
 

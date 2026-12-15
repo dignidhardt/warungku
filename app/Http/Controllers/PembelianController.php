@@ -25,19 +25,26 @@ class PembelianController extends Controller
 
     public function index(Request $request)
     {
-        $bulan = (int) $request->input('bulan', now()->month);
-        $tahun = (int) $request->input('tahun', now()->year);
-        [$mulai, $selesai] = $this->laporan->rentangBulan($bulan, $tahun);
+        // Filter satu tanggal (Y-m-d), sama seperti Riwayat Pemasukan dan
+        // Pengeluaran. Tanpa tanggal valid, tampilkan semua pembelian.
+        $tanggal = (string) $request->input('tanggal', '');
+        $aktif = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $cocok)
+            && checkdate((int) $cocok[2], (int) $cocok[3], (int) $cocok[1]);
+
+        $query = Pembelian::with('user');
+
+        if ($aktif) {
+            $query->whereDate('tanggal', $tanggal);
+        }
 
         return view('pembelian.index', [
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'pembelians' => Pembelian::with('user')
-                ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            'tanggal' => $aktif ? $tanggal : null,
+            'adaFilter' => $aktif,
+            'pembelians' => $query
                 ->latest('tanggal')
+                ->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
-            'daftarTahun' => $this->laporan->daftarTahun(),
         ]);
     }
 

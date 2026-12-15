@@ -3274,3 +3274,137 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 }
+
+/* ===== Footer landing + widget umpan balik + halaman privasi/syarat (2026-12-15) ===== */
+
+.kontainer-privasi,
+.kontainer-syarat {
+  margin: 24px auto;
+  padding: 0 24px;
+}
+
+.kontainer-privasi h2,
+.kontainer-syarat h2 {
+  font-size: 20px;
+  color: var(--teks);
+}
+
+.umpan-balik-halaman {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 20px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--garis);
+}
+
+.umpan-balik-tanya {
+  font-size: 14px;
+  color: var(--teks-lembut);
+}
+
+.umpan-balik-tombol {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--garis);
+  border-radius: var(--radius-tombol);
+  background: var(--putih);
+  color: var(--teks-lembut);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.umpan-balik-tombol:hover {
+  border-color: var(--toska);
+  color: var(--toska-gelap);
+}
+
+.umpan-balik-tombol:focus-visible {
+  outline: 2px solid var(--toska);
+  outline-offset: 2px;
+}
+
+.umpan-balik-terima {
+  font-size: 14px;
+  color: var(--toska-gelap);
+}
+
+.footer-landing {
+  background: var(--putih);
+  border-top: 1px solid var(--garis);
+  color: var(--teks);
+}
+
+.footer-landing-isi {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 20px 24px;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+  gap: 24px;
+}
+
+.footer-judul {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--abu);
+}
+
+.footer-kolom a {
+  display: block;
+  padding: 4px 0;
+  color: var(--teks-lembut);
+  text-decoration: none;
+}
+
+.footer-kolom a:hover {
+  color: var(--toska-gelap);
+}
+
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.footer-brand span {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.footer-brand p {
+  font-size: 13px;
+  color: var(--abu);
+}
+
+.footer-landing-bawah {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+  border-top: 1px solid var(--garis);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--abu);
+}
+
+@media (max-width: 720px) {
+  .footer-landing-isi {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-landing-bawah {
+    flex-direction: column;
+  }
+
+  .umpan-balik-halaman {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

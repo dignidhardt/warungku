@@ -287,6 +287,62 @@
 
     @yield('konten')
 
+@php
+    $halamanSekarang = '/'.ltrim(request()->path(), '/');
+    $sudahUmpanBalik = in_array($halamanSekarang, (array) session('umpan_balik_sudah', []), true)
+        || session('umpan_balik_terkirim') === $halamanSekarang;
+@endphp
+<section class="umpan-balik-halaman" aria-label="Umpan balik halaman">
+    <p class="umpan-balik-tanya">Bagaimana pengalamanmu dengan halaman ini?</p>
+    @unless($sudahUmpanBalik)
+        <form action="{{ url('/umpan-balik') }}" method="POST">
+            @csrf
+            <input type="hidden" name="halaman" value="{{ $halamanSekarang }}">
+            <button type="submit" name="suara" value="suka" class="umpan-balik-tombol" aria-label="Suka, halaman ini membantu">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+            </button>
+            <button type="submit" name="suara" value="tidak_suka" class="umpan-balik-tombol" aria-label="Tidak suka, halaman ini kurang membantu">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
+            </button>
+        </form>
+    @else
+        <p class="umpan-balik-terima">Terima kasih, masukannya sudah tercatat.</p>
+    @endunless
+</section>
+<footer class="footer-landing">
+    <div class="footer-landing-isi">
+        <div class="footer-kolom footer-brand">
+            <img src="{{ asset('img/warungku-mark.svg') }}" alt="" width="26" height="26">
+            <span>Warungku</span>
+            <p>Satu akun untuk semua Warungku.</p>
+        </div>
+        <nav class="footer-kolom" aria-label="Jelajahi">
+            <h2 class="footer-judul">Jelajahi</h2>
+            <a href="{{ url('/') }}">Home</a>
+            <a href="{{ route('warungku.index') }}">Warungku</a>
+            <a href="{{ url('/dokumentasi') }}">Dokumentasi</a>
+            <a href="{{ url('/download') }}">Download</a>
+        </nav>
+        <nav class="footer-kolom" aria-label="Akun">
+            <h2 class="footer-judul">Akun</h2>
+            <a href="{{ url('/daftar') }}">Daftar</a>
+            <a href="{{ url('/masuk') }}">Masuk</a>
+        </nav>
+        <div class="footer-kolom footer-kontak">
+            <h2 class="footer-judul">Kontak</h2>
+            <a href="mailto:mlrasyidnibros@gmail.com">mlrasyidnibros@gmail.com</a>
+            <a href="tel:+62-815-7322-8070">0815-7322-8070</a>
+        </div>
+    </div>
+    <div class="footer-landing-bawah">
+        <span>© {{ date('Y') }} Warungku</span>
+        <nav class="footer-legal" aria-label="Legal">
+            <a href="{{ url('/privasi') }}">Privasi</a>
+            <a href="{{ url('/syarat') }}">Syarat</a>
+        </nav>
+    </div>
+</footer>
+
     @if (auth('pengguna')->check())
         {{-- Dropdown Akun: klik tombol membuka/menutup, klik di luar menutup.
              Hanya dirender saat login (tidak ada tombol Akun bagi tamu).

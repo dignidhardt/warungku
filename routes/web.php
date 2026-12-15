@@ -25,6 +25,7 @@ use App\Http\Middleware\IsAdminOrGudang;
 use App\Http\Middleware\RedirectIfPengguna;
 use App\Http\Middleware\TanganiVerifikasiGoogle;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\UmpanBalikController;
 
 /*
 |--------------------------------------------------------------------------
@@ -61,6 +62,13 @@ Route::get('/dokumentasi', fn () => view('dokumentasi', ['aktif' => 'dokumentasi
 
 // Halaman placeholder publik; APK belum tersedia.
 Route::get('/download', fn () => view('download', ['aktif' => 'download']))->name('download');
+
+Route::get('/privasi', fn () => view('privasi', ['aktif' => 'privasi']))->name('privasi');
+Route::get('/syarat', fn () => view('syarat', ['aktif' => 'syarat']))->name('syarat');
+
+Route::post('/umpan-balik', [UmpanBalikController::class, 'simpan'])
+    ->middleware('throttle:20,1')
+    ->name('umpan-balik.simpan');
 
 // Jalur login staff lama DITUTUP sejak login terpadu: /login (GET+POST)
 // dialihkan ke laman masuk pengguna. Nama rute `login`/`login.attempt` tetap

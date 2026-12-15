@@ -129,4 +129,58 @@ class LandingTest extends TestCase
         $this->assertNotFalse($end);
         $this->assertSame(3, substr_count(mb_substr($content, $start, $end - $start), '<li>'));
     }
+
+    public function test_footer_tampil_di_beranda_dengan_kolom_dan_tautan(): void
+    {
+        $respons = $this->get('/');
+
+        $respons->assertOk();
+        $respons->assertSee('footer-landing', false);
+        $respons->assertSee('Jelajahi', false);
+        $respons->assertSee('Akun', false);
+        $respons->assertSee('Kontak', false);
+        $respons->assertSee('mailto:mlrasyidnibros@gmail.com', false);
+        $respons->assertSee('tel:+62-815-7322-8070', false);
+        $respons->assertSee('href="'.url('/privasi').'"', false);
+        $respons->assertSee('href="'.url('/syarat').'"', false);
+        $respons->assertSee('href="'.url('/daftar').'"', false);
+        $respons->assertSee('href="'.url('/download').'"', false);
+        $respons->assertSee('href="'.route('warungku.index').'"', false);
+    }
+
+    public function test_footer_tampil_di_dokumentasi_dan_download(): void
+    {
+        $dokumentasi = $this->get('/dokumentasi');
+        $dokumentasi->assertOk();
+        $dokumentasi->assertSee('footer-landing', false);
+
+        $download = $this->get('/download');
+        $download->assertOk();
+        $download->assertSee('footer-landing', false);
+    }
+
+    public function test_privasi_dan_syarat_tampil_untuk_tamu(): void
+    {
+        $privasi = $this->get('/privasi');
+        $privasi->assertOk();
+        $privasi->assertSee('Privasi', false);
+        $privasi->assertSee('kontainer-patokan', false);
+
+        $syarat = $this->get('/syarat');
+        $syarat->assertOk();
+        $syarat->assertSee('Syarat', false);
+        $syarat->assertSee('kontainer-patokan', false);
+    }
+
+    public function test_widget_umpan_balik_tampil_di_beranda(): void
+    {
+        $respons = $this->get('/');
+
+        $respons->assertOk();
+        $respons->assertSee('umpan-balik-halaman', false);
+        $respons->assertSee('Bagaimana pengalamanmu dengan halaman ini?', false);
+        $respons->assertSee('name="suara"', false);
+        $respons->assertSee('value="suka"', false);
+        $respons->assertSee('value="tidak_suka"', false);
+    }
 }

@@ -356,6 +356,7 @@ Route::middleware('auth')->group(function () {
     // ---------- Chatbot (semua peran) ----------
     // Asisten AI tanya-jawab data warung aktif via 9Router (tool-calling,
     // read-only). Tanpa IsAdmin: admin, kasir, dan gudang boleh memakai.
+    Route::get('/chatbot/riwayat', [ChatbotController::class, 'riwayat'])->name('chatbot.riwayat');
     Route::get('/chatbot', [ChatbotController::class, 'index'])->name('chatbot.index');
     Route::post('/chatbot/kirim', [ChatbotController::class, 'kirim'])->middleware('throttle:20,1')->name('chatbot.kirim');
     Route::delete('/chatbot/hapus', [ChatbotController::class, 'hapus'])->name('chatbot.hapus');

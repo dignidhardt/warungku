@@ -3503,7 +3503,8 @@ html { scroll-behavior: smooth; }
 }
 
 .transisi-garis {
-  flex: 0 0 calc(100% / 6 + 1px);
+  flex: 0 0 calc(100% / 6 + 2px);
+  margin-right: -2px;
   height: 100%;
   transform: translateY(-101%);
   will-change: transform;
@@ -3550,4 +3551,162 @@ html { scroll-behavior: smooth; }
 
 @media (prefers-reduced-motion: reduce) {
   .transisi-home { display: none !important; }
+}
+
+/* ---------- Chatbot gelembung melayang ---------- */
+.chatbot-gelembung {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--toska);
+  color: #fff;
+  border: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 950;
+}
+
+.chatbot-gelembung svg {
+  width: 26px;
+  height: 26px;
+}
+
+.chatbot-gelembung:hover { background: var(--toska-gelap); }
+
+.chatbot-gelembung:focus-visible {
+  outline: 3px solid var(--toska-gelap);
+  outline-offset: 2px;
+}
+
+.chatbot-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 92px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  height: 560px;
+  max-height: calc(100vh - 116px);
+  background: var(--putih);
+  border: 1px solid var(--garis);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 951;
+}
+
+.chatbot-kepala {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--garis);
+}
+
+.chatbot-tutup {
+  margin-left: auto;
+  background: none;
+  border: none;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--abu);
+  padding: 0 4px;
+}
+
+.chatbot-isi {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chatbot-isi .baris-gelembung { display: flex; }
+.chatbot-isi .baris-gelembung.kanan { justify-content: flex-end; }
+.chatbot-isi .baris-gelembung.kiri { justify-content: flex-start; }
+
+.chatbot-isi .gelembung {
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: var(--radius-tombol);
+  border: 1px solid var(--garis);
+}
+
+.chatbot-isi .gelembung-assistant { background: var(--latar); }
+.chatbot-isi .gelembung-user { background: var(--tint); border-color: var(--toska); }
+
+.chatbot-isi .gelembung-isi {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--teks);
+}
+
+.chatbot-isi .gelembung-waktu {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--abu);
+}
+
+.chatbot-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px 14px;
+  border-top: 1px solid var(--garis);
+}
+
+.chatbot-form textarea {
+  flex: 1;
+  resize: none;
+  min-height: 44px;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--garis-teguh);
+  border-radius: 10px;
+  background: var(--putih);
+  color: var(--teks);
+}
+
+.chatbot-form textarea:focus {
+  outline: 2px solid rgba(13, 157, 141, .25);
+  border-color: var(--toska);
+}
+
+.chatbot-hapus-wrap { padding: 0 14px 10px; }
+
+.chatbot-catatan {
+  padding: 0 14px 12px;
+  margin: 0;
+}
+
+.chatbot-galat { color: var(--merah-teks); }
+
+.chatbot-menunggu {
+  opacity: .75;
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .chatbot-gelembung {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .chatbot-panel {
+    left: 12px;
+    right: 12px;
+    bottom: 84px;
+    width: auto;
+    height: min(70vh, 560px);
+    max-height: calc(100vh - 104px);
+  }
 }

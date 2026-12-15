@@ -634,4 +634,92 @@ class ChatbotTest extends TestCase
         $this->assertFalse(str_contains($service, '127.0.0.1'));
         $this->assertStringContainsString("config('chatbot.api_key')", $service);
     }
+
+    // ---------- 13. Gelembung tampil di panel, menu sidebar dihapus ----------
+
+    public function test_gelembung_tampil_di_halaman_panel_dan_menu_sidebar_dihapus(): void
+    {
+        $s = $this->buatPenggunaWarung();
+
+        $this->actingAs($s['akun'], 'web')
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('chatbot-gelembung', false)
+            ->assertSee('chatbot-panel', false)
+            ->assertDontSee('href="'.route('chatbot.index').'"', false);
+    }
+
+    // ---------- 14. Gelembung tidak tampil di halaman chatbot ----------
+
+    public function test_gelembung_tidak_tampil_di_halaman_chatbot(): void
+    {
+        $s = $this->buatPenggunaWarung();
+
+        $this->actingAs($s['akun'], 'web')
+            ->get(route('chatbot.index'))
+            ->assertOk()
+            ->assertDontSee('chatbot-gelembung', false);
+    }
+
+    // ---------- 15. Kirim JSON ----------
+
+    public function test_kirim_json_menyimpan_dan_mengembalikan_dua_pesan(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $this->fakeJawabanFinal('Penjualan hari ini Rp12.000.');
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim'), ['pesan' => 'Berapa penjualan hari ini?'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonCount(2, 'pesans')
+            ->assertJsonPath('pesans.0.peran', 'user')
+            ->assertJsonPath('pesans.1.peran', 'assistant')
+            ->assertJsonPath('pesans.1.isi', 'Penjualan hari ini Rp12.000.');
+
+        $jumlah = ChatbotPesan::withoutGlobalScope('warung')
+            ->where('warung_id', $s['warung']->getKey())
+            ->where('pengguna_id', $s['pengguna']->getKey())
+            ->count();
+
+        $this->assertSame(2, $jumlah);
+    }
+
+    // ---------- 16. Kirim JSON pesan kosong ----------
+
+    public function test_kirim_json_pesan_kosong_422(): void
+    {
+        $s = $this->buatPenggunaWarung();
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim'), ['pesan' => '   '])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
+    }
+
+    // ---------- 17. Riwayat JSON dan hapus JSON ----------
+
+    public function test_riwayat_json_dan_hapus_json(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $this->pesanChatbot((int) $s['warung']->getKey(), (int) $s['pengguna']->getKey(), 'user', 'Halo riwayat');
+
+        $this->actingAs($s['akun'], 'web')
+            ->getJson(route('chatbot.riwayat'))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('pesans.0.isi', 'Halo riwayat');
+
+        $this->actingAs($s['akun'], 'web')
+            ->deleteJson(route('chatbot.hapus'))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $jumlah = ChatbotPesan::withoutGlobalScope('warung')
+            ->where('warung_id', $s['warung']->getKey())
+            ->where('pengguna_id', $s['pengguna']->getKey())
+            ->count();
+
+        $this->assertSame(0, $jumlah);
+    }
 }

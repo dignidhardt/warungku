@@ -20,6 +20,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
   gateway → pesan ramah tanpa balasan palsu. Config lewat
   `CHATBOT_BASE_URL`/`CHATBOT_API_KEY`/`CHATBOT_MODEL` (kunci hanya di server).
   Test `tests/Feature/ChatbotTest.php` (12 kasus).
+- **Chatbot Warungku kini gelembung melayang kanan-bawah** di semua halaman panel (kecuali `/chatbot`), membuka panel percakapan tanpa reload (AJAX `chatbot.riwayat`/`chatbot.kirim`/`chatbot.hapus` JSON), entri menu Chatbot di sidebar dihapus.
 - **Animasi transisi halaman Home**. Keluar dari Home kini ditutupi garis
   putih vertikal yang turun dari atas (6 kolom beruntun di bawah top-bar),
   dan masuk ke Home dari halaman publik lain ditutupi garis toska yang

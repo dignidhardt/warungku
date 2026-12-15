@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('judul', 'Beranda') — {{ config('warungku.nama_toko') }}</title>
-    @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
     @include('layouts._favicon')
     {{-- Helper format rupiah. Dimuat blocking (bukan defer) supaya
@@ -19,35 +18,6 @@
 <header class="navbar">
     <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Buka/tutup menu" aria-expanded="false"><img src="{{ asset('img/warungku-mark.svg') }}" alt="" width="28" height="28"></button>
     <h1>{{ config('warungku.nama_toko') }}</h1>
-
-    {{-- Toggle tema di samping judul. Satu tombol ikon: bulan sabit saat
-         tema gelap aktif, matahari saat terang. Keadaan awal dibaca CSS dari
-         <html data-tema> (sudah diset _tema sebelum render), jadi tidak ada
-         kedipan; klik menulis data-tema + localStorage (mekanisme eksisting). --}}
-    <button type="button"
-            class="tema-toggle"
-            id="tema-toggle"
-            aria-label="Ganti tema"
-            title="Ganti tema">
-        <svg class="ikon-bulan" width="20" height="20" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round"
-             stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-        </svg>
-        <svg class="ikon-matahari" width="20" height="20" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round"
-             stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="5"></circle>
-            <line x1="12" y1="1" x2="12" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="23"></line>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-            <line x1="1" y1="12" x2="3" y2="12"></line>
-            <line x1="21" y1="12" x2="23" y2="12"></line>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
-    </button>
 
     <div class="nav-kanan">
         @auth
@@ -72,7 +42,6 @@
 
         @if ($warungAktif !== null)
             <div class="warung-aktif" title="Warung aktif">
-                <span class="label">Warung</span>
                 <strong>{{ $warungAktif->nama }}</strong>
             </div>
         @else
@@ -243,35 +212,6 @@
     // dengan mode yang sedang aktif.
     window.addEventListener('resize', function () {
         setMenu(!layarKecil());
-    });
-})();
-</script>
-
-<script>
-/*
- * Toggle tema panel: satu tombol ikon (bulan/matahari) di samping judul.
- * Menulis `data-tema` di <html> + localStorage['warungku-tema'] — mekanisme
- * yang sama dengan laman Pengaturan. Ikon mengikuti tema aktif lewat CSS
- * (`.tema-toggle` menampilkan ikon yang cocok dengan :root[data-tema]).
- */
-(function () {
-    'use strict';
-
-    var tombol = document.getElementById('tema-toggle');
-
-    if (!tombol) {
-        return;
-    }
-
-    tombol.addEventListener('click', function () {
-        var sekarang = document.documentElement.dataset.tema === 'gelap' ? 'gelap' : 'terang';
-        var baru = sekarang === 'gelap' ? 'terang' : 'gelap';
-
-        document.documentElement.dataset.tema = baru;
-
-        try {
-            localStorage.setItem('warungku-tema', baru);
-        } catch (e) { /* localStorage bisa diblokir; abaikan diam-diam */ }
     });
 })();
 </script>

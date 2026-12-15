@@ -79,16 +79,17 @@ class LandingTest extends TestCase
 
     public function test_toggle_tema_ada_di_topbar_di_samping_lonceng(): void
     {
-        // S4: toggle tema (bulan/matahari) pindah ke top-bar landing, di grup
-        // kanan bersama lonceng. Tampil untuk tamu.
+        // Fitur tema sudah dihapus: grup kanan + lonceng + tombol menu mobile
+        // tetap ada, tetapi tidak ada tombol tema / ikon bulan-matahari.
         $respons = $this->get('/');
 
         $respons->assertOk();
-        $respons->assertSee('tema-toggle-landing', false);
         $respons->assertSee('kanan-landing', false);
         $respons->assertSee('lonceng-btn', false);
-        $respons->assertSee('ikon-matahari', false);
-        $respons->assertSee('ikon-bulan', false);
+        $respons->assertSee('menu-landing-toggle', false);
+        $respons->assertDontSee('tema-toggle-landing', false);
+        $respons->assertDontSee('ikon-matahari', false);
+        $respons->assertDontSee('ikon-bulan', false);
     }
 
     public function test_laman_dokumentasi_tampil_untuk_tamu(): void

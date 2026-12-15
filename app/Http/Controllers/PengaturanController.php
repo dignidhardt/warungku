@@ -14,9 +14,7 @@ use Illuminate\Validation\ValidationException;
  * Laman Pengaturan akun pengguna platform: info akun (nama, UID, telepon,
  * email) beserta indikator verifikasi dan aksi edit per baris.
  *
- * Toggle tema Gelap/Terang TIDAK lagi berada di laman ini: sejak S4 tombol
- * tema dipindah ke top-bar landing (layouts/landing.blade.php) dan berlaku
- * global. Controller ini murni mengurus data akun.
+ * Controller ini murni mengurus data akun.
  *
  * Semua aksi edit dijaga middleware EnsurePengguna pada rute, sehingga tamu
  * tidak bisa memanggilnya. `@csrf` + throttle ada di definisi rute.

@@ -304,43 +304,43 @@ class PengaturanTemaTest extends TestCase
         $respons->assertDontSee('akun-menu', false);
     }
 
-    // ---------- 4. Skrip tema dimuat di halaman publik ----------
+    // ---------- 4. Fitur tema dihapus: tidak ada skrip tema di halaman publik ----------
 
     public function test_skrip_tema_ada_di_root_dan_masuk(): void
     {
-        $this->get('/')->assertOk()->assertSee('warungku-tema', false);
-        $this->get('/masuk')->assertOk()->assertSee('warungku-tema', false);
+        $this->get('/')->assertOk()->assertDontSee('warungku-tema', false);
+        $this->get('/masuk')->assertOk()->assertDontSee('warungku-tema', false);
     }
 
     public function test_skrip_tema_ada_di_semua_laman_theme_lain(): void
     {
         // Tamu: laman daftar pengguna + laman masuk pengguna (pengganti /login).
-        $this->get('/daftar')->assertOk()->assertSee('warungku-tema', false);
-        $this->get('/masuk')->assertOk()->assertSee('warungku-tema', false);
+        $this->get('/daftar')->assertOk()->assertDontSee('warungku-tema', false);
+        $this->get('/masuk')->assertOk()->assertDontSee('warungku-tema', false);
 
         // Pengguna login: laman Pengaturan.
         $pengguna = $this->buatPengguna();
         $this->actingAs($pengguna, 'pengguna')
             ->get('/pengaturan')
             ->assertOk()
-            ->assertSee('warungku-tema', false);
+            ->assertDontSee('warungku-tema', false);
     }
 
-    // ---------- 4b. Toggle tema pindah ke top-bar landing ----------
+    // ---------- 4b. Toggle tema dihapus dari top-bar landing ----------
 
     public function test_toggle_tema_ada_di_topbar_landing_samping_lonceng(): void
     {
-        // Tamu maupun login: tombol tema tampil di top-bar, di dalam grup kanan
-        // bersama lonceng, dan menulis localStorage['warungku-tema'].
+        // Fitur tema sudah dihapus: grup kanan tetap ada bersama lonceng,
+        // tetapi tidak ada tombol tema / ikon bulan-matahari / skrip tema.
         $respons = $this->get('/');
 
         $respons->assertOk();
-        $respons->assertSee('tema-toggle-landing', false);
         $respons->assertSee('kanan-landing', false);
-        $respons->assertSee('warungku-tema', false);
-        // Ikon bulan & matahari ada (dipilih CSS berdasarkan data-tema).
-        $respons->assertSee('ikon-bulan', false);
-        $respons->assertSee('ikon-matahari', false);
+        $respons->assertSee('lonceng-btn', false);
+        $respons->assertDontSee('tema-toggle-landing', false);
+        $respons->assertDontSee('ikon-matahari', false);
+        $respons->assertDontSee('ikon-bulan', false);
+        $respons->assertDontSee('warungku-tema', false);
     }
 
     public function test_toggle_tema_tampil_juga_saat_pengguna_login(): void
@@ -350,7 +350,8 @@ class PengaturanTemaTest extends TestCase
         $this->actingAs($pengguna, 'pengguna')
             ->get('/')
             ->assertOk()
-            ->assertSee('tema-toggle-landing', false);
+            ->assertSee('kanan-landing')
+            ->assertDontSee('tema-toggle-landing', false);
     }
 
     // ---------- 5. Hero Home sejak a0c2402 — sapaan + CTA untuk pengguna login ----------

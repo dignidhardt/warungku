@@ -156,7 +156,7 @@ Route::post('/keluar', [PenggunaAuthController::class, 'keluar'])->name('penggun
 
 // ---------- Pengaturan akun pengguna (S3/S4) ----------
 // Laman info akun + aksi edit per baris (nama langsung, telepon via OTP,
-// email via Google). Toggle tema sudah pindah ke top-bar landing sejak S4.
+// email via Google).
 // Tamu diarahkan ke /masuk lewat EnsurePengguna (bukan middleware `auth`
 // bawaan yang menuju /login). Rute /warungku memakai middleware yang sama.
 Route::middleware(EnsurePengguna::class)->group(function () {

@@ -39,7 +39,7 @@
     --hijau: var(--toska-gelap);
 
     /* Turunan netral yang dulu ditulis sebagai hex langsung di komponen:
-       dibahas jadi variabel supaya tema gelap cukup menimpanya. */
+       dibahas jadi variabel. */
     --teks-lembut: #334155;   /* label & teks sekunder gelap */
     --label-tabel: #475569;   /* judul kolom tabel / teks redup pekat */
     --garis-teguh: #cbd5e1;   /* border input & panel sekunder */
@@ -49,32 +49,6 @@
     --radius: 16px;
     --radius-tombol: 12px;
     --bayang: 0 1px 2px rgba(0, 0, 0, .04);
-}
-
-/* Tema gelap: cukup menimpa variabel. Semua komponen yang memakai var()
-   ikut otomatis — tidak ada aturan per-komponen yang perlu digandakan. */
-:root[data-tema='gelap'] {
-    --toska: #14B8A6;
-    --toska-gelap: #2DD4BF;
-    --tint: rgba(13, 157, 141, .16);
-
-    --teks: #E5E7EB;
-    --abu: #94A3B8;
-    --garis: #334155;
-    --latar: #0F172A;
-    --putih: #1E293B;
-
-    --teks-lembut: #CBD5E1;
-    --label-tabel: #94A3B8;
-    --garis-teguh: #475569;
-    --latar-lembut: #1A2537;
-    --latar-lembut-2: #253247;
-
-    --merah: #F87171;
-    --merah-teks: #F87171;
-    --hijau: #2DD4BF;
-
-    --bayang: none;
 }
 
 * {
@@ -162,41 +136,6 @@ a:hover { text-decoration: underline; }
     background: rgba(255, 255, 255, .18);
 }
 
-/* Toggle tema di top-bar panel: satu tombol ikon di samping judul.
-   Ikon bulan tampil saat tema gelap, matahari saat terang — dipilih CSS
-   berdasarkan :root[data-tema] supaya tidak bergantung pada JS. */
-.tema-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: #fff;
-    cursor: pointer;
-    line-height: 1;
-}
-
-.tema-toggle:hover {
-    background: rgba(255, 255, 255, .18);
-}
-
-.tema-toggle .ikon-bulan,
-.tema-toggle .ikon-matahari {
-    display: none;
-}
-
-:root[data-tema='gelap'] .tema-toggle .ikon-bulan {
-    display: block;
-}
-
-:root:not([data-tema='gelap']) .tema-toggle .ikon-matahari {
-    display: block;
-}
-
 /* ---------- Kerangka ---------- */
 .kerangka {
     display: flex;
@@ -220,7 +159,7 @@ a:hover { text-decoration: underline; }
     border-right: 0;
 }
 
-/* Blok "Warung <nama>" di atas menu. Diberi margin bawah cukup besar supaya
+/* Nama warung aktif di atas menu. Diberi margin bawah cukup besar supaya
    tidak menempel ke menu pertama (Beranda) dan terbaca sebagai header
    tersendiri. */
 .warung-aktif {
@@ -229,17 +168,8 @@ a:hover { text-decoration: underline; }
     white-space: nowrap;
 }
 
-.warung-aktif .label {
-    display: block;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    color: var(--abu);
-}
-
 .warung-aktif strong {
     display: block;
-    margin-top: 2px;
     font-size: 15px;
     color: var(--teks);
 }
@@ -787,28 +717,6 @@ table.tabel tfoot td {
     .sidebar,
     .tanpa-cetak {
         display: none !important;
-    }
-
-    /* Cetak selalu terang: bila tema gelap aktif, variabel gelap ikut berlaku
-       dan teks #E5E7EB di atas putih tak terbaca. Reset variabelnya di sini
-       (bukan mengubah keputusan "print tetap terang"). */
-    :root[data-tema='gelap'] {
-        --teks: #111827;
-        --abu: #64748b;
-        --garis: #E2E8F0;
-        --latar: #fff;
-        --putih: #fff;
-        --latar-lembut: #f8fafc;
-        --latar-lembut-2: #f1f5f9;
-        --teks-lembut: #334155;
-        --label-tabel: #475569;
-        --garis-teguh: #cbd5e1;
-        --toska: #0D9D8D;
-        --toska-gelap: #0B7E72;
-        --tint: #E6F6F3;
-        --merah: #dc3545;
-        --merah-teks: #b91c1c;
-        --hijau: #0B7E72;
     }
 
     .isi { padding: 0; }
@@ -2150,8 +2058,7 @@ body.halaman-auth * { font-family: inherit; }
     font-weight: 700;
     letter-spacing: .3px;
     /* --toska-gelap = 4,71:1 di latar terang (AA untuk teks 18px).
-       --toska (#0D9D8D) hanya 3,21:1 dan gagal. Di tema gelap token ini
-       menjadi #2DD4BF (9,59:1). */
+       --toska (#0D9D8D) hanya 3,21:1 dan gagal. */
     color: var(--toska-gelap);
     text-decoration: none;
 }
@@ -2328,41 +2235,6 @@ body.halaman-auth * { font-family: inherit; }
     margin: 0 2px;
 }
 
-/* Toggle tema landing (bulan/matahari). Ukuran & bentuk sejajar lonceng;
-   ikon dipilih CSS dari :root[data-tema] supaya benar walau JS telat. */
-.tema-toggle-landing {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border: 1px solid var(--garis);
-    border-radius: var(--radius-tombol);
-    background: var(--putih);
-    color: var(--abu);
-    cursor: pointer;
-    transition: background .15s, color .15s;
-}
-
-.tema-toggle-landing:hover {
-    background: var(--tint);
-    color: var(--toska-gelap);
-}
-
-.tema-toggle-landing .ikon-bulan,
-.tema-toggle-landing .ikon-matahari {
-    display: none;
-}
-
-:root[data-tema='gelap'] .tema-toggle-landing .ikon-bulan {
-    display: block;
-}
-
-:root:not([data-tema='gelap']) .tema-toggle-landing .ikon-matahari {
-    display: block;
-}
-
 /* Lonceng di kanan + dropdown placeholder. */
 .lonceng-wrap {
     position: relative;
@@ -2504,9 +2376,8 @@ body.halaman-auth * { font-family: inherit; }
     font-size: 20px; line-height: 1; cursor: pointer;
 }
 
-/* Layar sempit (<=720px): top-bar jadi flex brand|tema|☰, menu tengah & isi
-   grup kanan (KECUALI toggle tema) disembunyikan, isi lengkap pindah ke
-   dropdown #menu-landing. */
+/* Layar sempit (<=720px): top-bar jadi flex brand|☰, menu tengah & grup
+   kanan disembunyikan, isi lengkap pindah ke dropdown #menu-landing. */
 @media (max-width: 720px) {
     .topbar-landing {
         display: flex;                 /* bukan grid 1fr auto 1fr */
@@ -2518,22 +2389,12 @@ body.halaman-auth * { font-family: inherit; }
     .brand-landing { justify-self: auto; }       /* netralkan justify-self grid */
     .topbar-landing .menu-tengah { display: none; }  /* markup tetap utk >=721px */
 
-    /* Isi grup kanan disembunyikan SATU PER SATU; .kanan-landing sendiri
-       TETAP TAMPIL karena memuat tombol tema (keputusan pemilik: tema tetap
-       tombol terpisah di bar). Menyembunyikan .kanan-landing secara utuh
-       akan ikut menyembunyikan tombol tema. */
-    .topbar-landing .kanan-landing .akun-wrap,
-    .topbar-landing .kanan-landing .tautan-kanan,
-    .topbar-landing .kanan-landing .pembatas-landing,
-    .topbar-landing .kanan-landing .surat-wrap,
-    .topbar-landing .kanan-landing .lonceng-wrap { display: none; }
+    /* Grup kanan disembunyikan utuh; isinya pindah ke dropdown #menu-landing.
+       Satu-satunya aksi kanan di bar adalah tombol ☰. */
+    .topbar-landing .kanan-landing { display: none; }
 
-    /* SATU-SATUNYA margin-left:auto di bar: .kanan-landing (grup kanan,
-       di mobile satu-satunya isi terlihat = tombol tema). Toggle ☰ TANPA
-       auto margin — dua margin:auto akan membagi ruang kosong dua dan tema
-       melayang di tengah bar; ☰ cukup mengikuti via gap:8px header. */
-    .kanan-landing { margin-left: auto; }
-    .menu-landing-toggle { display: inline-flex; }   /* aktif di mobile saja */
+    /* margin-left:auto pada ☰ mendorongnya ke kanan bar (brand di kiri). */
+    .menu-landing-toggle { display: inline-flex; margin-left: auto; }
     .menu-landing { display: block; }            /* hidden=false → tampil */
 
     /* Panel dropdown: absolute terhadap header (header sticky = containing
@@ -2604,9 +2465,8 @@ body.halaman-auth * { font-family: inherit; }
 
     input, select, textarea { font-size: 16px; }  /* cegah zoom keyboard iOS */
 
-    .tombol, .akun-item, .surat-btn, .lonceng-btn,
-    .tema-toggle-landing { min-height: 40px; }
-    .tema-toggle-landing, .surat-btn, .lonceng-btn { min-width: 40px; }
+    .tombol, .akun-item, .surat-btn, .lonceng-btn { min-height: 40px; }
+    .surat-btn, .lonceng-btn { min-width: 40px; }
 
     .kontainer-patokan, .kontainer-warungku,
     .kontainer-dokumentasi, .kontainer-pengaturan { padding-left: 14px; padding-right: 14px; }

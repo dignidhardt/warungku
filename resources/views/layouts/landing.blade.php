@@ -5,14 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('judul', config('warungku.nama_toko'))</title>
-    @include('layouts._tema')
     <link rel="stylesheet" href="{{ asset('css/warungku.css') }}">
     @include('layouts._favicon')
     @stack('gaya')
 </head>
 <body class="halaman-landing">
     {{-- Top-bar landing: brand di kiri, menu publik center-aligned,
-         aksi kanan (Akun / Daftar-Masuk, tema, surat, lonceng) di kanan.
+         aksi kanan (Akun / Daftar-Masuk, surat, lonceng) di kanan.
          Menu berada benar-benar di tengah bar lewat grid 1fr auto 1fr —
          kolom kiri/kanan sama lebar. --}}
     <header class="topbar-landing">
@@ -37,13 +36,8 @@
         </nav>
 
         {{-- Kanan top-bar: saat login diawali dropdown Akun (anak pertama),
-             lalu toggle tema, surat, lonceng. Saat tamu diawali tautan
-             Daftar | garis | Masuk sebelum toggle tema.
-             Toggle tema menulis `data-tema` di <html> dan
-             localStorage['warungku-tema'] (mekanisme sama dengan panel).
-             Ikon bulan/matahari berganti lewat CSS berdasarkan
-             :root[data-tema] — tidak bergantung pada JS saat load, jadi
-             tidak ada kedipan. Tampil untuk tamu maupun login. --}}
+             lalu surat, lonceng. Saat tamu diawali tautan
+             Daftar | garis | Masuk. --}}
         <div class="kanan-landing">
             @if (auth('pengguna')->check())
                 <div class="akun-wrap">
@@ -74,34 +68,8 @@
                    class="tautan-kanan {{ ($aktif ?? '') === 'masuk' ? 'aktif' : '' }}">Masuk</a>
             @endif
 
-            <button type="button"
-                    class="tema-toggle-landing"
-                    id="tema-toggle-landing"
-                    aria-label="Ganti tema"
-                    aria-pressed="false">
-                <svg class="ikon-bulan" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                     stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                </svg>
-                <svg class="ikon-matahari" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                     stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"></circle>
-                    <path d="M12 2v2"></path>
-                    <path d="M12 20v2"></path>
-                    <path d="M4.93 4.93l1.41 1.41"></path>
-                    <path d="M17.66 17.66l1.41 1.41"></path>
-                    <path d="M2 12h2"></path>
-                    <path d="M20 12h2"></path>
-                    <path d="M6.34 17.66l-1.41 1.41"></path>
-                    <path d="M19.07 4.93l-1.41 1.41"></path>
-                </svg>
-            </button>
-
             {{-- Tombol Surat: daftar undangan PENDING milik pengguna login.
-                 Sisipan DI ANTARA tema-toggle dan lonceng-wrap sesuai urutan
-                 DOM eksisting (tema dulu, lalu lonceng). Tamu tidak punya
+                 Tamu tidak punya
                  undangan, jadi panelnya kosong (composer mengirim koleksi
                  kosong). Badge angka = jumlah undangan menunggu. --}}
             <div class="surat-wrap">
@@ -191,8 +159,9 @@
             </div>
         </div>
 
-        {{-- Menu mobile (<=720px): satu dropdown untuk semua isi top bar
-             KECUALI toggle tema (tetap tombol terpisah di bar, keputusan pemilik).
+        {{-- Menu mobile (<=720px): satu dropdown untuk semua isi top bar.
+             Tombol ☰ adalah satu-satunya aksi kanan di mobile (grup kanan
+             disembunyikan via CSS, isinya pindah ke dropdown ini).
              Desktop >=721px: tombol & panel disembunyikan via CSS. --}}
         <button type="button"
                 class="menu-landing-toggle"
@@ -474,35 +443,6 @@
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') tutup();
             });
-        })();
-    </script>
-
-    {{-- Toggle tema di top-bar (samping lonceng): bulan saat gelap, matahari
-         saat terang. Menulis data-tema + localStorage['warungku-tema'] —
-         perilaku & kunci storage sama dengan panel/pengaturan lama. --}}
-    <script>
-        (function () {
-            var btn = document.getElementById('tema-toggle-landing');
-            if (!btn) return;
-
-            function temasSekarang() {
-                return document.documentElement.dataset.tema === 'gelap' ? 'gelap' : 'terang';
-            }
-
-            function sinkronAria() {
-                btn.setAttribute('aria-pressed', temasSekarang() === 'gelap' ? 'true' : 'false');
-            }
-
-            btn.addEventListener('click', function () {
-                var baru = temasSekarang() === 'gelap' ? 'terang' : 'gelap';
-                document.documentElement.dataset.tema = baru;
-                try {
-                    localStorage.setItem('warungku-tema', baru);
-                } catch (e) { /* localStorage bisa diblokir; abaikan */ }
-                sinkronAria();
-            });
-
-            sinkronAria();
         })();
     </script>
 

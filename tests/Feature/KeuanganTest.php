@@ -651,14 +651,15 @@ class KeuanganTest extends TestCase
         $this->actingAs($kasir)->get(route('keuangan.laba-rugi'))->assertRedirect(route('home'));
     }
 
-    /* ---------------- S4: default semua entri + filter bulan ---------------- */
+    /* ---------------- Riwayat: default rentang bulan berjalan ---------------- */
 
-    public function test_pengeluaran_default_menampilkan_semua_entri(): void
+    public function test_pengeluaran_default_rentang_bulan_berjalan(): void
     {
         $admin = $this->admin();
         $kategori = $this->buatKategoriPengeluaran('Listrik');
 
-        // Dua entri di bulan berbeda; tanpa filter keduanya harus tampil.
+        // Dua entri di bulan berbeda; default hanya menampilkan rentang
+        // bulan berjalan (awal s.d. akhir bulan).
         Pengeluaran::create([
             'kategori_id' => $kategori->id,
             'kategori' => 'Listrik',
@@ -677,8 +678,9 @@ class KeuanganTest extends TestCase
         $this->actingAs($admin)
             ->get(route('keuangan.pengeluaran'))
             ->assertOk()
-            ->assertViewHas('adaFilter', false)
-            ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 2);
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString())
+            ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 1);
     }
 
     public function test_pengeluaran_filter_tanggal_harian(): void
@@ -703,13 +705,16 @@ class KeuanganTest extends TestCase
             'user_id' => $admin->id,
         ]);
 
-        // Filter satu tanggal dikirim -> hanya entri tanggal itu.
+        // Filter satu tanggal dikirim (fallback lama) -> dari = sampai = tanggal.
+        $tanggalFilter = $bulanLalu->copy()->startOfMonth()->toDateString();
+
         $this->actingAs($admin)
             ->get(route('keuangan.pengeluaran', [
-                'tanggal' => $bulanLalu->copy()->startOfMonth()->toDateString(),
+                'tanggal' => $tanggalFilter,
             ]))
             ->assertOk()
-            ->assertViewHas('adaFilter', true)
+            ->assertViewHas('dariInput', $tanggalFilter)
+            ->assertViewHas('sampaiInput', $tanggalFilter)
             ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 1);
     }
 
@@ -733,21 +738,39 @@ class KeuanganTest extends TestCase
             'user_id' => $admin->id,
         ]);
 
-        // Default: semua entri.
+        // Default: hanya entri rentang bulan berjalan.
         $this->actingAs($admin)
             ->get(route('keuangan.pemasukan'))
             ->assertOk()
-            ->assertViewHas('adaFilter', false)
-            ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 2);
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString())
+            ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 1);
 
-        // Filter satu tanggal: ambil tanggal entri kedua (bulan berbeda).
+        // Filter satu tanggal (fallback lama): dari = sampai = tanggal itu.
         $this->actingAs($admin)
             ->get(route('keuangan.pemasukan', [
                 'tanggal' => now()->startOfMonth()->toDateString(),
             ]))
             ->assertOk()
-            ->assertViewHas('adaFilter', true)
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->startOfMonth()->toDateString())
             ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 1);
+
+        // Rentang lintas bulan menjangkau entri bulan lalu juga.
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan', [
+                'dari' => now()->subMonths(2)->startOfMonth()->toDateString(),
+                'sampai' => now()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertViewHas('pemasukans', fn ($daftar) => $daftar->total() === 2);
+
+        // Preset hari ini.
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan', ['rentang' => 'hari-ini']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
     }
 
     public function test_pemasukan_dan_pengeluaran_memakai_filter_satu_tanggal(): void
@@ -761,6 +784,12 @@ class KeuanganTest extends TestCase
             $this->actingAs($admin)->get($url)
                 ->assertOk()
                 ->assertSee('name="tanggal"', false)
+                ->assertSee('name="dari"', false)
+                ->assertSee('name="sampai"', false)
+                ->assertSee('name="rentang"', false)
+                ->assertSee('31 Hari')
+                ->assertSee('7 Hari')
+                ->assertSee('aria-label="Tampilkan"', false)
                 ->assertDontSee('name="bulan"', false)
                 ->assertDontSee('name="tahun"', false)
                 ->assertDontSee('— Semua')
@@ -773,14 +802,69 @@ class KeuanganTest extends TestCase
         $this->actingAs($admin)
             ->get(route('keuangan.pemasukan', ['tanggal' => $tanggal]))
             ->assertOk()
-            ->assertViewHas('adaFilter', true)
-            ->assertSee('— '.now()->translatedFormat('d M Y'));
+            ->assertViewHas('dariInput', $tanggal)
+            ->assertViewHas('sampaiInput', $tanggal)
+            ->assertSee('Riwayat Pemasukan — '.now()->translatedFormat('d M Y'));
 
-        // Tanggal tidak valid tidak boleh membuat error; dianggap tanpa filter.
+        // Tanggal tidak valid tidak boleh membuat error; jatuh ke default
+        // rentang bulan berjalan.
         $this->actingAs($admin)
             ->get(route('keuangan.pemasukan', ['tanggal' => '0000-13-45']))
             ->assertOk()
-            ->assertViewHas('adaFilter', false);
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString());
+    }
+
+    public function test_riwayat_pembelian_default_bulan_berjalan_dan_filter_rentang(): void
+    {
+        $admin = $this->admin();
+
+        Pembelian::create([
+            'nomor_pembelian' => 'PB-BULAN-INI',
+            'supplier' => 'Toko Bulan Ini',
+            'tanggal' => now()->startOfMonth()->toDateString(),
+            'total' => 5000,
+            'user_id' => $admin->id,
+        ]);
+        Pembelian::create([
+            'nomor_pembelian' => 'PB-BULAN-LALU',
+            'supplier' => 'Toko Bulan Lalu',
+            'tanggal' => now()->subMonths(2)->startOfMonth()->toDateString(),
+            'total' => 7000,
+            'user_id' => $admin->id,
+        ]);
+
+        // Default: hanya pembelian bulan berjalan.
+        $this->actingAs($admin)
+            ->get(route('pembelian.index'))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString())
+            ->assertViewHas('pembelians', fn ($daftar) => $daftar->total() === 1)
+            ->assertDontSee('Semua');
+
+        // Preset 7-hari: dari = today-7.
+        $this->actingAs($admin)
+            ->get(route('pembelian.index', ['rentang' => '7-hari']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->subDays(7)->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+
+        // Preset 31-hari: dari = today-31.
+        $this->actingAs($admin)
+            ->get(route('pembelian.index', ['rentang' => '31-hari']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->subDays(31)->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+
+        // Dari/sampai eksplisit melintasi bulan menjangkau keduanya.
+        $this->actingAs($admin)
+            ->get(route('pembelian.index', [
+                'dari' => now()->subMonths(2)->startOfMonth()->toDateString(),
+                'sampai' => now()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertViewHas('pembelians', fn ($daftar) => $daftar->total() === 2);
     }
 
     /* ---------------- Filter rentang tanggal Keuangan ---------------- */

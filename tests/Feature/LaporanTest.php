@@ -126,12 +126,111 @@ class LaporanTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        // ?bulan=99&tahun=1 tidak boleh membuat halaman error.
+        // ?bulan=99&tahun=1 tidak boleh membuat halaman error; keduanya
+        // diabaikan dan rentang jatuh ke awal–akhir bulan berjalan.
         $this->actingAs($admin)
             ->get(route('laporan.index', ['bulan' => 99, 'tahun' => 1]))
             ->assertOk()
-            ->assertViewHas('bulanSelected', (int) date('n'))
-            ->assertViewHas('tahunSelected', (int) date('Y'));
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString());
+    }
+
+    public function test_laporan_memfilter_dari_sampai(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $produk = Stok::create([
+            'barcode' => 'L-4',
+            'nama_produk' => 'Susu',
+            'kategori' => 'Minuman',
+            'harga_beli' => 2000,
+            'harga_jual' => 4000,
+            'stok' => 30,
+            'stok_minimal' => 2,
+        ]);
+
+        // Transaksi hari ini (tetap) dan transaksi bulan lalu (created_at di-set).
+        $hariIni = $this->jual($admin, $produk, 1);
+        $bulanLalu = $this->jual($admin, $produk, 2);
+        $bulanLaluTanggal = now()->subMonthNoOverflow()->startOfMonth()->toDateString();
+        Transaksi::whereKey($bulanLalu->id)->update([
+            'created_at' => now()->subMonthNoOverflow()->startOfMonth(),
+        ]);
+
+        // dari=sampai=hari ini: omzet hanya transaksi hari ini.
+        $this->actingAs($admin)
+            ->get(route('laporan.index', [
+                'dari' => now()->toDateString(),
+                'sampai' => now()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertViewHas('ringkasan', function (array $ringkasan) {
+                return $ringkasan['omzet'] === 4000
+                    && $ringkasan['jumlah_transaksi'] === 1;
+            });
+
+        // Preset bulan-ini: dari tgl 1 bulan berjalan s.d. hari ini.
+        $this->actingAs($admin)
+            ->get(route('laporan.index', ['rentang' => 'bulan-ini']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+
+        // Fallback bulan/tahun: rentang bulan lalu mencakup transaksinya.
+        $bulanLaluCarbon = now()->subMonthNoOverflow();
+
+        $this->actingAs($admin)
+            ->get(route('laporan.index', [
+                'bulan' => $bulanLaluCarbon->month,
+                'tahun' => $bulanLaluCarbon->year,
+            ]))
+            ->assertOk()
+            ->assertViewHas('dariInput', $bulanLaluTanggal)
+            ->assertViewHas('ringkasan', function (array $ringkasan) {
+                return $ringkasan['omzet'] === 8000
+                    && $ringkasan['jumlah_transaksi'] === 1;
+            });
+    }
+
+    public function test_export_excel_dan_pdf_mengikuti_rentang(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $produk = Stok::create([
+            'barcode' => 'L-5',
+            'nama_produk' => 'Roti',
+            'kategori' => 'Makanan',
+            'harga_beli' => 1500,
+            'harga_jual' => 3000,
+            'stok' => 10,
+            'stok_minimal' => 1,
+        ]);
+
+        $this->jual($admin, $produk, 1);
+
+        $rentang = ['dari' => '2026-12-01', 'sampai' => '2026-12-10'];
+
+        $excel = $this->actingAs($admin)->get(route('laporan.excel', $rentang));
+
+        $excel->assertOk();
+        $this->assertStringContainsString(
+            'spreadsheetml',
+            (string) $excel->headers->get('content-type')
+        );
+        $this->assertStringContainsString(
+            'laporan-2026-12-01_2026-12-10.xlsx',
+            (string) $excel->headers->get('Content-Disposition')
+        );
+
+        $pdf = $this->actingAs($admin)->get(route('laporan.pdf', $rentang));
+
+        $pdf->assertOk();
+        $this->assertStringContainsString(
+            'application/pdf',
+            (string) $pdf->headers->get('content-type')
+        );
+        $this->assertStringContainsString(
+            'laporan-2026-12-01_2026-12-10.pdf',
+            (string) $pdf->headers->get('Content-Disposition')
+        );
     }
 
     /**

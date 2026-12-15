@@ -10,6 +10,7 @@ use App\Models\Pengeluaran;
 use App\Models\Transaksi;
 use App\Services\LaporanService;
 use App\Services\TutupBukuService;
+use App\Support\RentangTanggal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -28,47 +29,11 @@ class KeuanganController extends Controller
      */
     public function index(Request $request)
     {
-        // Rentang tanggal dari field Dari/Sampai (YYYY-MM-DD). Keduanya
-        // harus valid; bila tidak, fallback ke periode bulanan lama
-        // (`periode` YYYY-MM, untuk tautan lama), lalu ke bulan berjalan.
-        // Rentang tidak boleh setengah-setengah: satu kosong/tidak valid
-        // berarti keduanya diambil dari sumber berikutnya.
-        $dariInput = trim((string) $request->query('dari', ''));
-        $sampaiInput = trim((string) $request->query('sampai', ''));
-
-        $dariValid = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dariInput, $cocokDari)
-            && checkdate((int) $cocokDari[2], (int) $cocokDari[3], (int) $cocokDari[1]);
-        $sampaiValid = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $sampaiInput, $cocokSampai)
-            && checkdate((int) $cocokSampai[2], (int) $cocokSampai[3], (int) $cocokSampai[1]);
-
-        $rentang = trim((string) $request->query('rentang', ''));
-        $presetRentang = [
-            '31-hari' => [Carbon::today()->subDays(31), Carbon::today()],
-            'hari-ini' => [Carbon::today(), Carbon::today()],
-            'bulan-ini' => [Carbon::today()->startOfMonth(), Carbon::today()],
-            'minggu-ini' => [Carbon::today()->startOfWeek(Carbon::MONDAY), Carbon::today()],
-            '7-hari' => [Carbon::today()->subDays(7), Carbon::today()],
-        ];
-
-        if (isset($presetRentang[$rentang])) {
-            [$dari, $sampai] = $presetRentang[$rentang];
-            $sampai = $sampai->copy()->endOfDay();
-        } elseif ($dariValid && $sampaiValid) {
-            $dari = Carbon::createFromFormat('Y-m-d', $dariInput)->startOfDay();
-            $sampai = Carbon::createFromFormat('Y-m-d', $sampaiInput)->startOfDay();
-
-            if ($dari->gt($sampai)) {
-                [$dari, $sampai] = [$sampai, $dari];
-            }
-
-            $sampai = $sampai->copy()->endOfDay();
-        } elseif (preg_match('/^(\d{4})-(\d{2})$/', trim((string) $request->query('periode', '')), $cocokPeriode)
-            && (int) $cocokPeriode[2] >= 1 && (int) $cocokPeriode[2] <= 12) {
-            [$dari, $sampai] = $this->laporan->rentangBulan((int) $cocokPeriode[2], (int) $cocokPeriode[1]);
-        } else {
-            $dari = now()->startOfMonth()->startOfDay();
-            $sampai = now()->endOfMonth()->endOfDay();
-        }
+        $rentang = RentangTanggal::putuskan($request);
+        $dari = $rentang['dari'];
+        $sampai = $rentang['sampai'];
+        $dariInput = $rentang['dariInput'];
+        $sampaiInput = $rentang['sampaiInput'];
 
         $tab = in_array($request->input('tab'), ['ringkasan', 'laba-rugi', 'buku-kas'], true)
             ? $request->input('tab')
@@ -102,8 +67,8 @@ class KeuanganController extends Controller
             'daftarTahun' => $this->laporan->daftarTahun(),
             'dari' => $dari,
             'sampai' => $sampai,
-            'dariInput' => $dari->toDateString(),
-            'sampaiInput' => $sampai->toDateString(),
+            'dariInput' => $dariInput,
+            'sampaiInput' => $sampaiInput,
         ]);
     }
 
@@ -126,22 +91,22 @@ class KeuanganController extends Controller
 
     /**
      * Log pengeluaran. Pencatatan dilakukan dari laman ini sendiri; tabel
-     * default menampilkan SEMUA entri, dan filter bulan hanya aktif kalau
-     * pengguna benar-benar memilihnya (query param `bulan`/`tahun`).
+     * default menampilkan rentang bulan berjalan, sama seperti laman
+     * Keuangan (preset dan field Dari/Sampai di partial filter-rentang).
      */
     public function pengeluaran(Request $request)
     {
-        $filter = $this->filterTanggal($request);
+        $rentang = RentangTanggal::putuskan($request);
 
         return view('keuangan.pengeluaran', [
-            'tanggal' => $filter['tanggal'],
-            'adaFilter' => $filter['aktif'],
-            'pengeluarans' => $this->daftarPeriode(Pengeluaran::with('kategoriPengeluaran'), $filter)
+            'dariInput' => $rentang['dariInput'],
+            'sampaiInput' => $rentang['sampaiInput'],
+            'pengeluarans' => Pengeluaran::with('kategoriPengeluaran')
+                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
                 ->latest('tanggal')
                 ->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
-            'daftarTahun' => $this->laporan->daftarTahun(),
             'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
         ]);
     }
@@ -156,21 +121,22 @@ class KeuanganController extends Controller
     /**
      * Pemasukan hanya mencatat uang masuk di luar penjualan. Sengaja tidak
      * diintegrasikan ke laba rugi/buku kas pada tahap ini. Sama seperti
-     * pengeluaran: default semua entri, filter bulan opsional.
+     * pengeluaran: default rentang bulan berjalan, filter Dari/Sampai
+     * lewat partial filter-rentang.
      */
     public function pemasukan(Request $request)
     {
-        $filter = $this->filterTanggal($request);
+        $rentang = RentangTanggal::putuskan($request);
 
         return view('keuangan.pemasukan', [
-            'tanggal' => $filter['tanggal'],
-            'adaFilter' => $filter['aktif'],
-            'pemasukans' => $this->daftarPeriode(Pemasukan::query(), $filter)
+            'dariInput' => $rentang['dariInput'],
+            'sampaiInput' => $rentang['sampaiInput'],
+            'pemasukans' => Pemasukan::query()
+                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
                 ->latest('tanggal')
                 ->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
-            'daftarTahun' => $this->laporan->daftarTahun(),
             'kategori' => KategoriPemasukan::orderBy('nama')->get(),
         ]);
     }
@@ -180,42 +146,6 @@ class KeuanganController extends Controller
         $pemasukan->delete();
 
         return back()->with('success', 'Pemasukan dihapus.');
-    }
-
-    /**
-     * Tanggal dari query param `tanggal` (format Y-m-d). Filter hanya
-     * dianggap aktif bila nilainya tanggal yang valid; tanpa itu, tabel
-     * menampilkan semua entri.
-     *
-     * @return array{tanggal: ?string, aktif: bool}
-     */
-    private function filterTanggal(Request $request): array
-    {
-        $tanggal = (string) $request->input('tanggal', '');
-
-        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $cocok)
-            || ! checkdate((int) $cocok[2], (int) $cocok[3], (int) $cocok[1])) {
-            return ['tanggal' => null, 'aktif' => false];
-        }
-
-        return ['tanggal' => $tanggal, 'aktif' => true];
-    }
-
-    /**
-     * Terapkan filter tanggal ke query bila aktif; kalau tidak, kembalikan
-     * query apa adanya (semua entri).
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder<*>  $query
-     * @param  array{tanggal: ?string, aktif: bool}  $filter
-     * @return \Illuminate\Database\Eloquent\Builder<*>
-     */
-    private function daftarPeriode($query, array $filter)
-    {
-        if (! $filter['aktif']) {
-            return $query;
-        }
-
-        return $query->whereDate('tanggal', $filter['tanggal']);
     }
 
     /**

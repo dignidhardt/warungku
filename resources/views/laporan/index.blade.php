@@ -3,6 +3,12 @@
 @section('judul', 'Laporan')
 
 @section('konten')
+    @php
+        $labelDari = \Illuminate\Support\Carbon::parse($dariInput)->translatedFormat('d M Y');
+        $labelSampai = \Illuminate\Support\Carbon::parse($sampaiInput)->translatedFormat('d M Y');
+        $labelRentang = $dariInput === $sampaiInput ? $labelDari : $labelDari.' – '.$labelSampai;
+    @endphp
+
     <div class="judul-halaman">
         <div>
             <h2>Laporan Penjualan</h2>
@@ -10,7 +16,7 @@
         </div>
 
         <div class="flex">
-            <a href="{{ route('laporan.excel', ['bulan' => $bulanSelected, 'tahun' => $tahunSelected]) }}" class="tombol hijau tombol-ekspor" aria-label="Export Excel" title="Export Excel">
+            <a href="{{ route('laporan.excel', ['dari' => $dariInput, 'sampai' => $sampaiInput]) }}" class="tombol hijau tombol-ekspor" aria-label="Export Excel" title="Export Excel">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
                     <path d="M14 2v4h4"></path>
@@ -18,7 +24,7 @@
                     <path d="M12 10.5v9M8 15h8"></path>
                 </svg>
             </a>
-            <a href="{{ route('laporan.pdf', ['bulan' => $bulanSelected, 'tahun' => $tahunSelected]) }}" class="tombol merah tombol-ekspor" aria-label="Export PDF" title="Export PDF">
+            <a href="{{ route('laporan.pdf', ['dari' => $dariInput, 'sampai' => $sampaiInput]) }}" class="tombol merah tombol-ekspor" aria-label="Export PDF" title="Export PDF">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
                     <path d="M14 2v4h4"></path>
@@ -29,32 +35,16 @@
     </div>
 
     <div class="kartu">
-        <form action="{{ route('laporan.index') }}" method="GET" class="baris-filter">
-            <div class="bidang">
-                <label for="bulan">Bulan</label>
-                <select id="bulan" name="bulan">
-                    @foreach ($namaBulan as $angka => $nama)
-                        <option value="{{ $angka }}" @selected((int) $bulanSelected === $angka)>{{ $nama }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="bidang">
-                <label for="tahun">Tahun</label>
-                <select id="tahun" name="tahun">
-                    @foreach ($daftarTahun as $tahun)
-                        <option value="{{ $tahun }}" @selected((int) $tahunSelected === (int) $tahun)>{{ $tahun }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <button type="submit" class="tombol">Tampilkan</button>
-        </form>
+        @include('partials.filter-rentang', [
+            'action' => route('laporan.index'),
+            'dariInput' => $dariInput,
+            'sampaiInput' => $sampaiInput,
+        ])
     </div>
 
     <div class="baris-statistik">
         <div class="statistik hijau">
-            <div class="label">Omzet {{ $namaBulan[(int) $bulanSelected] }} {{ $tahunSelected }}</div>
+            <div class="label">Omzet {{ $labelRentang }}</div>
             <div class="nilai">{{ uang($ringkasan['omzet']) }}</div>
         </div>
         <div class="statistik kuning">

@@ -7,6 +7,7 @@ use App\Models\Stok;
 use App\Rules\MilikWarungRule;
 use App\Services\LaporanService;
 use App\Services\PembelianService;
+use App\Support\RentangTanggal;
 use Illuminate\Http\Request;
 use RuntimeException;
 
@@ -25,22 +26,15 @@ class PembelianController extends Controller
 
     public function index(Request $request)
     {
-        // Filter satu tanggal (Y-m-d), sama seperti Riwayat Pemasukan dan
-        // Pengeluaran. Tanpa tanggal valid, tampilkan semua pembelian.
-        $tanggal = (string) $request->input('tanggal', '');
-        $aktif = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $cocok)
-            && checkdate((int) $cocok[2], (int) $cocok[3], (int) $cocok[1]);
-
-        $query = Pembelian::with('user');
-
-        if ($aktif) {
-            $query->whereDate('tanggal', $tanggal);
-        }
+        // Filter rentang tanggal sama seperti laman Keuangan: default
+        // bulan berjalan, plus preset dan field Dari/Sampai.
+        $rentang = RentangTanggal::putuskan($request);
 
         return view('pembelian.index', [
-            'tanggal' => $aktif ? $tanggal : null,
-            'adaFilter' => $aktif,
-            'pembelians' => $query
+            'dariInput' => $rentang['dariInput'],
+            'sampaiInput' => $rentang['sampaiInput'],
+            'pembelians' => Pembelian::with('user')
+                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
                 ->latest('tanggal')
                 ->latest('id')
                 ->paginate(25)

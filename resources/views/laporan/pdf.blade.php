@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan {{ $bulan }} {{ $tahun }} — {{ $namaToko }}</title>
+    <title>Laporan Penjualan — {{ $dariLabel }} – {{ $sampaiLabel }} — {{ $namaToko }}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -47,7 +47,7 @@
 <body>
 
 <h1>{{ $namaToko }}</h1>
-<div class="sub">Laporan Penjualan — {{ $bulan }} {{ $tahun }}</div>
+<div class="sub">Laporan Penjualan — {{ $dariLabel }} – {{ $sampaiLabel }}</div>
 
 <table class="ringkasan">
     <tr>

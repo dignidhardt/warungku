@@ -3,6 +3,12 @@
 @section('judul', 'Pemasukan')
 
 @section('konten')
+    @php
+        $labelDari = \Illuminate\Support\Carbon::parse($dariInput)->translatedFormat('d M Y');
+        $labelSampai = \Illuminate\Support\Carbon::parse($sampaiInput)->translatedFormat('d M Y');
+        $labelRentang = $dariInput === $sampaiInput ? $labelDari : $labelDari.' – '.$labelSampai;
+    @endphp
+
     <div class="judul-halaman">
         <div>
             <h2>Pemasukan</h2>
@@ -61,25 +67,15 @@
     @endif
 
     <div class="kartu">
-        <h3>
-            Riwayat Pemasukan
-            @if ($adaFilter)
-                — {{ \Illuminate\Support\Carbon::parse($tanggal)->translatedFormat('d M Y') }}
-            @endif
-        </h3>
+        <h3>Riwayat Pemasukan — {{ $labelRentang }}</h3>
 
-        <form action="{{ route('keuangan.pemasukan') }}" method="GET" class="baris-filter kanan-atas" style="margin-bottom:18px;">
-            <div class="bidang bidang-tetap">
-                <label for="tanggal">Tanggal</label>
-                @include('partials.input-tanggal', ['id' => 'tanggal', 'name' => 'tanggal', 'value' => $tanggal])
-            </div>
-
-            <button type="submit" class="tombol">Tampilkan</button>
-
-            @if ($adaFilter)
-                <a href="{{ route('keuangan.pemasukan') }}" class="tombol abu">Semua</a>
-            @endif
-        </form>
+        <div style="margin-bottom:18px;">
+            @include('partials.filter-rentang', [
+                'action' => route('keuangan.pemasukan'),
+                'dariInput' => $dariInput,
+                'sampaiInput' => $sampaiInput,
+            ])
+        </div>
 
         <div class="tabel-bungkus">
             <table class="tabel">

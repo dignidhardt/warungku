@@ -2,7 +2,7 @@
     <thead>
         <tr>
             <th colspan="6" style="font-weight: bold; font-size: 14px; text-align: left;">
-                {{ $namaToko }} — Laporan Penjualan {{ $bulan }}/{{ $tahun }}
+                {{ $namaToko }} — Laporan Penjualan — {{ $dariLabel }} – {{ $sampaiLabel }}
             </th>
         </tr>
         <tr>

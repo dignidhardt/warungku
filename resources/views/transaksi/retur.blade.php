@@ -4,16 +4,15 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>Retur {{ $transaksi->nomor_transaksi }}</h2>
-            <p>
-                {{ $transaksi->created_at->translatedFormat('d F Y H:i') }}
-                — kasir {{ $transaksi->kasir->name ?? '—' }}
-            </p>
-        </div>
-
-        <div class="flex">
-            <a href="{{ route('transaksi.riwayat') }}" class="tombol abu">Kembali</a>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('transaksi.riwayat'), 'label' => 'Kembali'])
+            <div>
+                <h2>Retur {{ $transaksi->nomor_transaksi }}</h2>
+                <p>
+                    {{ $transaksi->created_at->translatedFormat('d F Y H:i') }}
+                    — kasir {{ $transaksi->kasir->name ?? '—' }}
+                </p>
+            </div>
         </div>
     </div>
 

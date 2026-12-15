@@ -4,12 +4,14 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>Metode Bayar</h2>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('master.data-warung'), 'label' => 'Back'])
+            <div>
+                <h2>Metode Bayar</h2>
+            </div>
         </div>
 
         <div class="flex">
-            <a href="{{ route('master.data-warung') }}" class="tombol abu">Back</a>
             <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
         </div>
     </div>

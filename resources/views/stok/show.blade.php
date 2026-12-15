@@ -4,12 +4,14 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>{{ $produk->nama_produk }}</h2>
-            <p>Kode Barang {{ $produk->barcode }} · {{ $produk->nama_kategori }}</p>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali'])
+            <div>
+                <h2>{{ $produk->nama_produk }}</h2>
+                <p>Kode Barang {{ $produk->barcode }} · {{ $produk->nama_kategori }}</p>
+            </div>
         </div>
         <div class="flex">
-            <a href="{{ route('stok.index') }}" class="tombol abu">Kembali</a>
             @if (auth()->user()->isAdmin())
                 <a href="{{ route('stok.edit', $produk) }}" class="tombol">Ubah Produk</a>
             @endif

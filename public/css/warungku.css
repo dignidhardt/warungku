@@ -3527,3 +3527,40 @@ html { scroll-behavior: smooth; }
 .tabel-metode tr.nonaktif .metode-nama strong { color: var(--abu); }
 .tabel-metode .metode-nama { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tabel-metode .metode-aksi { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* Tombol kembali panah kiri di samping judul */
+.tombol-kembali {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 28px;
+    border-radius: 8px;
+    color: var(--teks);
+    background: transparent;
+    text-decoration: none;
+    flex: 0 0 auto;
+    transition: background .15s;
+}
+
+.tombol-kembali:hover,
+.tombol-kembali:focus-visible {
+    background: var(--latar-lembut);
+}
+
+.tombol-kembali svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+.judul-kiri {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.judul-kiri h2,
+.judul-kiri h3 {
+    line-height: 28px;
+}

@@ -18,11 +18,11 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>Tutup Buku</h2>
-        </div>
-        <div class="flex">
-            <a href="{{ route('transaksi.index') }}" class="tombol abu">Kembali ke Kasir</a>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('transaksi.index'), 'label' => 'Kembali ke Kasir'])
+            <div>
+                <h2>Tutup Buku</h2>
+            </div>
         </div>
     </div>
 

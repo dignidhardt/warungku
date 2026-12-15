@@ -4,12 +4,13 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>Riwayat Stok</h2>
-            <p>Semua stok masuk dan stok keluar yang terjadi, dari yang terbaru.</p>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali ke Inventaris'])
+            <div>
+                <h2>Riwayat Stok</h2>
+                <p>Semua stok masuk dan stok keluar yang terjadi, dari yang terbaru.</p>
+            </div>
         </div>
-
-        <a href="{{ route('stok.index') }}" class="tombol abu">Kembali ke Inventaris</a>
     </div>
 
     <div class="kartu">

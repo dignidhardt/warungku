@@ -4,12 +4,12 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>
-                <a href="{{ route('transaksi.index') }}" class="tautan" aria-label="Kembali ke Kasir">←</a>
-                Riwayat Transaksi
-            </h2>
-            <p>Semua nota yang tercatat, termasuk yang sudah dibatalkan.</p>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('transaksi.index'), 'label' => 'Kembali ke Kasir'])
+            <div>
+                <h2>Riwayat Transaksi</h2>
+                <p>Semua nota yang tercatat, termasuk yang sudah dibatalkan.</p>
+            </div>
         </div>
     </div>
 

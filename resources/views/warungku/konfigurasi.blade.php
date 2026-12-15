@@ -6,7 +6,10 @@
     <div class="kontainer-patokan kontainer-warungku">
         <div class="kartu">
             <div class="judul-panel judul-warungku judul-bergaris">
-                <h3>Konfigurasi Warung — {{ $warung->nama }}</h3>
+                <div class="judul-kiri">
+                    @include('partials.tombol-kembali', ['href' => route('warungku.index'), 'label' => 'Kembali ke Warungku'])
+                    <h3>Konfigurasi Warung — {{ $warung->nama }}</h3>
+                </div>
             </div>
 
             @if (session('success'))
@@ -16,10 +19,6 @@
             @if (session('error'))
                 <div class="pesan galat">{{ session('error') }}</div>
             @endif
-
-            <p class="tautan-kembali">
-                <a href="{{ route('warungku.index') }}" class="tautan">&larr; Kembali ke Warungku</a>
-            </p>
 
             {{-- ---------- Container Anggota ---------- --}}
             <div class="kontainer-daftar">

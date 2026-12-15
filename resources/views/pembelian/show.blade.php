@@ -4,16 +4,15 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>Pembelian {{ $pembelian->nomor_pembelian }}</h2>
-            <p>
-                {{ $pembelian->tanggal->translatedFormat('d F Y') }}
-                @if ($pembelian->supplier) — {{ $pembelian->supplier }} @endif
-            </p>
-        </div>
-
-        <div class="flex">
-            <a href="{{ route('pembelian.index') }}" class="tombol abu">Kembali ke Riwayat Pembelian</a>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('pembelian.index'), 'label' => 'Kembali ke Riwayat Pembelian'])
+            <div>
+                <h2>Pembelian {{ $pembelian->nomor_pembelian }}</h2>
+                <p>
+                    {{ $pembelian->tanggal->translatedFormat('d F Y') }}
+                    @if ($pembelian->supplier) — {{ $pembelian->supplier }} @endif
+                </p>
+            </div>
         </div>
     </div>
 

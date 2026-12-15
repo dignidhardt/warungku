@@ -4,11 +4,12 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>Kategori</h2>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('master.data-warung'), 'label' => 'Back'])
+            <div>
+                <h2>Kategori</h2>
+            </div>
         </div>
-
-        <a href="{{ route('master.data-warung') }}" class="tombol abu">Back</a>
     </div>
 
     <div class="kontainer-patokan">

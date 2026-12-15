@@ -4,18 +4,19 @@
 
 @section('konten')
     <div class="judul-halaman">
-        <div>
-            <h2>{{ $supplier->exists ? 'Ubah Supplier' : 'Tambah Supplier' }}</h2>
-            <p>
-                @if ($supplier->exists)
-                    Kode supplier: <strong>{{ $supplier->kode }}</strong>
-                @else
-                    Kode supplier dibuat otomatis (SUP-001, SUP-002, dst).
-                @endif
-            </p>
+        <div class="judul-kiri">
+            @include('partials.tombol-kembali', ['href' => route('master.supplier'), 'label' => 'Kembali'])
+            <div>
+                <h2>{{ $supplier->exists ? 'Ubah Supplier' : 'Tambah Supplier' }}</h2>
+                <p>
+                    @if ($supplier->exists)
+                        Kode supplier: <strong>{{ $supplier->kode }}</strong>
+                    @else
+                        Kode supplier dibuat otomatis (SUP-001, SUP-002, dst).
+                    @endif
+                </p>
+            </div>
         </div>
-
-        <a href="{{ route('master.supplier') }}" class="tombol abu">Kembali</a>
     </div>
 
     <div class="kontainer-patokan">

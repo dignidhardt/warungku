@@ -91,25 +91,76 @@
             var desktop = window.matchMedia('(min-width: 721px)');
             var gerakHalus = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+            // Lebar wadah dicache sekali (diperbarui saat resize) supaya
+            // perhitungan per frame tidak membaca layout berulang kali.
+            var lebarWadah = 1;
+            function perbaruiLebar() { lebarWadah = wadah.clientWidth || 1; }
+            perbaruiLebar();
+            window.addEventListener('resize', perbaruiLebar);
+            if (typeof ResizeObserver === 'function') { new ResizeObserver(perbaruiLebar).observe(wadah); }
+
+            var aktifTerakhir = -1;
+
             function indeksSekarang() {
-                if (wadah.clientWidth === 0) return 0;
-                var i = Math.round(wadah.scrollLeft / wadah.clientWidth);
+                if (lebarWadah === 0) return 0;
+                var i = Math.round(wadah.scrollLeft / lebarWadah);
                 return Math.max(0, Math.min(JUMLAH - 1, i));
             }
 
             function tandaiAktif(i) {
+                if (i === aktifTerakhir) return;
+                aktifTerakhir = i;
                 titik.forEach(function (t, n) {
                     t.classList.toggle('aktif', n === i);
                 });
             }
 
+            // Snap dinonaktifkan selama animasi smooth scroll berjalan
+            // supaya tidak bertabrakan; dikembalikan lewat scrollend
+            // (atau fallback timeout bila scrollend tidak didukung).
+            var timerSnap = 0;
+            var snapTerdaftar = false;
+
+            function batalkanSnap() {
+                if (timerSnap) {
+                    clearTimeout(timerSnap);
+                    timerSnap = 0;
+                }
+                if (snapTerdaftar) {
+                    wadah.removeEventListener('scrollend', selesaiSnap);
+                    snapTerdaftar = false;
+                }
+            }
+
+            function selesaiSnap() {
+                batalkanSnap();
+                wadah.style.scrollSnapType = '';
+            }
+
+            function gegaskanSnap() {
+                batalkanSnap();
+                wadah.style.scrollSnapType = 'none';
+                if ('onscrollend' in window) {
+                    wadah.addEventListener('scrollend', selesaiSnap, { once: true });
+                    snapTerdaftar = true;
+                }
+                timerSnap = setTimeout(selesaiSnap, 700);
+            }
+
             function geserKe(i) {
+                perbaruiLebar();
                 i = Math.max(0, Math.min(JUMLAH - 1, i));
-                wadah.scrollTo({
-                    left: i * wadah.clientWidth,
-                    behavior: gerakHalus ? 'smooth' : 'auto'
-                });
+                var kiri = i * lebarWadah;
                 tandaiAktif(i);
+                if (!gerakHalus) {
+                    batalkanSnap();
+                    wadah.style.scrollSnapType = 'none';
+                    wadah.scrollLeft = kiri;
+                    wadah.style.scrollSnapType = '';
+                    return;
+                }
+                gegaskanSnap();
+                wadah.scrollTo({ left: kiri, behavior: 'smooth' });
             }
 
             titik.forEach(function (t, i) {
@@ -149,10 +200,26 @@
             // Touch/trackpad tetap memakai scroll horizontal native.
             var seret = null;
             var waktuSeret = 0;
+            var rafSeret = 0;
+
+            function terapkanSeret() {
+                rafSeret = 0;
+                if (seret && typeof seret.target === 'number') {
+                    wadah.scrollLeft = seret.target;
+                }
+            }
+
+            function batalkanRafSeret() {
+                if (rafSeret) {
+                    window.cancelAnimationFrame(rafSeret);
+                    rafSeret = 0;
+                }
+            }
 
             wadah.addEventListener('pointerdown', function (e) {
                 if (!desktop.matches || e.pointerType !== 'mouse' || e.button !== 0) return;
-                seret = { x: e.clientX, awal: wadah.scrollLeft, id: e.pointerId, pindah: false };
+                perbaruiLebar();
+                seret = { x: e.clientX, awal: wadah.scrollLeft, id: e.pointerId, pindah: false, target: null };
             });
 
             wadah.addEventListener('pointermove', function (e) {
@@ -163,10 +230,12 @@
                     seret.pindah = true;
                     waktuSeret = Date.now();
                     wadah.classList.add('menggeser');
+                    batalkanSnap();
                     wadah.style.scrollSnapType = 'none';
                     try { wadah.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
                 }
-                wadah.scrollLeft = seret.awal - dx;
+                seret.target = seret.awal - dx;
+                if (!rafSeret) rafSeret = window.requestAnimationFrame(terapkanSeret);
             });
 
             function selesaiSeret(e) {
@@ -174,15 +243,18 @@
                 var s = seret;
                 seret = null;
                 wadah.classList.remove('menggeser');
-                wadah.style.scrollSnapType = '';
+                batalkanRafSeret();
+                if (typeof s.target === 'number') wadah.scrollLeft = s.target;
                 try { wadah.releasePointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
                 if (!s.pindah) return;
                 if (e.type === 'pointerup') waktuSeret = Date.now();
                 var dx = e.clientX - s.x;
-                var sekarang = Math.max(0, Math.min(JUMLAH - 1, Math.round(s.awal / wadah.clientWidth)));
-                var ambang = Math.max(40, Math.min(80, wadah.clientWidth * 0.06));
+                var sekarang = Math.max(0, Math.min(JUMLAH - 1, Math.round(s.awal / lebarWadah)));
+                var ambang = Math.max(40, Math.min(80, lebarWadah * 0.06));
                 var tujuan = sekarang;
                 if (Math.abs(dx) >= ambang) tujuan = dx < 0 ? sekarang + 1 : sekarang - 1;
+                // Snap tetap 'none' selama animasi smooth scroll;
+                // dikembalikan lewat mekanisme geserKe (scrollend/timeout).
                 geserKe(tujuan);
             }
 
@@ -192,8 +264,9 @@
                 var s = seret;
                 seret = null;
                 wadah.classList.remove('menggeser');
-                wadah.style.scrollSnapType = '';
-                geserKe(Math.max(0, Math.min(JUMLAH - 1, Math.round(s.awal / wadah.clientWidth))));
+                batalkanRafSeret();
+                if (typeof s.target === 'number') wadah.scrollLeft = s.target;
+                geserKe(Math.max(0, Math.min(JUMLAH - 1, Math.round(s.awal / lebarWadah))));
             });
 
             // Drag tidak boleh ikut menekan tautan/tombol di dalam slide.

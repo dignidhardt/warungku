@@ -2956,6 +2956,8 @@ html { scroll-behavior: smooth; }
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   cursor: grab;
+  background: linear-gradient(180deg, var(--toska) 0%, var(--toska-gelap) 55%);
+  will-change: scroll-position;
 }
 
 .beranda-layar-bungkus.menggeser {
@@ -2971,13 +2973,6 @@ html { scroll-behavior: smooth; }
   display: flex;
   width: 500%;
   overflow-x: visible;
-}
-.beranda-zona-toska::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, var(--toska) 0%, var(--toska-gelap) 55%);
 }
 
 .layar {
@@ -3159,7 +3154,7 @@ html { scroll-behavior: smooth; }
 }
 
 @media (max-width:720px) {
-  .beranda-layar-bungkus { overflow: visible; scroll-snap-type: none; cursor: auto; }
+  .beranda-layar-bungkus { overflow: visible; scroll-snap-type: none; cursor: auto; will-change: auto; }
   .beranda-zona-toska { display: block; width: auto; }
   .layar { flex: none; width: auto; min-height: 0; padding: 56px 20px; }
   .layar-1, .layar-5 { min-height: 62vh; }
@@ -3488,3 +3483,71 @@ html { scroll-behavior: smooth; }
 /* Tombol ekspor ikon (Excel/PDF) di Laporan: persegi 40px, isi SVG saja. */
 .tombol-ekspor { width: 40px; height: 40px; padding: 0; flex: 0 0 auto; }
 .tombol-ekspor svg { width: 20px; height: 20px; display: block; }
+
+/* ---------- Transisi halaman Home (6 garis vertikal di bawah top-bar) ---------- */
+.transisi-home {
+  display: none;
+  position: fixed;
+  top: 60px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.transisi-home.tampil {
+  display: flex;
+  pointer-events: auto;
+}
+
+.transisi-garis {
+  flex: 0 0 calc(100% / 6 + 1px);
+  height: 100%;
+  transform: translateY(-101%);
+  will-change: transform;
+}
+
+.transisi-home.putih .transisi-garis { background: #fff; }
+
+.transisi-home.teal .transisi-garis {
+  background: linear-gradient(180deg, var(--toska) 0%, var(--toska-gelap) 55%);
+}
+
+.transisi-home.turun .transisi-garis {
+  animation: transisiGarisTurun .3s cubic-bezier(.4,0,.2,1) both;
+}
+
+.transisi-home.naik .transisi-garis {
+  animation: transisiGarisNaik .3s cubic-bezier(.4,0,.2,1) both;
+}
+
+.transisi-home.turun .transisi-garis:nth-child(2),
+.transisi-home.naik .transisi-garis:nth-child(2) { animation-delay: .045s; }
+
+.transisi-home.turun .transisi-garis:nth-child(3),
+.transisi-home.naik .transisi-garis:nth-child(3) { animation-delay: .09s; }
+
+.transisi-home.turun .transisi-garis:nth-child(4),
+.transisi-home.naik .transisi-garis:nth-child(4) { animation-delay: .135s; }
+
+.transisi-home.turun .transisi-garis:nth-child(5),
+.transisi-home.naik .transisi-garis:nth-child(5) { animation-delay: .18s; }
+
+.transisi-home.turun .transisi-garis:nth-child(6),
+.transisi-home.naik .transisi-garis:nth-child(6) { animation-delay: .225s; }
+
+@keyframes transisiGarisTurun {
+  from { transform: translateY(-101%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes transisiGarisNaik {
+  from { transform: translateY(101%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transisi-home { display: none !important; }
+}

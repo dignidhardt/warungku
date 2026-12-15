@@ -446,6 +446,88 @@
         })();
     </script>
 
+    {{-- Overlay transisi halaman: keluar dari Home (putih turun) / masuk ke Home (teal naik). --}}
+    <div class="transisi-home"
+         id="transisi-home"
+         aria-hidden="true"
+         data-halaman="{{ request()->routeIs('landing.home') ? 'home' : 'lain' }}"
+         data-home-url="{{ url('/') }}">
+        <span class="transisi-garis"></span>
+        <span class="transisi-garis"></span>
+        <span class="transisi-garis"></span>
+        <span class="transisi-garis"></span>
+        <span class="transisi-garis"></span>
+        <span class="transisi-garis"></span>
+    </div>
+
+    <script>
+        // Transisi halaman Home: keluar dari Home garis putih turun,
+        // masuk ke Home garis toska naik (6 kolom vertikal, stagger).
+        (function () {
+            var overlay = document.getElementById('transisi-home');
+            if (!overlay) return;
+
+            var diHome = overlay.getAttribute('data-halaman') === 'home';
+            var homeUrl = new URL(overlay.getAttribute('data-home-url'), location.href);
+            var kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (kurangiGerak) return;
+
+            var sedangTransisi = false;
+
+            function tautanTransisi(e) {
+                if (e.defaultPrevented) return null;
+                if (e.button !== 0) return null;
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+
+                var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+                if (!a) return null;
+                if (a.target && a.target !== '_self') return null;
+                if (a.hasAttribute('download')) return null;
+
+                var href = a.getAttribute('href');
+                if (!href) return null;
+                if (href.charAt(0) === '#') return null;
+                if (href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0 || href.indexOf('javascript:') === 0) return null;
+
+                var url;
+                try {
+                    url = new URL(a.href, location.href);
+                } catch (err) {
+                    return null;
+                }
+                if (url.origin !== location.origin) return null;
+                if (url.pathname.indexOf('/auth/google') === 0) return null;
+                if (url.pathname === location.pathname && url.search === location.search) return null;
+
+                var keHome = url.pathname === homeUrl.pathname && url.search === homeUrl.search;
+                if (diHome === keHome) return null;
+
+                return { url: url.href, jenis: diHome ? 'putih' : 'teal' };
+            }
+
+            document.addEventListener('click', function (e) {
+                if (kurangiGerak) return;
+                if (sedangTransisi) {
+                    e.preventDefault();
+                    return;
+                }
+                var tujuan = tautanTransisi(e);
+                if (!tujuan) return;
+                e.preventDefault();
+                sedangTransisi = true;
+                overlay.className = 'transisi-home tampil ' + tujuan.jenis + (tujuan.jenis === 'putih' ? ' turun' : ' naik');
+                setTimeout(function () {
+                    location.href = tujuan.url;
+                }, 540);
+            }, true);
+
+            window.addEventListener('pageshow', function () {
+                overlay.className = 'transisi-home';
+                sedangTransisi = false;
+            });
+        })();
+    </script>
+
     @stack('skrip')
 </body>
 </html>

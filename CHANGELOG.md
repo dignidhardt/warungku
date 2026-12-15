@@ -20,6 +20,13 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
   gateway → pesan ramah tanpa balasan palsu. Config lewat
   `CHATBOT_BASE_URL`/`CHATBOT_API_KEY`/`CHATBOT_MODEL` (kunci hanya di server).
   Test `tests/Feature/ChatbotTest.php` (12 kasus).
+- **Animasi transisi halaman Home**. Keluar dari Home kini ditutupi garis
+  putih vertikal yang turun dari atas (6 kolom beruntun di bawah top-bar),
+  dan masuk ke Home dari halaman publik lain ditutupi garis toska yang
+  naik dari bawah sampai menyentuh top-bar. Transisi hanya berlaku untuk
+  navigasi Home ke halaman publik lain dan sebaliknya; tautan eksternal,
+  unduhan, kombinasi tombol, dan pengguna `prefers-reduced-motion`
+  dilewati tanpa animasi.
 - **Backup & pulihkan warung** — menu admin `/backup`: backup manual dan
   otomatis harian (03:00, `warungku:backup-harian`, retensi 14 versi) ke
   arsip `.zip` terenkripsi AES-256 (`manifest.json`, `data/*.json`,
@@ -243,6 +250,13 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Geser beranda patah-patah**. Carousel horizontal 5 layar di laman
+  beranda kini lebih mulus: lebar wadah dicache (tidak dibaca ulang tiap
+  frame), drag mouse ditulis lewat rAF sekali per frame, snap tidak lagi
+  bertabrakan dengan smooth scroll (snap dimatikan selama animasi lalu
+  dikembalikan lewat `scrollend`/timeout), indikator tidak lagi di-toggle
+  ulang bila indeksnya sama, dan gradien dipindah dari track 500%
+  (`.beranda-zona-toska::before`) ke wadah geser (`.beranda-layar-bungkus`).
 - **Teks layar 2 beranda tertutup elips**. Elips tepi panel (`.layar-2-kanan::before`)
   menjorok 88 px ke dalam panel padahal padding kiri panel 48 px (mobile: tonjolan
   atas 56 px vs padding atas 24 px), sehingga 40 px pertama judul dan teks butir

@@ -72,6 +72,9 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Placeholder dropdown Kategori dikosongkan** di laman Pemasukan dan
+  Pengeluaran: opsi kosong tidak lagi berteks "— pilih —" melainkan label
+  kosong.
 - **Koreksi UI laman usaha.** Pemasukan & Pengeluaran: urutan field
   Kategori (sempit) → Keterangan (paling lebar) → Tanggal → Jumlah
   (`Rp.` + titik ribuan, integer saja) → tombol ikon simpan; filter riwayat

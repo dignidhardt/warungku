@@ -22,7 +22,7 @@
                     <div class="bidang bidang-sempit">
                         <label for="kategori_id">Kategori</label>
                         <select id="kategori_id" name="kategori_id" required>
-                            <option value="">— pilih —</option>
+                            <option value=""></option>
                             @foreach ($kategori as $k)
                                 <option value="{{ $k->id }}" @selected((int) old('kategori_id') === $k->id)>
                                     {{ $k->nama }}{{ $k->adalah_prive ? ' (Prive)' : '' }}

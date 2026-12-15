@@ -989,6 +989,24 @@ class KeuanganTest extends TestCase
             ->assertViewHas('sampaiInput', now()->toDateString());
     }
 
+    public function test_rentang_preset_31_hari(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => '31-hari']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->subDays(31)->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+    }
+
+    public function test_rentang_preset_7_hari(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('keuangan.index', ['rentang' => '7-hari']))
+            ->assertOk()
+            ->assertViewHas('dariInput', now()->subDays(7)->toDateString())
+            ->assertViewHas('sampaiInput', now()->toDateString());
+    }
+
     public function test_rentang_preset_tidak_valid_diabaikan(): void
     {
         $this->actingAs($this->admin())
@@ -1009,17 +1027,23 @@ class KeuanganTest extends TestCase
         $ringkasan = $this->actingAs($this->admin())
             ->get(route('keuangan.index'))
             ->assertOk()
+            ->assertSee('31 Hari')
             ->assertSee('Bulan ini')
             ->assertSee('Hari ini')
             ->assertSee('Minggu ini')
+            ->assertSee('7 Hari')
             ->assertSee('aria-label="Tampilkan"', false)
             ->assertSee('value="bulan-ini"', false)
             ->assertSee('value="hari-ini"', false)
-            ->assertSee('value="minggu-ini"', false);
+            ->assertSee('value="minggu-ini"', false)
+            ->assertSee('value="31-hari"', false)
+            ->assertSee('value="7-hari"', false);
 
         $html = $ringkasan->getContent();
+        $this->assertLessThan(strpos($html, 'Bulan ini'), strpos($html, '31 Hari'));
         $this->assertLessThan(strpos($html, 'Hari ini'), strpos($html, 'Bulan ini'));
         $this->assertLessThan(strpos($html, 'Minggu ini'), strpos($html, 'Hari ini'));
+        $this->assertLessThan(strpos($html, '7 Hari'), strpos($html, 'Minggu ini'));
 
         $this->actingAs($this->admin())
             ->get(route('keuangan.index', ['tab' => 'laba-rugi']))

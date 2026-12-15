@@ -43,9 +43,11 @@ class KeuanganController extends Controller
 
         $rentang = trim((string) $request->query('rentang', ''));
         $presetRentang = [
+            '31-hari' => [Carbon::today()->subDays(31), Carbon::today()],
             'hari-ini' => [Carbon::today(), Carbon::today()],
             'bulan-ini' => [Carbon::today()->startOfMonth(), Carbon::today()],
             'minggu-ini' => [Carbon::today()->startOfWeek(Carbon::MONDAY), Carbon::today()],
+            '7-hari' => [Carbon::today()->subDays(7), Carbon::today()],
         ];
 
         if (isset($presetRentang[$rentang])) {

@@ -3600,7 +3600,7 @@ html { scroll-behavior: smooth; }
 }
 
 /* ===== Keuangan: preset rentang, kunci lensa, tooltip ringkasan ===== */
-.filter-rentang .pemisah-preset { flex: 1 1 auto; min-width: 0; align-self: flex-end; height: 42px; display: flex; align-items: center; gap: 8px; }
+.filter-rentang .pemisah-preset { flex: 1 1 auto; min-width: 0; align-self: flex-end; height: 42px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; row-gap: 6px; }
 .filter-rentang .pemisah-preset .garis-preset { flex: 1 1 12px; min-width: 8px; height: 1px; background: var(--garis-teguh); }
 .filter-rentang .pemisah-preset .tombol.kecil { flex: 0 0 auto; white-space: nowrap; }
 .filter-rentang .bidang .tanggal-field .tanggal-tampil { text-align: center; padding-left: 34px; padding-right: 34px; }
@@ -3619,4 +3619,9 @@ html { scroll-behavior: smooth; }
     .filter-rentang .pemisah-preset { flex: 1 1 100%; height: auto; flex-wrap: wrap; justify-content: center; order: 5; }
     .filter-rentang .pemisah-preset .garis-preset { display: none; }
     .filter-rentang .tombol-lensa { order: 6; }
+}
+@media (max-width: 1220px) {
+    .filter-rentang .tombol-lensa { order: 4; }
+    .filter-rentang .pemisah-preset { order: 5; flex: 1 1 100%; height: auto; flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+    .filter-rentang .pemisah-preset .garis-preset { display: none; }
 }

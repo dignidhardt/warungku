@@ -29,9 +29,11 @@
             </div>
             <div class="pemisah-preset">
                 <span class="garis-preset" aria-hidden="true"></span>
+                <button type="submit" name="rentang" value="31-hari" class="tombol abu kecil">31 Hari</button>
                 <button type="submit" name="rentang" value="bulan-ini" class="tombol abu kecil">Bulan ini</button>
                 <button type="submit" name="rentang" value="hari-ini" class="tombol abu kecil">Hari ini</button>
                 <button type="submit" name="rentang" value="minggu-ini" class="tombol abu kecil">Minggu ini</button>
+                <button type="submit" name="rentang" value="7-hari" class="tombol abu kecil">7 Hari</button>
                 <span class="garis-preset" aria-hidden="true"></span>
             </div>
             <div class="bidang bidang-tetap">

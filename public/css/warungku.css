@@ -556,6 +556,8 @@ table.tabel tfoot td {
 .pesan.galat { background: rgba(220, 53, 69, .12); border-color: var(--merah); color: var(--merah-teks); }
 .pesan.info { background: var(--tint); border-color: var(--toska); color: var(--toska-gelap); }
 
+.kode-pemulihan { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; letter-spacing: .04em; }
+
 /* Filter bar */
 .baris-filter {
     display: flex;

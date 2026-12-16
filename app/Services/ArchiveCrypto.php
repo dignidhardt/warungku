@@ -8,10 +8,9 @@ use ZipArchive;
 /**
  * Pembungkus ZipArchive dengan enkripsi AES-256 per entri (WinZip AES).
  *
- * Passphrase dibaca dari `config('backup.passphrase')`
- * (`WARUNGKU_BACKUP_PASSPHRASE`) dan TIDAK PERNAH ada fallback ke arsip
- * tanpa enkripsi: passphrase kosong selalu gagal cepat
- * (RuntimeException) sebelum berkas apa pun dibuat/diubah.
+ * Passphrase WAJIB diberikan melalui konstruktor: kode pemulihan milik
+ * warung. TIDAK ADA fallback ke config/fail-open — passphrase kosong
+ * melempar RuntimeException sebelum berkas apa pun dibuat/diubah.
  *
  * Penulisan: `buat()` membuka arsip baru, `tambahIsi()`/`tambahBerkas()`
  * menampung entri, lalu `kunci()` memanggil
@@ -31,26 +30,15 @@ class ArchiveCrypto
      */
     private array $entri = [];
 
-    private ?string $passphrase;
+    private string $passphrase;
 
-    public function __construct(?string $passphrase = null)
+    public function __construct(string $passphrase)
     {
-        $this->passphrase = $passphrase;
-    }
-
-    /**
-     * Passphrase efektif: argumen konstruktor bila diberikan, selain itu config.
-     * Kosong selalu melempar exception (fail-fast, tanpa fallback).
-     */
-    public function passphrase(): string
-    {
-        $passphrase = $this->passphrase ?? config('backup.passphrase');
-
-        if (! is_string($passphrase) || $passphrase === '') {
-            throw new RuntimeException('Sandi backup belum diatur — hubungi pemilik platform.');
+        if (trim($passphrase) === '') {
+            throw new RuntimeException('Kode pemulihan tidak valid.');
         }
 
-        return $passphrase;
+        $this->passphrase = $passphrase;
     }
 
     /**
@@ -58,8 +46,6 @@ class ArchiveCrypto
      */
     public function buat(string $path): static
     {
-        $this->passphrase();
-
         $this->zip = new ZipArchive();
 
         if ($this->zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -111,10 +97,9 @@ class ArchiveCrypto
     public function kunci(): void
     {
         $this->zipAktif();
-        $passphrase = $this->passphrase();
 
         foreach ($this->entri as $namaEntri) {
-            if (! $this->zip->setEncryptionName($namaEntri, ZipArchive::EM_AES_256, $passphrase)) {
+            if (! $this->zip->setEncryptionName($namaEntri, ZipArchive::EM_AES_256, $this->passphrase)) {
                 $this->zip->close();
                 $this->zip = null;
                 throw new RuntimeException('Enkripsi arsip backup gagal.');
@@ -135,10 +120,9 @@ class ArchiveCrypto
      * (pemanggil wajib menutupnya). Sandi salah / arsip rusak melempar
      * RuntimeException `Sandi arsip tidak cocok; tidak ada isi yang bocor`.
      */
-    public static function buka(string $path, ?string $passphrase = null): ZipArchive
+    public static function buka(string $path, string $passphrase): ZipArchive
     {
         $krypto = new static($passphrase);
-        $sandi = $krypto->passphrase();
 
         $zip = new ZipArchive();
 
@@ -146,7 +130,7 @@ class ArchiveCrypto
             throw new RuntimeException('Sandi arsip tidak cocok');
         }
 
-        $zip->setPassword($sandi);
+        $zip->setPassword($krypto->passphrase);
 
         if ($zip->numFiles < 1) {
             $zip->close();
@@ -166,7 +150,7 @@ class ArchiveCrypto
      *
      * @return list<string>
      */
-    public static function daftarEntri(string $path, ?string $passphrase = null): array
+    public static function daftarEntri(string $path, string $passphrase): array
     {
         $zip = static::buka($path, $passphrase);
         $daftar = [];
@@ -183,7 +167,7 @@ class ArchiveCrypto
     /**
      * Isi satu entri arsip, atau null bila entri tidak ada.
      */
-    public static function ambilIsi(string $path, string $namaEntri, ?string $passphrase = null): ?string
+    public static function ambilIsi(string $path, string $namaEntri, string $passphrase): ?string
     {
         $zip = static::buka($path, $passphrase);
         $isi = $zip->getFromName($namaEntri);

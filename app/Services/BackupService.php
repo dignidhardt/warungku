@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AnggotaWarung;
 use App\Models\BackupArsip;
 use App\Models\BackupGoogleDrive;
+use App\Models\BackupKode;
 use App\Models\Pengguna;
 use App\Models\User;
 use App\Models\Warung;
@@ -23,10 +24,10 @@ use ZipArchive;
  *
  * Backup: kutip 21 tabel ber-`warung_id` + 1 baris profil `warungs` +
  * `penggunas`/`notifikasis` parsial (hanya milik anggota warung), gambar
- * metode bayar, manifest, SHA256SUMS -> satu `.zip` AES-256 (passphrase
- * dari config, fail-fast bila kosong) -> tujuan lokal selalu, Drive bila
- * terhubung. Kegagalan satu tujuan tidak membatalkan tujuan lain; tiap
- * hasil dicatat sebagai satu baris `backup_arsips` per tujuan.
+ * metode bayar, manifest, SHA256SUMS -> satu `.zip` AES-256 dengan
+ * passphrase = kode pemulihan aktif milik warung -> ditulis HANYA ke lokal.
+ * Google Drive diisi manual lewat `sinkronDrive()`. Tiap hasil dicatat
+ * sebagai satu baris `backup_arsips` per tujuan, lengkap dengan `kode_id`.
  *
  * Restore: validasi whitelist + checksum + traversal, warung target wajib
  * kosong (hanya seed), seluruh tulis DB dalam satu transaksi, file gambar
@@ -157,7 +158,6 @@ class BackupService
     public const LABEL_LOKAL = 'Backup lokal server Warungku';
 
     public function __construct(
-        private ArchiveCrypto $krypto,
         private GoogleDriveBackup $drive,
     ) {}
 
@@ -185,34 +185,58 @@ class BackupService
     }
 
     /**
-     * Nama berkas baku: backup-warungku-w<id>-<slug>-YYYYMMDD-HHMMSS.zip
+     * Nama berkas baku: backup-warungku-w<id>-<slug>-YYYYMMDD-HHMMSS.zip.
+     * Bila nama itu sudah dipakai (file lokal atau baris arsip), tambahkan
+     * sufiks 4 hex agar backup kedua dalam detik yang sama tidak menimpa
+     * arsip pertama.
      */
     public function namaBerkas(Warung $warung, ?Carbon $waktu = null): string
     {
         $slug = Str::slug($warung->nama) ?: 'warung';
         $waktu ??= Carbon::now();
 
-        return sprintf(
+        $nama = sprintf(
             'backup-warungku-w%d-%s-%s.zip',
             (int) $warung->getKey(),
             $slug,
             $waktu->format('Ymd-His')
         );
+
+        while ($this->namaBerkasDipakai($nama)) {
+            $nama = sprintf(
+                'backup-warungku-w%d-%s-%s-%s.zip',
+                (int) $warung->getKey(),
+                $slug,
+                $waktu->format('Ymd-His'),
+                bin2hex(random_bytes(2))
+            );
+        }
+
+        return $nama;
+    }
+
+    private function namaBerkasDipakai(string $namaBerkas): bool
+    {
+        if (is_file($this->pathLokal($namaBerkas))) {
+            return true;
+        }
+
+        return BackupArsip::withoutGlobalScope('warung')
+            ->where('nama_berkas', $namaBerkas)
+            ->exists();
     }
 
     /**
-     * Jalankan satu backup untuk warung: buat arsip terenkripsi sekali, tulis
-     * ke lokal (selalu) dan ke Drive bila terhubung. Kegagalan satu tujuan
-     * dicatat sebagai baris `gagal` dan tidak membatalkan tujuan lain.
+     * Jalankan satu backup untuk warung: buat arsip terenkripsi dengan kode
+     * pemulihan aktif milik warung dan tulis HANYA ke lokal. Google Drive
+     * hanya diisi manual lewat `sinkronDrive()`.
      *
-     * @return array{lokal: ?BackupArsip, drive: ?BackupArsip}
+     * @return array{lokal: ?BackupArsip}
      */
     public function jalankan(Warung $warung, string $pemicu): array
     {
-        // Fail-fast: passphrase kosong TIDAK PERNAH membuat arsip tanpa
-        // enkripsi dan TIDAK dicatat sebagai arsip gagal biasa — lempar
-        // exception jelas supaya pemanggil (UI/command) bisa menandainya.
-        $this->krypto->passphrase();
+        $kodeBaris = BackupKode::aktifUntuk($warung);
+        $kode = (string) $kodeBaris->kode;
 
         $waktu = Carbon::now();
         $namaBerkas = $this->namaBerkas($warung, $waktu);
@@ -220,22 +244,17 @@ class BackupService
         File::ensureDirectoryExists($dirTmp);
         $pathTmp = $dirTmp.'/'.$namaBerkas;
 
-        $hasil = ['lokal' => null, 'drive' => null];
-        $koneksiDrive = $this->drive->koneksiAktif((int) $warung->getKey());
+        $hasil = ['lokal' => null];
 
         try {
-            $this->buatArsip($warung, $pemicu, $pathTmp, $waktu);
+            $this->buatArsip($warung, $pemicu, $pathTmp, $waktu, $kode);
         } catch (Throwable $e) {
             Log::error('Pembuatan arsip backup gagal.', [
                 'warung_id' => $warung->getKey(),
                 'pesan' => $e->getMessage(),
             ]);
 
-            $hasil['lokal'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_LOKAL, $pemicu, BackupArsip::STATUS_GAGAL, $this->pesanGagal($e, $waktu), $waktu);
-            if ($koneksiDrive !== null) {
-                $hasil['drive'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_GOOGLE_DRIVE, $pemicu, BackupArsip::STATUS_GAGAL, $this->pesanGagal($e, $waktu), $waktu);
-            }
-
+            $hasil['lokal'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_LOKAL, $pemicu, BackupArsip::STATUS_GAGAL, $this->pesanGagal($e, $waktu), $waktu, 0, '', null, (int) $kodeBaris->getKey());
             @unlink($pathTmp);
 
             return $hasil;
@@ -247,32 +266,13 @@ class BackupService
         try {
             File::ensureDirectoryExists($this->direktoriLokal());
             File::move($pathTmp, $this->pathLokal($namaBerkas));
-            $hasil['lokal'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_LOKAL, $pemicu, BackupArsip::STATUS_SUKSES, null, $waktu, $ukuran, $sha256, null);
+            $hasil['lokal'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_LOKAL, $pemicu, BackupArsip::STATUS_SUKSES, null, $waktu, $ukuran, $sha256, null, (int) $kodeBaris->getKey());
         } catch (Throwable $e) {
             Log::error('Menulis arsip backup lokal gagal.', [
                 'warung_id' => $warung->getKey(),
                 'pesan' => $e->getMessage(),
             ]);
-            $hasil['lokal'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_LOKAL, $pemicu, BackupArsip::STATUS_GAGAL, $this->pesanGagal($e, $waktu), $waktu, $ukuran, $sha256, null);
-        }
-
-        if ($koneksiDrive !== null) {
-            try {
-                $pathSumber = file_exists($this->pathLokal($namaBerkas))
-                    ? $this->pathLokal($namaBerkas)
-                    : $pathTmp;
-                $driveFileId = $this->drive->unggah($koneksiDrive, $pathSumber, $namaBerkas);
-                $hasil['drive'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_GOOGLE_DRIVE, $pemicu, BackupArsip::STATUS_SUKSES, null, $waktu, $ukuran, $sha256, $driveFileId);
-            } catch (Throwable $e) {
-                $pesan = $e->getMessage() === GoogleDriveBackup::PESAN_PERLU_HUBUNG_ULANG
-                    ? GoogleDriveBackup::PESAN_PERLU_HUBUNG_ULANG
-                    : $this->pesanGagal($e, $waktu);
-                Log::error('Unggah arsip backup ke Drive gagal.', [
-                    'warung_id' => $warung->getKey(),
-                    'pesan' => $pesan,
-                ]);
-                $hasil['drive'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_GOOGLE_DRIVE, $pemicu, BackupArsip::STATUS_GAGAL, $pesan, $waktu, $ukuran, $sha256, null);
-            }
+            $hasil['lokal'] = $this->catat($warung, $namaBerkas, BackupArsip::TUJUAN_LOKAL, $pemicu, BackupArsip::STATUS_GAGAL, $this->pesanGagal($e, $waktu), $waktu, $ukuran, $sha256, null, (int) $kodeBaris->getKey());
         }
 
         if (file_exists($pathTmp)) {
@@ -285,28 +285,151 @@ class BackupService
     }
 
     /**
-     * Retensi: 14 arsip sukses terakhir per warung per tujuan (urut
-     * `dibuat_pada` desc); baris `gagal` lebih dari 30 hari dihapus.
-     * File lokal yang dipangkas di-unlink; file Drive di-delete lewat API.
+     * Sync manual: unggah semua arsip lokal sukses yang belum punya baris
+     * `google_drive` sukses dengan nama berkas sama. Token mati / koneksi
+     * null dilempar ke controller untuk ditampilkan sebagai pesan hubung
+     * ulang. Kegagalan per arsip TIDAK membatalkan arsip berikutnya.
+     *
+     * @return array{terunggah: int, gagal: int, dilewati: int}
+     */
+    public function sinkronDrive(Warung $warung): array
+    {
+        $warungId = (int) $warung->getKey();
+        $koneksi = $this->drive->koneksiAktif($warungId);
+
+        if ($koneksi === null) {
+            throw new RuntimeException(GoogleDriveBackup::PESAN_PERLU_HUBUNG_ULANG);
+        }
+
+        $hasil = ['terunggah' => 0, 'gagal' => 0, 'dilewati' => 0];
+
+        $lokal = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warungId)
+            ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->orderBy('dibuat_pada')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($lokal as $arsip) {
+            $sudahAda = BackupArsip::withoutGlobalScope('warung')
+                ->where('warung_id', $warungId)
+                ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
+                ->where('status', BackupArsip::STATUS_SUKSES)
+                ->where('nama_berkas', $arsip->nama_berkas)
+                ->exists();
+
+            if ($sudahAda) {
+                $hasil['dilewati']++;
+                continue;
+            }
+
+            $path = $this->pathLokal($arsip->nama_berkas);
+
+            if (! is_file($path)) {
+                $hasil['gagal']++;
+                continue;
+            }
+
+            try {
+                $driveFileId = $this->drive->unggah($koneksi, $path, $arsip->nama_berkas);
+
+                $this->catat(
+                    $warung,
+                    $arsip->nama_berkas,
+                    BackupArsip::TUJUAN_GOOGLE_DRIVE,
+                    BackupArsip::PEMICU_MANUAL,
+                    BackupArsip::STATUS_SUKSES,
+                    null,
+                    Carbon::now(),
+                    (int) $arsip->ukuran_byte,
+                    (string) $arsip->sha256,
+                    $driveFileId,
+                    $arsip->kode_id === null ? null : (int) $arsip->kode_id
+                );
+
+                $hasil['terunggah']++;
+            } catch (Throwable $e) {
+                Log::error('Unggah arsip backup ke Drive gagal.', [
+                    'warung_id' => $warungId,
+                    'pesan' => $e->getMessage(),
+                ]);
+
+                $this->catat(
+                    $warung,
+                    $arsip->nama_berkas,
+                    BackupArsip::TUJUAN_GOOGLE_DRIVE,
+                    BackupArsip::PEMICU_MANUAL,
+                    BackupArsip::STATUS_GAGAL,
+                    $this->pesanGagal($e, Carbon::now()),
+                    Carbon::now(),
+                    (int) $arsip->ukuran_byte,
+                    (string) $arsip->sha256,
+                    null,
+                    $arsip->kode_id === null ? null : (int) $arsip->kode_id
+                );
+
+                $hasil['gagal']++;
+            }
+        }
+
+        $this->terapkanRetensi($warung);
+
+        return $hasil;
+    }
+
+    /**
+     * Retensi: arsip sukses lebih tua dari 90 hari (kedua tujuan) dihapus;
+     * kuota lokal 2 GB per warung (arsip lokal sukses tertua dipangkas satu
+     * per satu sampai total <= kuota); baris `gagal` lebih dari 30 hari
+     * dibersihkan. Kegagalan menghapus file Drive TIDAK menggagalkan
+     * penghapusan baris lokal.
      */
     public function terapkanRetensi(Warung $warung): void
     {
-        $retensi = max(1, (int) config('backup.retensi', 14));
         $warungId = (int) $warung->getKey();
+        $batas = Carbon::now()->subDays(max(1, (int) config('backup.retensi_hari', 90)));
 
-        foreach ([BackupArsip::TUJUAN_LOKAL, BackupArsip::TUJUAN_GOOGLE_DRIVE] as $tujuan) {
-            $sukses = BackupArsip::withoutGlobalScope('warung')
+        $tua = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warungId)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->where('dibuat_pada', '<', $batas)
+            ->orderBy('dibuat_pada')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($tua as $arsip) {
+            $this->hapusFisikArsip($arsip, $warungId);
+            BackupArsip::withoutGlobalScope('warung')->whereKey($arsip->getKey())->delete();
+        }
+
+        $kuota = max(1, (int) config('backup.kuota_lokal_byte', 2 * 1024 * 1024 * 1024));
+
+        while (true) {
+            $total = (int) BackupArsip::withoutGlobalScope('warung')
                 ->where('warung_id', $warungId)
-                ->where('tujuan', $tujuan)
+                ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
                 ->where('status', BackupArsip::STATUS_SUKSES)
-                ->orderByDesc('dibuat_pada')
-                ->orderByDesc('id')
-                ->get();
+                ->sum('ukuran_byte');
 
-            foreach ($sukses->skip($retensi) as $arsip) {
-                $this->hapusFisikArsip($arsip, $warungId);
-                BackupArsip::withoutGlobalScope('warung')->whereKey($arsip->getKey())->delete();
+            if ($total <= $kuota) {
+                break;
             }
+
+            $tertua = BackupArsip::withoutGlobalScope('warung')
+                ->where('warung_id', $warungId)
+                ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+                ->where('status', BackupArsip::STATUS_SUKSES)
+                ->orderBy('dibuat_pada')
+                ->orderBy('id')
+                ->first();
+
+            if ($tertua === null) {
+                break;
+            }
+
+            $this->hapusFisikArsip($tertua, $warungId);
+            BackupArsip::withoutGlobalScope('warung')->whereKey($tertua->getKey())->delete();
         }
 
         BackupArsip::withoutGlobalScope('warung')
@@ -381,9 +504,9 @@ class BackupService
     /**
      * Pulihkan arsip dari berkas .zip (unggahan) atau arsip lokal terdaftar.
      */
-    public function pulihkan(string $pathZip, Warung $target, Pengguna $adminPemulih): void
+    public function pulihkan(string $pathZip, Warung $target, Pengguna $adminPemulih, string $kode): void
     {
-        $extraksi = $this->validasiArsip($pathZip);
+        $extraksi = $this->validasiArsip($pathZip, $kode);
 
         try {
             if (! $this->warungKosong((int) $target->getKey(), (int) $adminPemulih->getKey())) {
@@ -410,7 +533,7 @@ class BackupService
     // Pembuatan arsip
     // ------------------------------------------------------------------
 
-    private function buatArsip(Warung $warung, string $pemicu, string $pathTmp, Carbon $waktu): void
+    private function buatArsip(Warung $warung, string $pemicu, string $pathTmp, Carbon $waktu, string $kode): void
     {
         $warungId = (int) $warung->getKey();
         $data = $this->kutipData($warungId);
@@ -456,7 +579,7 @@ class BackupService
         ];
         $isiPerBerkas['manifest.json'] = json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        $krypto = clone $this->krypto;
+        $krypto = new ArchiveCrypto($kode);
         $krypto->buat($pathTmp);
 
         foreach ($isiPerBerkas as $nama => $isi) {
@@ -472,12 +595,12 @@ class BackupService
 
         $krypto->kunci();
 
-        $this->verifikasiArsip($pathTmp, $isiPerBerkas);
+        $this->verifikasiArsip($pathTmp, $isiPerBerkas, $kode);
     }
 
-    private function verifikasiArsip(string $pathTmp, array $isiPerBerkas): void
+    private function verifikasiArsip(string $pathTmp, array $isiPerBerkas, string $kode): void
     {
-        $zip = ArchiveCrypto::buka($pathTmp);
+        $zip = ArchiveCrypto::buka($pathTmp, $kode);
 
         try {
             if ($zip->numFiles < 1) {
@@ -590,10 +713,12 @@ class BackupService
         Carbon $waktu,
         int $ukuran = 0,
         string $sha256 = '',
-        ?string $driveFileId = null
+        ?string $driveFileId = null,
+        ?int $kodeId = null
     ): BackupArsip {
         return BackupArsip::withoutGlobalScope('warung')->create([
             'warung_id' => (int) $warung->getKey(),
+            'kode_id' => $kodeId,
             'nama_berkas' => $namaBerkas,
             'tujuan' => $tujuan,
             'ukuran_byte' => $ukuran,
@@ -656,10 +781,10 @@ class BackupService
      *
      * @return array{data: array<string, mixed>, berkas: array<string, string>, bersih: \Closure}
      */
-    private function validasiArsip(string $pathZip): array
+    private function validasiArsip(string $pathZip, string $kode): array
     {
         try {
-            $zip = ArchiveCrypto::buka($pathZip);
+            $zip = ArchiveCrypto::buka($pathZip, $kode);
         } catch (RuntimeException) {
             throw new RuntimeException('Sandi arsip tidak cocok');
         }

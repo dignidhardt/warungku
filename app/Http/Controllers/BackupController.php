@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AnggotaWarung;
 use App\Models\BackupArsip;
 use App\Models\BackupGoogleDrive;
+use App\Models\BackupKode;
 use App\Models\Pengguna;
 use App\Models\Warung;
 use App\Services\BackupService;
@@ -22,9 +23,10 @@ use Throwable;
  * Laman Backup Warungku (admin warung saja; middleware IsAdmin di rute).
  *
  * Semua arsip yang ditangani wajib milik warung aktif
- * (`currentWarung()->id`); arsip warung lain selalu 404 (cross-tenant).
- * Restore memakai passphrase platform dari config — admin tidak pernah
- * diminta sandi arsip.
+ * (`currentWarung()->id`), kecuali pencarian/pemulihan lintas warung yang
+ * terverifikasi lewat hash kode pemulihan. Kode disimpan terenkripsi dan
+ * TIDAK pernah masuk flash/session/URL/old input — yang disimpan di session
+ * hanya id baris kode (`backup_restore_kode_id`).
  */
 class BackupController extends Controller
 {
@@ -42,7 +44,8 @@ class BackupController extends Controller
 
     public function index()
     {
-        $warungId = (int) currentWarung()->getKey();
+        $warung = currentWarung();
+        $warungId = (int) $warung->getKey();
 
         $arsips = BackupArsip::withoutGlobalScope('warung')
             ->where('warung_id', $warungId)
@@ -58,54 +61,124 @@ class BackupController extends Controller
             ->where('status', BackupArsip::STATUS_SUKSES)
             ->sum('ukuran_byte');
 
+        $kodeAktifBaris = BackupKode::aktifUntuk($warung);
+
+        $arsipBelumSync = 0;
+        foreach ($arsips->where('tujuan', BackupArsip::TUJUAN_LOKAL)->where('status', BackupArsip::STATUS_SUKSES) as $lokal) {
+            $sudahAda = BackupArsip::withoutGlobalScope('warung')
+                ->where('warung_id', $warungId)
+                ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
+                ->where('status', BackupArsip::STATUS_SUKSES)
+                ->where('nama_berkas', $lokal->nama_berkas)
+                ->exists();
+
+            if (! $sudahAda) {
+                $arsipBelumSync++;
+            }
+        }
+
         return view('backup.index', [
             'arsips' => $arsips,
             'drive' => $drive,
             'driveTerhubung' => $drive !== null && $drive->terhubung(),
             'warungKosong' => $this->warungKosongUntukAdmin(),
             'totalUkuranLokal' => (int) $totalUkuran,
-            'passphraseSiap' => filled(config('backup.passphrase')),
+            'kuotaLokalByte' => (int) config('backup.kuota_lokal_byte', 2 * 1024 * 1024 * 1024),
+            'kodeAktif' => (string) $kodeAktifBaris->kode,
+            'kodeSebelumnya' => BackupKode::sebelumnyaUntuk($warung),
+            'arsipBelumSync' => $arsipBelumSync,
+            'arsipHasilCari' => null,
+            'kodeCariId' => null,
         ]);
     }
 
     /**
-     * Tombol "Backup sekarang": sinkron, hasil per tujuan di flash.
+     * Tombol "Backup sekarang": lokal saja, tanpa unggah Drive.
      */
     public function jalankan()
     {
-        $warung = currentWarung();
+        $hasil = $this->backup->jalankan(currentWarung(), BackupArsip::PEMICU_MANUAL);
 
-        if (blank(config('backup.passphrase'))) {
-            return redirect()->route('backup.index')
-                ->with('error', 'Sandi backup belum diatur — hubungi pemilik platform.');
-        }
-
-        $hasil = $this->backup->jalankan($warung, BackupArsip::PEMICU_MANUAL);
-
-        $pesan = [];
         $lokal = $hasil['lokal'] ?? null;
 
         if ($lokal !== null && $lokal->status === BackupArsip::STATUS_SUKSES) {
-            $pesan[] = BackupService::LABEL_LOKAL.': sukses ('.$this->formatUkuran((int) $lokal->ukuran_byte).')';
-        } elseif ($lokal !== null) {
-            $pesan[] = BackupService::LABEL_LOKAL.': gagal: '.($lokal->pesan_gagal ?? 'terjadi kesalahan');
+            return redirect()->route('backup.index')
+                ->with('success', BackupService::LABEL_LOKAL.': sukses ('.$this->formatUkuran((int) $lokal->ukuran_byte).')');
         }
-
-        $drive = $hasil['drive'] ?? null;
-
-        if ($drive !== null) {
-            if ($drive->status === BackupArsip::STATUS_SUKSES) {
-                $pesan[] = 'Google Drive: sukses ('.$this->formatUkuran((int) $drive->ukuran_byte).')';
-            } else {
-                $pesan[] = 'Google Drive: gagal: '.($drive->pesan_gagal ?? 'terjadi kesalahan');
-            }
-        }
-
-        $semuaSukses = ($lokal === null || $lokal->status === BackupArsip::STATUS_SUKSES)
-            && ($drive === null || $drive->status === BackupArsip::STATUS_SUKSES);
 
         return redirect()->route('backup.index')
-            ->with($semuaSukses ? 'success' : 'error', implode(' · ', $pesan));
+            ->with('error', BackupService::LABEL_LOKAL.': gagal: '.($lokal->pesan_gagal ?? 'terjadi kesalahan'));
+    }
+
+    /**
+     * Tombol "Ganti kode": arsip berikutnya memakai kode baru, arsip lama
+     * tetap memakai kode lama (tidak di-re-enkripsi).
+     */
+    public function gantiKode()
+    {
+        BackupKode::ganti(currentWarung());
+
+        return redirect()->route('backup.index')
+            ->with('success', 'Kode pemulihan baru dibuat. Arsip lama tetap memakai kode sebelumnya.');
+    }
+
+    /**
+     * Tombol "Sync ke Google Drive": unggah manual arsip lokal yang belum
+     * tersinkron.
+     */
+    public function sinkronDrive()
+    {
+        try {
+            $hasil = $this->backup->sinkronDrive(currentWarung());
+        } catch (RuntimeException $e) {
+            return redirect()->route('backup.index')->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('backup.index')
+            ->with('success', $hasil['terunggah'].' arsip diunggah, '.$hasil['dilewati'].' dilewati.');
+    }
+
+    /**
+     * Cari arsip lintas warung dengan kode pemulihan. Hanya id baris kode
+     * yang disimpan di session — kode mentah tidak pernah di-flash.
+     */
+    public function cariArsip(Request $request)
+    {
+        $request->validate(['kode' => ['required', 'string']]);
+
+        $kodeBaris = BackupKode::cariDenganKode((string) $request->input('kode'));
+
+        if ($kodeBaris === null) {
+            session()->forget('backup_restore_kode_id');
+
+            return redirect()->route('backup.index')
+                ->with('error', 'Kode pemulihan tidak ditemukan.');
+        }
+
+        $arsips = BackupArsip::withoutGlobalScope('warung')
+            ->where('kode_id', $kodeBaris->getKey())
+            ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->orderByDesc('dibuat_pada')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($arsips->isEmpty()) {
+            session()->forget('backup_restore_kode_id');
+
+            return redirect()->route('backup.index')
+                ->with('error', 'Kode pemulihan tidak ditemukan.');
+        }
+
+        $sessionId = (int) $kodeBaris->getKey();
+        session(['backup_restore_kode_id' => $sessionId]);
+
+        $view = $this->index();
+
+        return $view->with([
+            'arsipHasilCari' => $arsips,
+            'kodeCariId' => $sessionId,
+        ]);
     }
 
     /**
@@ -248,22 +321,68 @@ class BackupController extends Controller
     }
 
     /**
-     * Pulihkan dari unggahan `.zip` ATAU arsip lokal terdaftar (`arsip_id`,
-     * milik warung target saja) ke warung kosong terpilih (`warung_id`).
+     * Pulihkan dari hasil pencarian kode (`arsip_id`, diverifikasi terhadap
+     * session) ATAU unggahan `.zip` + kode ke warung kosong terpilih.
      */
     public function restore(Request $request)
     {
         $aturan = [
             'warung_id' => ['required', 'integer'],
             'arsip_id' => ['nullable', 'integer'],
+            'kode' => ['nullable', 'string'],
             'file' => ['nullable', 'file', 'mimes:zip', 'max:'.(int) ((int) config('backup.max_upload', 200 * 1024 * 1024) / 1024)],
         ];
 
         $request->validate($aturan);
 
-        if (! $request->hasFile('file') && blank($request->input('arsip_id'))) {
+        $adaFile = $request->hasFile('file');
+        $arsipId = $request->input('arsip_id');
+
+        if (! $adaFile && blank($arsipId)) {
             return redirect()->route('backup.index')
-                ->with('error', 'Pilih berkas .zip arsip atau arsip lokal terlebih dahulu.');
+                ->with('error', 'Pilih berkas .zip arsip atau arsip hasil pencarian terlebih dahulu.');
+        }
+
+        $dariArsip = ! $adaFile;
+
+        $kodePakai = null;
+        $arsip = null;
+
+        if ($dariArsip) {
+            $kodeId = session('backup_restore_kode_id');
+
+            $arsip = BackupArsip::withoutGlobalScope('warung')
+                ->whereKey((int) $arsipId)
+                ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+                ->where('status', BackupArsip::STATUS_SUKSES)
+                ->first();
+
+            if ($kodeId === null || $arsip === null || $arsip->kode_id === null
+                || (int) $arsip->kode_id !== (int) $kodeId
+            ) {
+                session()->forget('backup_restore_kode_id');
+
+                return redirect()->route('backup.index')
+                    ->with('error', 'Kode pemulihan tidak ditemukan.');
+            }
+
+            $kodeBaris = BackupKode::withoutGlobalScope('warung')->find((int) $kodeId);
+
+            if ($kodeBaris === null) {
+                session()->forget('backup_restore_kode_id');
+
+                return redirect()->route('backup.index')
+                    ->with('error', 'Kode pemulihan tidak ditemukan.');
+            }
+
+            $kodePakai = (string) $kodeBaris->kode;
+        } else {
+            $kodePakai = BackupKode::normalisasi((string) $request->input('kode', ''));
+
+            if ($kodePakai === null) {
+                return redirect()->route('backup.index')
+                    ->with('error', 'Kode pemulihan tidak ditemukan.');
+            }
         }
 
         $target = $this->warungTargetRestore((int) $request->input('warung_id'));
@@ -281,31 +400,28 @@ class BackupController extends Controller
         }
 
         try {
-            if ($request->hasFile('file')) {
-                $pathZip = $request->file('file')->getRealPath();
-            } else {
-                $arsip = BackupArsip::withoutGlobalScope('warung')
-                    ->whereKey((int) $request->input('arsip_id'))
-                    ->where('warung_id', (int) $target->getKey())
-                    ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
-                    ->where('status', BackupArsip::STATUS_SUKSES)
-                    ->first();
-
-                if ($arsip === null) {
-                    return redirect()->route('backup.index')
-                        ->with('error', 'Arsip lokal tidak ditemukan untuk warung tujuan.');
-                }
-
+            if ($dariArsip) {
                 $pathZip = $this->backup->pathLokal($arsip->nama_berkas);
+
+                if (! is_file($pathZip)) {
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Arsip lokal tidak ditemukan.');
+                }
+            } else {
+                $pathZip = $request->file('file')->getRealPath();
             }
 
-            $this->backup->pulihkan($pathZip, $target, $admin);
+            $this->backup->pulihkan($pathZip, $target, $admin, $kodePakai);
         } catch (RuntimeException $e) {
             return redirect()->route('backup.index')
                 ->with('error', $e->getMessage());
         } catch (Throwable) {
             return redirect()->route('backup.index')
                 ->with('error', 'Restore gagal. Tidak ada data yang berubah.');
+        }
+
+        if ($dariArsip) {
+            session()->forget('backup_restore_kode_id');
         }
 
         return redirect()->route('backup.index')

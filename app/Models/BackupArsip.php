@@ -38,6 +38,7 @@ class BackupArsip extends Model
      */
     protected $fillable = [
         'warung_id',
+        'kode_id',
         'nama_berkas',
         'tujuan',
         'ukuran_byte',

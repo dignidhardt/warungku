@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AnggotaWarung;
 use App\Models\BackupArsip;
 use App\Models\BackupGoogleDrive;
+use App\Models\BackupKode;
 use App\Models\Pengguna;
 use App\Models\User;
 use App\Models\Warung;
@@ -26,8 +27,9 @@ use Tests\TestCase;
 use ZipArchive;
 
 /**
- * Fitur Backup Warungku: arsip .zip terenkripsi per warung, tujuan lokal +
- * Google Drive admin, restore ke warung baru/kosong.
+ * Fitur Backup Warungku mandiri: arsip .zip terenkripsi dengan kode
+ * pemulihan per warung, tujuan lokal + sinkron Drive manual, restore ke
+ * warung baru/kosong.
  *
  * Semua panggilan jaringan Google Drive di-`Http::fake()` (tanpa jaringan).
  * Direktori lokal diarahkan ke `storage/framework/testing/...` supaya tidak
@@ -51,11 +53,11 @@ class BackupTest extends TestCase
         $this->dirLokalUji = $this->dirUji.'/lokal';
         File::ensureDirectoryExists($this->dirLokalUji);
 
-        // Passphrase uji + direktori lokal diarahkan ke tmp test.
+        // Kode pemulihan per warung dibuat otomatis; direktori lokal tmp test.
         config([
-            'backup.passphrase' => 'sandi-backup-uji-123',
             'backup.lokal_dir' => 'framework/testing/'.basename($this->dirUji).'/lokal',
-            'backup.retensi' => 14,
+            'backup.retensi_hari' => 90,
+            'backup.kuota_lokal_byte' => 2 * 1024 * 1024 * 1024,
             'backup.folder_drive' => 'Warungku',
             'backup.max_upload' => 200 * 1024 * 1024,
         ]);
@@ -240,6 +242,11 @@ class BackupTest extends TestCase
         return app(BackupService::class);
     }
 
+    private function kodeAktif(Warung $warung): string
+    {
+        return (string) BackupKode::aktifUntuk($warung)->kode;
+    }
+
     private function pathArsipLokal(BackupArsip $arsip): string
     {
         return $this->service()->pathLokal($arsip->nama_berkas);
@@ -309,8 +316,8 @@ class BackupTest extends TestCase
         $this->assertSame(BackupArsip::STATUS_SUKSES, $lokal->status, 'Backup lokal harus sukses: '.($lokal->pesan_gagal ?? ''));
         $this->assertFileExists($this->pathArsipLokal($lokal));
 
-        // Bisa dibuka dengan passphrase yang benar.
-        $zip = ArchiveCrypto::buka($this->pathArsipLokal($lokal));
+        // Bisa dibuka dengan kode pemulihan aktif milik warung.
+        $zip = ArchiveCrypto::buka($this->pathArsipLokal($lokal), $this->kodeAktif($warung));
         $manifestIsi = $zip->getFromName('manifest.json');
         $this->assertNotFalse($manifestIsi);
         $manifest = json_decode((string) $manifestIsi, true);
@@ -318,17 +325,12 @@ class BackupTest extends TestCase
         $this->assertSame(1, (int) $manifest['format_version']);
         $zip->close();
 
-        // Tanpa passphrase -> fail-fast bersih, tanpa arsip tanpa enkripsi.
-        config(['backup.passphrase' => null]);
-
-        $gagal = false;
-        try {
-            $this->service()->jalankan($warung, 'manual');
-        } catch (RuntimeException) {
-            $gagal = true;
-        }
-
-        $this->assertTrue($gagal, 'Passphrase kosong harus gagal cepat (fail-fast).');
+        // Kode pemulihan tersimpan terenkripsi, 52 karakter, hash cocok.
+        $kodeBaris = BackupKode::aktifUntuk($warung);
+        $kode = $this->kodeAktif($warung);
+        $this->assertSame(52, strlen($kode));
+        $this->assertSame(hash('sha256', $kode), $kodeBaris->kode_hash);
+        $this->assertSame($kodeBaris->getKey(), $lokal->kode_id);
     }
 
     // ---------- 2. Isi arsip benar: tabel, gambar, tanpa pending/sistem ----------
@@ -342,7 +344,7 @@ class BackupTest extends TestCase
         $lokal = $hasil['lokal'];
         $this->assertSame(BackupArsip::STATUS_SUKSES, $lokal->status);
 
-        $zip = ArchiveCrypto::buka($this->pathArsipLokal($lokal));
+        $zip = ArchiveCrypto::buka($this->pathArsipLokal($lokal), $this->kodeAktif($warung));
 
         $transaksis = json_decode((string) $zip->getFromName('data/transaksis.json'), true);
         $this->assertIsArray($transaksis);
@@ -367,9 +369,9 @@ class BackupTest extends TestCase
         $zip->close();
     }
 
-    // ---------- 3. Passphrase salah gagal bersih ----------
+    // ---------- 3. Kode pemulihan salah gagal bersih ----------
 
-    public function test_passphrase_salah_gagal_bersih(): void
+    public function test_kode_pemulihan_salah_gagal_bersih(): void
     {
         $skenario = $this->skenarioWarungSumber();
         $warung = $skenario['warung'];
@@ -387,16 +389,19 @@ class BackupTest extends TestCase
 
         $this->assertSame('Sandi arsip tidak cocok', $pesan);
 
-        // Restore dengan sandi config yang salah juga gagal bersih tanpa data bocor.
-        config(['backup.passphrase' => 'sandi-yang-salah']);
-
+        // Restore dengan kode yang salah juga gagal bersih tanpa data bocor.
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Target Salah')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
 
         $pesanRestore = null;
         try {
-            $this->service()->pulihkan($this->pathArsipLokal($lokal), $target, $skenario['admin']);
+            $this->service()->pulihkan(
+                $this->pathArsipLokal($lokal),
+                $target,
+                $skenario['admin'],
+                'KODE-SALAH-YANG-TIDAK-COCOK'
+            );
         } catch (RuntimeException $e) {
             $pesanRestore = $e->getMessage();
         }
@@ -404,7 +409,7 @@ class BackupTest extends TestCase
         $this->assertSame('Sandi arsip tidak cocok', $pesanRestore);
     }
 
-    // ---------- 4. Retensi memangkas lebih dari 14 ----------
+    // ---------- 4. Retensi 90 hari + kuota + gagal 30 hari ----------
 
     public function test_retensi_memangkas_lebih_dari_14(): void
     {
@@ -412,65 +417,53 @@ class BackupTest extends TestCase
         $warung = $skenario['warung'];
         $warungId = (int) $warung->getKey();
 
-        // 16 arsip sukses + file fisik, dibuat berurut.
-        for ($i = 0; $i < 16; $i++) {
-            $nama = sprintf('backup-warungku-w%d-uji-%04d.zip', $warungId, $i);
-            File::put($this->dirLokalUji.'/'.$nama, 'isi-arsip-'.$i);
-
+        // Arsip sukses: satu >90 hari (lokal + Drive), satu 89 hari (selamat).
+        foreach ([
+            ['backup-lama-lokal.zip', BackupArsip::TUJUAN_LOKAL, 91],
+            ['backup-baru-lokal.zip', BackupArsip::TUJUAN_LOKAL, 89],
+        ] as [$nama, $tujuan, $hari]) {
+            File::put($this->dirLokalUji.'/'.$nama, 'isi-'.$nama);
             BackupArsip::withoutGlobalScope('warung')->create([
                 'warung_id' => $warungId,
                 'nama_berkas' => $nama,
-                'tujuan' => BackupArsip::TUJUAN_LOKAL,
+                'tujuan' => $tujuan,
                 'ukuran_byte' => 10,
-                'sha256' => hash('sha256', 'isi-'.$i),
+                'sha256' => hash('sha256', $nama),
                 'drive_file_id' => null,
                 'manifest_version' => 1,
                 'pemicu' => 'manual',
                 'status' => BackupArsip::STATUS_SUKSES,
                 'pesan_gagal' => null,
-                'dibuat_pada' => Carbon::now()->subDays(16 - $i),
+                'dibuat_pada' => Carbon::now()->subDays($hari),
             ]);
         }
 
-        // Juga satu arsip Drive sukses yang lewat retensi (per tujuan terpisah).
-        $koneksi = $this->hubungkanDriveUji($warung);
-        $this->assertNotNull($koneksi);
-
+        $this->hubungkanDriveUji($warung);
         BackupArsip::withoutGlobalScope('warung')->create([
             'warung_id' => $warungId,
-            'nama_berkas' => 'backup-drive-lama.zip',
+            'nama_berkas' => 'backup-lama-drive.zip',
             'tujuan' => BackupArsip::TUJUAN_GOOGLE_DRIVE,
             'ukuran_byte' => 10,
-            'sha256' => hash('sha256', 'x'),
+            'sha256' => hash('sha256', 'drive'),
             'drive_file_id' => 'drive-file-lama',
             'manifest_version' => 1,
             'pemicu' => 'otomatis',
             'status' => BackupArsip::STATUS_SUKSES,
             'pesan_gagal' => null,
-            'dibuat_pada' => Carbon::now()->subDays(20),
+            'dibuat_pada' => Carbon::now()->subDays(91),
         ]);
 
         $this->service()->terapkanRetensi($warung);
 
-        $tersisaLokal = BackupArsip::withoutGlobalScope('warung')
+        $sisa = BackupArsip::withoutGlobalScope('warung')
             ->where('warung_id', $warungId)
-            ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
             ->where('status', BackupArsip::STATUS_SUKSES)
-            ->count();
+            ->pluck('nama_berkas')->all();
 
-        $this->assertSame(14, $tersisaLokal, 'Retensi lokal harus menyisakan tepat 14 arsip sukses.');
-
-        $this->assertFileDoesNotExist($this->dirLokalUji.'/backup-warungku-w'.$warungId.'-uji-0000.zip');
-        $this->assertFileDoesNotExist($this->dirLokalUji.'/backup-warungku-w'.$warungId.'-uji-0001.zip');
-        $this->assertFileExists($this->dirLokalUji.'/backup-warungku-w'.$warungId.'-uji-0015.zip');
-
-        // Drive: retensi per tujuan terpisah; 1 arsip drive tetap (<=14).
-        $tersisaDrive = BackupArsip::withoutGlobalScope('warung')
-            ->where('warung_id', $warungId)
-            ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
-            ->where('status', BackupArsip::STATUS_SUKSES)
-            ->count();
-        $this->assertSame(1, $tersisaDrive);
+        $this->assertContains('backup-baru-lokal.zip', $sisa, 'Arsip 89 hari harus selamat.');
+        $this->assertNotContains('backup-lama-lokal.zip', $sisa, 'Arsip >90 hari lokal harus terhapus.');
+        $this->assertNotContains('backup-lama-drive.zip', $sisa, 'Arsip >90 hari Drive harus terhapus.');
+        $this->assertFileDoesNotExist($this->dirLokalUji.'/backup-lama-lokal.zip');
 
         // Baris gagal > 30 hari terhapus otomatis.
         $gagalLama = BackupArsip::withoutGlobalScope('warung')->create([
@@ -518,7 +511,7 @@ class BackupTest extends TestCase
             'Warung target hasil seed harus lolos cek kosong.'
         );
 
-        $this->service()->pulihkan($this->pathArsipLokal($lokal), $target, $admin);
+        $this->service()->pulihkan($this->pathArsipLokal($lokal), $target, $admin, $this->kodeAktif($sumber));
 
         $targetId = (int) $target->getKey();
 
@@ -617,7 +610,7 @@ class BackupTest extends TestCase
 
         $pesan = null;
         try {
-            $this->service()->pulihkan($this->pathArsipLokal($lokal), $target, $skenario['admin']);
+            $this->service()->pulihkan($this->pathArsipLokal($lokal), $target, $skenario['admin'], $this->kodeAktif($sumber));
         } catch (RuntimeException $e) {
             $pesan = $e->getMessage();
         }
@@ -788,12 +781,301 @@ class BackupTest extends TestCase
 
         $pesan = null;
         try {
-            $this->service()->pulihkan($pathJahat, $target, $skenario['admin']);
+            $this->service()->pulihkan($pathJahat, $target, $skenario['admin'], str_repeat('A', 52));
         } catch (RuntimeException $e) {
             $pesan = $e->getMessage();
         }
 
         $this->assertNotNull($pesan);
         $this->assertStringContainsString('tidak valid', (string) $pesan);
+    }
+
+    // ---------- Test baru: kode pemulihan mandiri ----------
+
+    public function test_kode_pemulihan_otomatis_dibuat_dan_tampil_di_halaman(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+
+        $this->assertDatabaseCount('backup_kodes', 0);
+
+        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons->assertOk();
+
+        $baris = BackupKode::withoutGlobalScope('warung')->where('warung_id', $warung->getKey())->first();
+        $this->assertNotNull($baris, 'Kode aktif harus dibuat otomatis saat membuka laman Backup.');
+        $this->assertTrue((bool) $baris->aktif);
+
+        $kode = (string) $baris->kode;
+        $respons->assertSee(BackupKode::format($kode));
+        $respons->assertSee('Salin');
+        $respons->assertSee('Ganti kode');
+        $respons->assertDontSee('hubungi pemilik platform');
+    }
+
+    public function test_ganti_kode_arsip_lama_tetap_dengan_kode_lama(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+        $admin = $skenario['admin'];
+
+        $kodeA = $this->kodeAktif($warung);
+        $hasilA = $this->service()->jalankan($warung, 'manual');
+        $arsipLama = $hasilA['lokal'];
+        $barisA = BackupKode::aktifUntuk($warung);
+        $this->assertSame($barisA->getKey(), $arsipLama->kode_id);
+
+        $this->actingAs($skenario['akunAdmin'], 'web')
+            ->post(route('backup.kode.ganti'))
+            ->assertRedirect(route('backup.index'));
+
+        $kodeB = $this->kodeAktif($warung);
+        $this->assertNotSame($kodeA, $kodeB, 'Kode baru harus berbeda dari kode lama.');
+
+        $hasilB = $this->service()->jalankan($warung, 'manual');
+        $arsipBaru = $hasilB['lokal'];
+        $barisB = BackupKode::aktifUntuk($warung);
+        $this->assertSame($barisB->getKey(), $arsipBaru->kode_id);
+        $this->assertNotSame($arsipLama->kode_id, $arsipBaru->kode_id);
+
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Kode Lama')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($admin, $target, AnggotaWarung::PERAN_ADMIN);
+
+        $this->service()->pulihkan($this->pathArsipLokal($arsipLama), $target, $admin, $kodeA);
+        $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+
+        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons->assertOk();
+        $respons->assertSee(BackupKode::format($kodeA));
+    }
+
+    public function test_restore_lintas_warung_dengan_kode_pemulihan(): void
+    {
+        $sumber = $this->skenarioWarungSumber();
+        $warungSumber = $sumber['warung'];
+        $hasil = $this->service()->jalankan($warungSumber, 'manual');
+        $arsip = $hasil['lokal'];
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
+        $kode = $this->kodeAktif($warungSumber);
+
+        // Admin warung-2 mencari arsip warung-1 dengan kode warung-1.
+        $admin2 = $this->buatPengguna(['nama' => 'Admin Warung Dua']);
+        $warung2 = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Dua')]);
+        $this->lekatkan($admin2, $warung2, AnggotaWarung::PERAN_ADMIN);
+        $akun2 = $this->buatAkunPanel($admin2, $warung2, 'admin');
+
+        $this->actingAs($akun2, 'web')
+            ->post(route('backup.restore.cari'), ['kode' => BackupKode::format($kode)])
+            ->assertOk()
+            ->assertSee($arsip->nama_berkas);
+
+        $kodeId = session('backup_restore_kode_id');
+        $this->assertNotNull($kodeId);
+
+        // Warung kosong milik admin-2 sebagai target restore.
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Dua')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
+
+        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+            'arsip_id' => $arsip->getKey(),
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'));
+
+        $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+        $this->assertNull(session('backup_restore_kode_id'), 'Session kode harus dihapus setelah restore sukses.');
+    }
+
+    public function test_kode_tidak_dikenal_pesan_seragam(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $namaSumber = $skenario['warung']->nama;
+        $arsip = $this->service()->jalankan($skenario['warung'], 'manual')['lokal'];
+
+        $this->actingAs($skenario['akunAdmin'], 'web')
+            ->post(route('backup.restore.cari'), ['kode' => str_repeat('Z', 52)])
+            ->assertRedirect(route('backup.index'))
+            ->assertSessionHas('error', 'Kode pemulihan tidak ditemukan.');
+
+        $this->assertNull(session('backup_restore_kode_id'));
+        $this->assertFalse(
+            str_contains((string) session('error'), $namaSumber)
+            || str_contains((string) session('error'), $arsip->nama_berkas)
+        );
+    }
+
+    public function test_sync_drive_manual_mengunggah_yang_belum_ada(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+        $this->hubungkanDriveUji($warung);
+
+        $this->service()->jalankan($warung, 'manual');
+        $this->service()->jalankan($warung, 'manual');
+
+        $lokal = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->get();
+        $this->assertCount(2, $lokal);
+
+        $this->actingAs($skenario['akunAdmin'], 'web')
+            ->post(route('backup.drive.sync'))
+            ->assertRedirect(route('backup.index'))
+            ->assertSessionHas('success', '2 arsip diunggah, 0 dilewati.');
+
+        $drive = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->get();
+        $this->assertCount(2, $drive);
+
+        foreach ($lokal as $arsipLokal) {
+            $pasangan = $drive->firstWhere('nama_berkas', $arsipLokal->nama_berkas);
+            $this->assertNotNull($pasangan);
+            $this->assertSame('manual', $pasangan->pemicu);
+            $this->assertSame($arsipLokal->sha256, $pasangan->sha256);
+            $this->assertSame($arsipLokal->kode_id, $pasangan->kode_id);
+        }
+
+        $this->actingAs($skenario['akunAdmin'], 'web')
+            ->post(route('backup.drive.sync'))
+            ->assertRedirect(route('backup.index'))
+            ->assertSessionHas('success', '0 arsip diunggah, 2 dilewati.');
+
+        $this->assertSame(2, BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->count());
+    }
+
+    public function test_jalankan_tidak_lagi_mengunggah_ke_drive(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+        $koneksi = $this->hubungkanDriveUji($warung);
+        $this->assertNotNull($koneksi);
+
+        Http::fake(fn () => Http::response([], 200));
+
+        $hasil = $this->service()->jalankan($warung, 'manual');
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $hasil['lokal']->status);
+        $this->assertArrayNotHasKey('drive', $hasil);
+
+        Http::assertNothingSent();
+        $this->assertSame(0, BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
+            ->count());
+    }
+
+    public function test_kuota_lokal_memangkas_arsip_tertua(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+        $warungId = (int) $warung->getKey();
+        config(['backup.kuota_lokal_byte' => 25]);
+
+        foreach ([0 => 5, 1 => 4, 2 => 3] as $i => $hari) {
+            $nama = sprintf('backup-warungku-w%d-kuota-%d.zip', $warungId, $i);
+            File::put($this->dirLokalUji.'/'.$nama, 'isi-'.$i);
+
+            BackupArsip::withoutGlobalScope('warung')->create([
+                'warung_id' => $warungId,
+                'nama_berkas' => $nama,
+                'tujuan' => BackupArsip::TUJUAN_LOKAL,
+                'ukuran_byte' => 10,
+                'sha256' => hash('sha256', $nama),
+                'drive_file_id' => null,
+                'manifest_version' => 1,
+                'pemicu' => 'manual',
+                'status' => BackupArsip::STATUS_SUKSES,
+                'pesan_gagal' => null,
+                'dibuat_pada' => Carbon::now()->subDays($hari),
+            ]);
+        }
+
+        $this->service()->terapkanRetensi($warung);
+
+        $tersisa = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warungId)
+            ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->pluck('nama_berkas')->all();
+
+        $this->assertNotContains('backup-warungku-w'.$warungId.'-kuota-0.zip', $tersisa);
+        $this->assertContains('backup-warungku-w'.$warungId.'-kuota-2.zip', $tersisa);
+        $this->assertFileDoesNotExist($this->dirLokalUji.'/backup-warungku-w'.$warungId.'-kuota-0.zip');
+        $this->assertSame(
+            20,
+            (int) BackupArsip::withoutGlobalScope('warung')
+                ->where('warung_id', $warungId)
+                ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+                ->where('status', BackupArsip::STATUS_SUKSES)
+                ->sum('ukuran_byte')
+        );
+    }
+
+    public function test_retensi_90_hari_menghapus_arsip_tua(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+        $warungId = (int) $warung->getKey();
+        $this->hubungkanDriveUji($warung);
+
+        foreach ([
+            ['backup-tua-lokal.zip', BackupArsip::TUJUAN_LOKAL, 95],
+            ['backup-tua-drive.zip', BackupArsip::TUJUAN_GOOGLE_DRIVE, 95],
+            ['backup-muda-lokal.zip', BackupArsip::TUJUAN_LOKAL, 89],
+        ] as [$nama, $tujuan, $hari]) {
+            if ($tujuan === BackupArsip::TUJUAN_LOKAL) {
+                File::put($this->dirLokalUji.'/'.$nama, 'isi-'.$nama);
+            }
+
+            BackupArsip::withoutGlobalScope('warung')->create([
+                'warung_id' => $warungId,
+                'nama_berkas' => $nama,
+                'tujuan' => $tujuan,
+                'ukuran_byte' => 10,
+                'sha256' => hash('sha256', $nama),
+                'drive_file_id' => $tujuan === BackupArsip::TUJUAN_GOOGLE_DRIVE ? 'drive-file-tua' : null,
+                'manifest_version' => 1,
+                'pemicu' => 'manual',
+                'status' => BackupArsip::STATUS_SUKSES,
+                'pesan_gagal' => null,
+                'dibuat_pada' => Carbon::now()->subDays($hari),
+            ]);
+        }
+
+        $this->service()->terapkanRetensi($warung);
+
+        $tersisa = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warungId)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->pluck('nama_berkas')->all();
+
+        $this->assertNotContains('backup-tua-lokal.zip', $tersisa);
+        $this->assertNotContains('backup-tua-drive.zip', $tersisa);
+        $this->assertContains('backup-muda-lokal.zip', $tersisa);
+    }
+
+    public function test_halaman_menampilkan_kode_tombol_sync_dan_input_kode(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $this->hubungkanDriveUji($skenario['warung']);
+
+        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons->assertOk();
+        $respons->assertSee('Kode pemulihan');
+        $respons->assertSee('Backup sekarang');
+        $respons->assertSee('Sync ke Google Drive');
+        $respons->assertSee('Cari arsip');
+        $respons->assertSee('name="kode"', false);
+        $respons->assertDontSee('hubungi pemilik platform');
+        $respons->assertDontSee('arsip-lokal');
     }
 }

@@ -343,6 +343,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/backup/jalankan', [BackupController::class, 'jalankan'])
             ->middleware('throttle:5,1')
             ->name('backup.jalankan');
+        Route::post('/backup/kode/ganti', [BackupController::class, 'gantiKode'])
+            ->middleware('throttle:5,1')
+            ->name('backup.kode.ganti');
+        Route::post('/backup/drive/sync', [BackupController::class, 'sinkronDrive'])
+            ->middleware('throttle:5,1')
+            ->name('backup.drive.sync');
+        Route::post('/backup/restore/cari', [BackupController::class, 'cariArsip'])
+            ->middleware('throttle:5,1')
+            ->name('backup.restore.cari');
         Route::get('/backup/drive/hubungkan', [BackupController::class, 'hubungkanDrive'])->name('backup.drive.hubungkan');
         Route::post('/backup/drive/putuskan', [BackupController::class, 'putuskanDrive'])->name('backup.drive.putuskan');
         Route::post('/backup/restore', [BackupController::class, 'restore'])

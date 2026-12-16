@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'passphrase' => env('WARUNGKU_BACKUP_PASSPHRASE'),
     'lokal_dir' => env('BACKUP_LOKAL_DIR', 'backup-lokal'),
-    'retensi' => 14,
+    'retensi_hari' => 90,
+    'kuota_lokal_byte' => 2 * 1024 * 1024 * 1024,
     'folder_drive' => 'Warungku',
     'max_upload' => 200 * 1024 * 1024,
 ];

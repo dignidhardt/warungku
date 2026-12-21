@@ -3,9 +3,9 @@
    Merah hanya untuk hal fungsional (error / tombol hapus). */
 
 @font-face {
-    font-family: 'Inter';
-    src: url('../fonts/inter-variable-latin.woff2') format('woff2');
-    font-weight: 100 900;
+    font-family: 'Google Sans';
+    src: url('../fonts/googlesans-variable-latin.woff2') format('woff2');
+    font-weight: 400 700;
     font-style: normal;
     font-display: swap;
 }
@@ -55,7 +55,7 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    font-family: 'Google Sans', system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
 body {
@@ -1779,7 +1779,7 @@ body.halaman-auth {
     min-height: 100vh;
     background: linear-gradient(135deg, #0D9D8D 0%, #0B7E72 100%);
     padding: 20px;
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+    font-family: 'Google Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
 }
 body.halaman-auth * { font-family: inherit; }
 

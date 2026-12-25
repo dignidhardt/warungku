@@ -9,7 +9,10 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
-- **Chatbot streaming (SSE)** — jawaban bot mengalir potongan demi potongan lewat `POST /chatbot/kirim/stream` (`ChatbotService::kirimStream`, parser `delta.content`/`delta.tool_calls`; field `reasoning` tidak ditampilkan); input langsung dikosongkan saat Enter dan dipulihkan bila gagal.
+- **Riwayat Pembelian jadi sub-laman Inventaris + semua tambah stok tercatat sebagai Pembelian** — kolom `pembelians.sumber` (`manual`/`restok`/`stok_awal`, migrasi `2026_12_25_000003`) dan label asal di detail pembelian. Tombol "+ Stok" (dengan Harga Beli & Tanggal baru di popup) dan Tambah Produk dengan stok awal kini mencatat dokumen Pembelian lewat `PembelianService::catatStokMasuk`; sesuaikan stok tetap tidak membuat Pembelian. Tombol "Riwayat Pembelian" ditaruh di header Inventaris sebelah "Riwayat Stok", entri sidebar admin/gudang dihapus, dan tombol kembali di `/pembelian` mengarah ke Inventaris.
+- **Kartu baca-saja "Pembelian Barang" di laman Pengeluaran** pada rentang tanggal yang sama (tanpa menulis ke `pengeluarans` supaya biaya tidak dobel hitung di Laba Rugi), lengkap dengan peringatan jangan mencatat kulakan ulang di form Pengeluaran.
+
+- **Chatbot indikator tunggu** gelembung sementara "Sedang berpikir…" selama bot menyiapkan jawaban (streaming SSE dicabut karena kurang mulus); input tetap langsung kosong saat Enter dan dipulihkan bila gagal.
 - **Chatbot ronde 2 — panel sesi dua kolom** (kiri daftar sesi, kanan percakapan), `Percakapan Baru`, dan **Hapus Riwayat** per sesi (sembunyi dari tampilan, arsip tetap tersimpan); konteks percakapan kini per sesi.
 - **Pemilih 3 model NVIDIA** (`super-vl`, `lightning`, `ultra`) lewat dropdown, lepas dari combo `CHATBOT_MODEL` (legacy).
 - **Aksi tulis lewat draf + konfirmasi**: tambah pemasukan/pengeluaran/master, chat WA pemasok, dan unduh laporan (PDF/Excel bertanda tangan), dengan pengecekan peran, draf kedaluwarsa 10 menit, dan konfirmasi `"ya"`/`"batal"` deterministik.
@@ -364,6 +367,12 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 - 26 kerentanan pada 8 paket dependency diperbaiki (Laravel, Guzzle,
   CommonMark, Flysystem, PHPSpreadsheet, Symfony). `composer audit` kini bersih.
+
+### Diubah
+
+- Hapus produk yang punya riwayat pembelian kini ditolak dengan pesan jelas (bukan error 500 dari FK).
+- Konversi harga beli kemasan ke satuan dasar diperbaiki di `PembelianService` (qty satuan dasar, `harga_beli` per satuan dasar, subtotal tetap qty input × harga input).
+- Tautan Ringkasan ("Catat" Pengeluaran → `keuangan.pengeluaran`, "Kelola" Pembelian → `pembelian.index`) dan tombol Beranda ("Catat pembelian" → "Tambah stok") dirapikan; pembatalan pembelian kembali ke `/pembelian`.
 
 ## [1.0.0] - 2026-10-19
 

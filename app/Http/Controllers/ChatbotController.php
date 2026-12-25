@@ -13,9 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChatbotController extends Controller
 {
@@ -258,139 +256,6 @@ class ChatbotController extends Controller
         }
 
         return new RedirectResponse(route('chatbot.index').'#bawah');
-    }
-
-    public function kirimStream(Request $request): StreamedResponse|JsonResponse|RedirectResponse
-    {
-        $warung = currentWarung();
-        if ($warung === null) {
-            return response()->json(['ok' => false, 'galat' => 'Pilih warung dulu untuk memakai Chatbot.'], 403);
-        }
-
-        $penggunaId = auth()->user()?->pengguna_id;
-        if ($penggunaId === null) {
-            return response()->json(['ok' => false, 'galat' => 'Akun Anda tidak terikat pengguna. Minta admin memperbaikinya dulu.'], 403);
-        }
-
-        $validasi = $request->validate([
-            'sesi_id' => ['nullable', 'integer'],
-            'model' => ['nullable', 'string'],
-        ]);
-
-        $model = isset($validasi['model']) ? (string) $validasi['model'] : null;
-        if ($model !== null && $model !== '' && ! array_key_exists($model, config('chatbot.model_pilihan', []))) {
-            return response()->json(['ok' => false, 'galat' => 'Model tidak dikenali.'], 422);
-        }
-        $modelKey = $model !== null && $model !== '' ? $model : null;
-
-        $sesiId = isset($validasi['sesi_id']) ? (int) $validasi['sesi_id'] : null;
-        if ($sesiId !== null) {
-            $ada = $this->sesiUntuk([
-                'warung_id' => $warung->getKey(),
-                'pengguna_id' => (int) $penggunaId,
-                'id' => $sesiId,
-            ]);
-
-            if ($ada === null) {
-                return response()->json(['ok' => false, 'galat' => 'Sesi tidak ditemukan.'], 404);
-            }
-        }
-
-        $mentah = $request->input('pesan', '');
-        $pesan = is_string($mentah) ? trim($mentah) : '';
-
-        if ($pesan === '') {
-            return response()->json(['ok' => false, 'galat' => 'Pesan tidak boleh kosong.'], 422);
-        }
-
-        $maks = (int) config('chatbot.pesan_max', 2000);
-        if (mb_strlen($pesan) > $maks) {
-            return response()->json(['ok' => false, 'galat' => 'Pesan terlalu panjang. Maksimal '.$maks.' karakter.'], 422);
-        }
-
-        $warungId = $warung->getKey();
-        $penggunaId = (int) $penggunaId;
-
-        return response()->stream(function () use ($warung, $warungId, $penggunaId, $pesan, $sesiId, $modelKey) {
-            if (function_exists('set_time_limit')) {
-                @set_time_limit(0);
-            }
-            ignore_user_abort(true);
-
-            try {
-                $request->session()->save();
-            } catch (\Throwable) {
-            }
-
-            $kirimEvent = function (array $ev): void {
-                echo 'data: '.json_encode($ev, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n\n";
-                if (ob_get_level() > 0) {
-                    @ob_flush();
-                }
-                flush();
-            };
-
-            try {
-                $hasil = $this->service->kirimStream(
-                    $warung,
-                    $penggunaId,
-                    $pesan,
-                    $sesiId,
-                    $modelKey,
-                    function (string $delta) use ($kirimEvent): void {
-                        $kirimEvent(['tipe' => 'delta', 'teks' => $delta]);
-                    },
-                    function (int $putaran) use ($kirimEvent): void {
-                        $kirimEvent(['tipe' => 'putaran', 'ke' => $putaran]);
-                    }
-                );
-
-                $sesi = ChatbotSesi::withoutGlobalScope('warung')
-                    ->where('warung_id', $warungId)
-                    ->where('pengguna_id', $penggunaId)
-                    ->where('id', $hasil['sesi_id'])
-                    ->first();
-
-                $pesans = ChatbotPesan::withoutGlobalScope('warung')
-                    ->where('warung_id', $warungId)
-                    ->where('pengguna_id', $penggunaId)
-                    ->where('sesi_id', $hasil['sesi_id'])
-                    ->whereNull('disembunyikan_pada')
-                    ->orderByDesc('dibuat_pada')
-                    ->orderByDesc('id')
-                    ->limit(2)
-                    ->get()
-                    ->reverse()
-                    ->values()
-                    ->map(fn ($p) => $this->bentukPesan($p))
-                    ->all();
-
-                $kirimEvent([
-                    'tipe' => 'selesai',
-                    'ok' => true,
-                    'sesi_id' => (int) $hasil['sesi_id'],
-                    'sesi' => $sesi ? $this->bentukSesi($sesi) : null,
-                    'pesans' => $pesans,
-                ]);
-            } catch (ChatbotException $e) {
-                $kirimEvent([
-                    'tipe' => 'galat',
-                    'ok' => false,
-                    'galat' => $e->getMessage() !== '' ? $e->getMessage() : 'Asisten AI sedang tidak bisa menjawab. Coba lagi beberapa saat.',
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('Chatbot stream: '.get_class($e));
-                $kirimEvent([
-                    'tipe' => 'galat',
-                    'ok' => false,
-                    'galat' => 'Terjadi kesalahan saat memproses pesan.',
-                ]);
-            }
-        }, 200, [
-            'Content-Type' => 'text/event-stream; charset=UTF-8',
-            'Cache-Control' => 'no-cache, no-transform',
-            'X-Accel-Buffering' => 'no',
-        ]);
     }
 
     public function sesiHapus(int $id, Request $request): RedirectResponse|JsonResponse

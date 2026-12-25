@@ -40,29 +40,6 @@ class ChatbotService
      */
     public function kirim(Warung $warung, int $penggunaId, string $pesan, ?int $sesiId = null, ?string $model = null): string
     {
-        return $this->proses($warung, $penggunaId, $pesan, $sesiId, $model, null, null)['jawaban'];
-    }
-
-    /**
-     * Kirim satu pesan dengan output streaming: `$onDelta` menerima tiap
-     * potongan teks, `$onPutaran` menandai tiap panggilan gateway (1-based).
-     *
-     * @return array{sesi_id: int, jawaban: string}
-     *
-     * @throws ChatbotException
-     */
-    public function kirimStream(Warung $warung, int $penggunaId, string $pesan, ?int $sesiId = null, ?string $model = null, ?callable $onDelta = null, ?callable $onPutaran = null): array
-    {
-        return $this->proses($warung, $penggunaId, $pesan, $sesiId, $model, $onDelta, $onPutaran);
-    }
-
-    /**
-     * @return array{sesi_id: int, jawaban: string}
-     *
-     * @throws ChatbotException
-     */
-    private function proses(Warung $warung, int $penggunaId, string $pesan, ?int $sesiId, ?string $model, ?callable $onDelta, ?callable $onPutaran): array
-    {
         $isi = trim($pesan);
         $warungId = $warung->getKey();
 
@@ -108,13 +85,10 @@ class ChatbotService
         $konfirmasi = $this->aksi->tanganiKonfirmasi($warung, $penggunaId, (int) $sesi->id, $isi);
         if ($konfirmasi !== null) {
             $jawaban = (string) $konfirmasi['jawaban'];
-            if ($onDelta !== null) {
-                $onDelta($jawaban);
-            }
             $this->simpanAssistant($warung, $penggunaId, $jawaban, (int) $sesi->id);
             $this->sentuhSesi($sesi, $isi, $iniBaru);
 
-            return ['sesi_id' => (int) $sesi->id, 'jawaban' => $jawaban];
+            return $jawaban;
         }
 
         $riwayat = ChatbotPesan::withoutGlobalScope('warung')
@@ -145,12 +119,7 @@ class ChatbotService
         $toolMax = (int) config('chatbot.tool_max', 8000);
 
         for ($putaran = 0; $putaran < $maksPutaran; $putaran++) {
-            if ($onPutaran !== null) {
-                $onPutaran($putaran + 1);
-            }
-            $message = $onDelta !== null
-                ? $this->panggilGatewayStream($pesanApi, $modelId, $onDelta)
-                : $this->panggilGateway($pesanApi, $modelId);
+            $message = $this->panggilGateway($pesanApi, $modelId);
             $toolCalls = $message['tool_calls'] ?? null;
 
             if (! is_array($toolCalls) || $toolCalls === []) {
@@ -160,7 +129,7 @@ class ChatbotService
                     $this->simpanAssistant($warung, $penggunaId, $jawaban, (int) $sesi->id);
                     $this->sentuhSesi($sesi, $isi, $iniBaru);
 
-                    return ['sesi_id' => (int) $sesi->id, 'jawaban' => $jawaban];
+                    return $jawaban;
                 }
 
                 throw new ChatbotException();
@@ -206,13 +175,10 @@ class ChatbotService
         }
 
         $jawaban = 'Saya belum sampai pada jawaban. Coba pertanyaan yang lebih spesifik.';
-        if ($onDelta !== null) {
-            $onDelta($jawaban);
-        }
         $this->simpanAssistant($warung, $penggunaId, $jawaban, (int) $sesi->id);
         $this->sentuhSesi($sesi, $isi, $iniBaru);
 
-        return ['sesi_id' => (int) $sesi->id, 'jawaban' => $jawaban];
+        return $jawaban;
     }
 
     private function sentuhSesi(ChatbotSesi $sesi, string $isiPertama, bool $beriJudul): void
@@ -276,146 +242,6 @@ class ChatbotService
         $message = $terurai['choices'][0]['message'] ?? null;
         if (! is_array($message)) {
             throw new ChatbotException();
-        }
-
-        return $message;
-    }
-
-    /**
-     * POST streaming ke gateway; kembalikan `choices[0].message` yang
-     * dirakit dari chunk SSE, identik bentuknya dengan respons non-stream.
-     *
-     * @param  list<array<string, mixed>>  $pesanApi
-     * @return array<string, mixed>
-     *
-     * @throws ChatbotException
-     */
-    private function panggilGatewayStream(array $pesanApi, string $modelId, callable $onDelta): array
-    {
-        $baseUrl = rtrim((string) config('chatbot.base_url', ''), '/');
-        $kunci = config('chatbot.api_key');
-        if (trim($modelId) === '') {
-            throw new ChatbotException('Model tidak dikenali.');
-        }
-        $timeout = (int) config('chatbot.timeout', 45);
-
-        try {
-            $respons = Http::withToken($kunci ? (string) $kunci : '')
-                ->accept('text/event-stream')
-                ->timeout($timeout)
-                ->withOptions(['stream' => true])
-                ->post($baseUrl.'/chat/completions', [
-                    'model' => $modelId,
-                    'messages' => $pesanApi,
-                    'tools' => $this->data->tools(),
-                    'tool_choice' => 'auto',
-                    'temperature' => 0.2,
-                    'max_tokens' => 800,
-                    'stream' => true,
-                ]);
-        } catch (Throwable) {
-            throw new ChatbotException();
-        }
-
-        if (! $respons->ok()) {
-            throw new ChatbotException();
-        }
-
-        try {
-            $stream = $respons->toPsrResponse()->getBody();
-            if ($stream->isSeekable()) {
-                $stream->rewind();
-            }
-
-            $buffer = '';
-            while (! $stream->eof()) {
-                $potongan = $stream->read(1024);
-                if ($potongan === '') {
-                    break;
-                }
-                $buffer .= $potongan;
-            }
-        } catch (Throwable) {
-            throw new ChatbotException();
-        }
-
-        $teks = '';
-        $toolCalls = [];
-
-        $posisi = 0;
-        $panjang = strlen($buffer);
-        do {
-            while ($posisi < $panjang) {
-                $barisPosisi = strpos($buffer, "\n", $posisi);
-                $baris = $barisPosisi === false
-                    ? substr($buffer, $posisi)
-                    : substr($buffer, $posisi, $barisPosisi - $posisi);
-                $posisi = $barisPosisi === false ? $panjang : $barisPosisi + 1;
-
-                $baris = trim($baris);
-                if (! str_starts_with($baris, 'data:')) {
-                    continue;
-                }
-
-                $data = trim(substr($baris, 5));
-                if ($data === '[DONE]') {
-                    break 2;
-                }
-
-                $json = json_decode($data, true);
-                if (! is_array($json)) {
-                    continue;
-                }
-
-                $delta = $json['choices'][0]['delta'] ?? null;
-                if (! is_array($delta)) {
-                    continue;
-                }
-
-                if (isset($delta['content']) && is_string($delta['content']) && $delta['content'] !== '') {
-                    $teks .= $delta['content'];
-                    $onDelta($delta['content']);
-                }
-
-                if (isset($delta['tool_calls']) && is_array($delta['tool_calls'])) {
-                    foreach ($delta['tool_calls'] as $tc) {
-                        if (! is_array($tc)) {
-                            continue;
-                        }
-                        $idx = (int) ($tc['index'] ?? 0);
-                        if (! isset($toolCalls[$idx])) {
-                            $toolCalls[$idx] = [
-                                'id' => '',
-                                'type' => 'function',
-                                'function' => ['name' => '', 'arguments' => ''],
-                            ];
-                        }
-                        if ($toolCalls[$idx]['id'] === '' && isset($tc['id']) && is_string($tc['id']) && $tc['id'] !== '') {
-                            $toolCalls[$idx]['id'] = $tc['id'];
-                        }
-                        $fungsi = is_array($tc['function'] ?? null) ? $tc['function'] : [];
-                        if (isset($fungsi['name']) && is_string($fungsi['name'])) {
-                            $toolCalls[$idx]['function']['name'] .= $fungsi['name'];
-                        }
-                        if (isset($fungsi['arguments']) && is_string($fungsi['arguments'])) {
-                            $toolCalls[$idx]['function']['arguments'] .= $fungsi['arguments'];
-                        }
-                    }
-                }
-            }
-        } while (false);
-
-        ksort($toolCalls);
-        if ($teks === '' && $toolCalls === []) {
-            throw new ChatbotException();
-        }
-
-        $message = [
-            'role' => 'assistant',
-            'content' => $teks !== '' ? $teks : null,
-        ];
-        if ($toolCalls !== []) {
-            $message['tool_calls'] = array_values($toolCalls);
         }
 
         return $message;

@@ -117,6 +117,99 @@ class ChatbotData
                     ],
                 ],
             ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'tambah_pemasukan',
+                    'description' => 'Siapkan draf pemasukan di luar penjualan. Hanya membuat draf; pengguna harus membalas "ya" untuk menyimpan. Data boleh parsial; kekurangan akan ditanyakan.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'kategori_id' => ['type' => 'integer', 'description' => 'Id kategori pemasukan dari baca_tabel kategori_pemasukans'],
+                            'tanggal' => ['type' => 'string', 'description' => 'Tanggal YYYY-MM-DD'],
+                            'jumlah' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Nominal uang masuk (bulat, minimal 1)'],
+                            'keterangan' => ['type' => 'string', 'description' => 'Keterangan singkat (opsional)'],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'tambah_pengeluaran',
+                    'description' => 'Siapkan draf pengeluaran. Hanya membuat draf; pengguna harus membalas "ya" untuk menyimpan. Data boleh parsial; kekurangan akan ditanyakan.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'kategori_id' => ['type' => 'integer', 'description' => 'Id kategori pengeluaran dari baca_tabel kategori_pengeluarans'],
+                            'tanggal' => ['type' => 'string', 'description' => 'Tanggal YYYY-MM-DD'],
+                            'jumlah' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Nominal uang keluar (bulat, minimal 1)'],
+                            'keterangan' => ['type' => 'string', 'description' => 'Keterangan singkat (opsional)'],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'tambah_master',
+                    'description' => 'Siapkan draf penambahan master data. Hanya membuat draf; pengguna harus membalas "ya" untuk menyimpan.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'tipe' => [
+                                'type' => 'string',
+                                'enum' => ['kategori_produk', 'kategori_pengeluaran', 'kategori_pemasukan', 'satuan_jual', 'satuan_beli', 'metode_bayar', 'pemasok'],
+                                'description' => 'Jenis master data yang ditambahkan',
+                            ],
+                            'nama' => ['type' => 'string', 'description' => 'Nama master data'],
+                            'kode_barang' => ['type' => 'string', 'description' => 'Kode 3 karakter alfanumerik, opsional untuk kategori_produk'],
+                            'telepon' => ['type' => 'string', 'description' => 'Nomor telepon pemasok (opsional)'],
+                            'email' => ['type' => 'string', 'description' => 'Email pemasok (opsional)'],
+                            'alamat' => ['type' => 'string', 'description' => 'Alamat pemasok (opsional)'],
+                            'tipe_metode' => ['type' => 'string', 'enum' => ['tunai', 'qris'], 'description' => 'Tipe metode bayar (opsional)'],
+                            'deskripsi' => ['type' => 'string', 'description' => 'Deskripsi metode bayar (opsional)'],
+                        ],
+                        'required' => ['tipe', 'nama'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'siapkan_chat_pemasok',
+                    'description' => 'Siapkan draf pesan WhatsApp ke pemasok. Hanya membuat draf; pengguna harus membalas "ya" untuk mengirim. Hanya untuk pemasok dengan nomor telepon.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'supplier_id' => ['type' => 'integer', 'description' => 'Id pemasok dari baca_tabel suppliers'],
+                            'pesan' => ['type' => 'string', 'description' => 'Isi pesan WhatsApp (maksimal 1000 karakter)'],
+                        ],
+                        'required' => ['supplier_id', 'pesan'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'buat_unduhan',
+                    'description' => 'Siapkan draf tautan unduh laporan penjualan (PDF/Excel). Hanya membuat draf; pengguna harus membalas "ya" untuk mendapat tautan.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'format' => ['type' => 'string', 'enum' => ['pdf', 'excel'], 'description' => 'Format berkas laporan'],
+                            'dari' => ['type' => 'string', 'description' => 'Tanggal mulai YYYY-MM-DD; kosong = awal bulan berjalan'],
+                            'sampai' => ['type' => 'string', 'description' => 'Tanggal akhir YYYY-MM-DD; kosong = akhir bulan berjalan'],
+                        ],
+                        'required' => ['format'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
         ];
     }
 

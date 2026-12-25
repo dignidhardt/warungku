@@ -366,13 +366,14 @@ Route::middleware('auth')->group(function () {
     });
 
     // ---------- Chatbot (semua peran) ----------
-    // Asisten AI tanya-jawab data warung aktif via 9Router (tool-calling,
-    // read-only). Tanpa IsAdmin: admin, kasir, dan gudang boleh memakai.
-    Route::get('/chatbot/riwayat', [ChatbotController::class, 'riwayatHalaman'])->name('chatbot.riwayat');
-    Route::get('/chatbot/riwayat/data', [ChatbotController::class, 'riwayatData'])->name('chatbot.riwayat.data');
+    Route::get('/chatbot/sesi', [ChatbotController::class, 'sesiIndex'])->name('chatbot.sesi.index');
+    Route::get('/chatbot/sesi/{id}/pesan', [ChatbotController::class, 'sesiPesan'])->name('chatbot.sesi.pesan');
+    Route::post('/chatbot/sesi', [ChatbotController::class, 'sesiBaru'])->name('chatbot.sesi.baru');
+    Route::delete('/chatbot/sesi/{id}/hapus', [ChatbotController::class, 'sesiHapus'])->name('chatbot.sesi.hapus');
+    Route::get('/chatbot/unduh', [ChatbotController::class, 'unduh'])->middleware('signed')->name('chatbot.unduh');
+    Route::get('/chatbot/riwayat', fn () => redirect()->route('chatbot.index'))->name('chatbot.riwayat');
     Route::get('/chatbot', [ChatbotController::class, 'index'])->name('chatbot.index');
     Route::post('/chatbot/kirim', [ChatbotController::class, 'kirim'])->middleware('throttle:20,1')->name('chatbot.kirim');
-    Route::delete('/chatbot/hapus', [ChatbotController::class, 'hapus'])->name('chatbot.hapus');
 
     // ---------- Tutup buku: pekerjaan akhir shift, admin & kasir ----------
     // Laman sendiri (di atas grup admin) supaya kasir bisa membukanya tanpa

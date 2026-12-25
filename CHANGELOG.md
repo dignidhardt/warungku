@@ -9,7 +9,9 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
-- **Riwayat Percakapan Chatbot** — halaman `/chatbot/riwayat` untuk semua peran: daftar pesan terlihat (terbaru dulu, 50 per halaman), tombol **Hapus riwayat** (sembunyi dari tampilan, arsip tetap di server), tautan "Riwayat" di panel gelembung dan dari laman `/chatbot`.
+- **Chatbot ronde 2 — panel sesi dua kolom** (kiri daftar sesi, kanan percakapan), `Percakapan Baru`, dan **Hapus Riwayat** per sesi (sembunyi dari tampilan, arsip tetap tersimpan); konteks percakapan kini per sesi.
+- **Pemilih 3 model NVIDIA** (`super-vl`, `lightning`, `ultra`) lewat dropdown, lepas dari combo `CHATBOT_MODEL` (legacy).
+- **Aksi tulis lewat draf + konfirmasi**: tambah pemasukan/pengeluaran/master, chat WA pemasok, dan unduh laporan (PDF/Excel bertanda tangan), dengan pengecekan peran, draf kedaluwarsa 10 menit, dan konfirmasi `"ya"`/`"batal"` deterministik.
 - **Chatbot Warungku** — menu `/chatbot` untuk semua peran (admin, kasir,
   gudang): tanya-jawab data warung aktif lewat 9Router (tool-calling
   read-only, model default `orchestrator`) dengan tiga alat: `ringkasan_warung`,
@@ -21,7 +23,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
   gateway → pesan ramah tanpa balasan palsu. Config lewat
   `CHATBOT_BASE_URL`/`CHATBOT_API_KEY`/`CHATBOT_MODEL` (kunci hanya di server).
   Test `tests/Feature/ChatbotTest.php` (12 kasus).
-- **Chatbot Warungku kini gelembung melayang kanan-bawah** di semua halaman panel (kecuali `/chatbot`), membuka panel percakapan tanpa reload (AJAX `chatbot.riwayat`/`chatbot.kirim`/`chatbot.hapus` JSON), entri menu Chatbot di sidebar dihapus.
+- **Chatbot Warungku kini gelembung melayang kanan-bawah** di semua halaman panel (kecuali `/chatbot`), membuka panel percakapan tanpa reload (AJAX JSON), entri menu Chatbot di sidebar dihapus.
 - **Animasi transisi halaman Home**. Keluar dari Home kini ditutupi garis
   putih vertikal yang turun dari atas (6 kolom beruntun di bawah top-bar),
   dan masuk ke Home dari halaman publik lain ditutupi garis toska yang

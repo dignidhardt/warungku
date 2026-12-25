@@ -23,6 +23,7 @@ class ChatbotPesan extends Model
         'pengguna_id',
         'peran',
         'isi',
+        'sesi_id',
         'dibuat_pada',
         'disembunyikan_pada',
     ];

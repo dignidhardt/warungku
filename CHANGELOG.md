@@ -254,6 +254,13 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Sidebar panel ikut tergulir bersama halaman**. Sidebar admin/kasir dulu
+  anak flex biasa yang melar setinggi halaman, sehingga menu menghilang ke atas
+  saat halaman panjang (mis. laman Backup) digulir. `.sidebar` kini
+  `position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto`:
+  menu menempel di bawah navbar dan tetap terlihat penuh; di layar pendek menu
+  digulir di dalam sidebar, di HP (`position: fixed; top: 60px; bottom: 0`)
+  tingginya `auto` agar tetap sampai dasar layar.
 - **Unggah backup ke Google Drive selalu gagal (parseError)**. `GoogleDriveBackup::unggah()`
   dulu mengirim body multipart ke `www.googleapis.com/drive/v3/files` lewat `Http::attach()`
   (multipart/form-data) yang ditolak Google dengan `400 Invalid JSON payload received`;

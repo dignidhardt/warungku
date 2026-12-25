@@ -150,7 +150,12 @@ a:hover { text-decoration: underline; }
     border-right: 1px solid var(--garis);
     padding: 14px 0;
     transition: width .25s ease, padding .25s ease;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    /* Menempel di bawah navbar sticky saat halaman digulir. */
+    position: sticky;
+    top: 60px;
+    height: calc(100vh - 60px);
 }
 
 .sidebar.tutup {
@@ -736,6 +741,7 @@ table.tabel tfoot td {
         position: fixed;
         top: 60px;
         bottom: 0;
+        height: auto;
         z-index: 15;
         box-shadow: 2px 0 12px rgba(0, 0, 0, .08);
     }

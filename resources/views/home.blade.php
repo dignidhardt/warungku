@@ -128,7 +128,7 @@
                 @endforelse
 
                 <a href="{{ route('stok.index') }}" class="tombol kecil abu" style="margin-top:12px;">
-                    Catat pembelian
+                    Tambah stok
                 </a>
             </div>
         </div>

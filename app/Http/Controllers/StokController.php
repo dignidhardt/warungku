@@ -6,6 +6,8 @@ use App\Models\Kategori;
 use App\Models\KategoriPemasukan;
 use App\Models\KategoriPengeluaran;
 use App\Models\Pemasukan;
+use App\Models\Pembelian;
+use App\Models\PembelianItem;
 use App\Models\Pengeluaran;
 use App\Models\Satuan;
 use App\Models\SatuanKemasan;
@@ -13,8 +15,10 @@ use App\Models\Stok;
 use App\Models\StokMutasi;
 use App\Models\Supplier;
 use App\Rules\MilikWarungRule;
+use App\Services\PembelianService;
 use App\Services\TransaksiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -200,27 +204,37 @@ class StokController extends Controller
         ]);
     }
 
-    public function store(Request $request, TransaksiService $service)
+    public function store(Request $request, PembelianService $pembelianService)
     {
         $data = $this->validasi($request);
 
-        // Produk dibuat dengan stok 0, lalu stok awal dicatat sebagai mutasi.
-        // `array_merge` dipakai (bukan `+`) karena operator `+` TIDAK menimpa
-        // key yang sudah ada — `$data` sudah berisi 'stok' dari validasi, jadi
-        // `$data + ['stok' => 0]` akan tetap memakai angka dari form dan
-        // mutasi "stok awal" menghitung tambahan di atas angka itu (stok jadi
-        // dobel).
-        $produk = Stok::create(array_merge($data, ['stok' => 0]));
+        return DB::transaction(function () use ($request, $data, $pembelianService) {
+            // Produk dibuat dengan stok 0, lalu stok awal dicatat sebagai
+            // dokumen Pembelian. `array_merge` dipakai (bukan `+`) karena
+            // operator `+` TIDAK menimpa key yang sudah ada — `$data` sudah
+            // berisi 'stok' dari validasi, jadi `$data + ['stok' => 0]` akan
+            // tetap memakai angka dari form dan stok jadi dobel.
+            $produk = Stok::create(array_merge($data, ['stok' => 0]));
 
-        // Stok awal dicatat sebagai mutasi, bukan langsung menimpa kolom,
-        // supaya riwayat "kenapa stoknya segini" tetap ada.
-        if ((int) $request->input('stok', 0) > 0) {
-            $service->tambahStok($produk, (int) $request->input('stok'), 'Stok awal produk', $request->user());
-        }
+            // Stok awal berharga ikut tercatat di Riwayat Pembelian supaya
+            // jejaknya tidak hanya ada di mutasi stok.
+            if ((int) $request->input('stok', 0) > 0) {
+                $pembelianService->catatStokMasuk(
+                    $produk,
+                    (int) $request->input('stok'),
+                    (int) $data['harga_beli'],
+                    null,
+                    now()->toDateString(),
+                    'Stok awal produk',
+                    $request->user(),
+                    Pembelian::SUMBER_STOK_AWAL
+                );
+            }
 
-        return redirect()
-            ->route('stok.index')
-            ->with('success', "Produk '{$produk->nama_produk}' berhasil ditambahkan.");
+            return redirect()
+                ->route('stok.index')
+                ->with('success', "Produk '{$produk->nama_produk}' berhasil ditambahkan.");
+        });
     }
 
     public function edit(Stok $stok)
@@ -276,6 +290,10 @@ class StokController extends Controller
 
     public function destroy(Stok $stok)
     {
+        if (PembelianItem::where('stok_id', $stok->id)->exists()) {
+            return back()->with('error', "Produk '{$stok->nama_produk}' punya riwayat pembelian; tidak bisa dihapus.");
+        }
+
         $nama = $stok->nama_produk;
         $stok->delete();
 
@@ -304,34 +322,48 @@ class StokController extends Controller
     }
 
     /**
-     * Barang datang: menambah stok tanpa mengubah harga.
+     * Barang datang: menambah stok sekaligus mencatat dokumen Pembelian.
      *
      * `satuan` opsional: kalau produk punya kemasan (mis. karung 25 kg), kasir
-     * boleh memasukkan "2" dengan satuan "karung" dan sistem mengubahnya jadi 50 kg.
+     * boleh memasukkan "2" dengan satuan "karung" dan sistem mengubahnya jadi
+     * 50 kg; harga beli yang diinput adalah harga per kemasan.
      */
-    public function tambah(Request $request, Stok $stok, TransaksiService $service)
+    public function tambah(Request $request, Stok $stok, PembelianService $pembelianService)
     {
         $data = $request->validate([
             'jumlah' => ['required', 'integer', 'min:1'],
             'satuan' => ['nullable', 'string', 'max:20'],
+            'harga_beli' => ['required', 'integer', 'min:0'],
+            'tanggal' => ['nullable', 'date'],
             'keterangan' => ['nullable', 'string', 'max:255'],
+        ], [
+            'harga_beli.required' => 'Harga beli wajib diisi.',
+            'harga_beli.integer' => 'Harga beli harus berupa angka.',
         ]);
 
-        // Konversi dari satuan kemasan ke satuan dasar sebelum disimpan.
-        $jumlah = $stok->keSatuanDasar((int) $data['jumlah'], $data['satuan'] ?? null);
-
         try {
-            $service->tambahStok(
+            $pembelian = $pembelianService->catatStokMasuk(
                 $stok,
-                $jumlah,
-                ($data['keterangan'] ?? null) ?: 'Penambahan stok',
-                $request->user()
+                (int) $data['jumlah'],
+                (int) $data['harga_beli'],
+                $data['satuan'] ?? null,
+                $data['tanggal'] ?? now()->toDateString(),
+                $data['keterangan'] ?? null,
+                $request->user(),
+                Pembelian::SUMBER_RESTOK
             );
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "Stok '{$stok->nama_produk}' ditambah ".$stok->labelStok($jumlah).'.');
+        $stok->refresh();
+        $jumlahDasar = $stok->keSatuanDasar((int) $data['jumlah'], $data['satuan'] ?? null);
+
+        return back()->with(
+            'success',
+            "Stok '{$stok->nama_produk}' ditambah ".$stok->labelStok($jumlahDasar)
+                .' (Pembelian '.$pembelian->nomor_pembelian.').'
+        );
     }
 
     /**

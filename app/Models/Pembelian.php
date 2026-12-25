@@ -11,12 +11,17 @@ class Pembelian extends Model
 {
     use MilikWarung;
 
+    public const SUMBER_MANUAL = 'manual';
+    public const SUMBER_RESTOK = 'restok';
+    public const SUMBER_STOK_AWAL = 'stok_awal';
+
     protected $table = 'pembelians';
 
     protected $fillable = [
         'warung_id',
         'nomor_pembelian',
         'supplier',
+        'sumber',
         'tanggal',
         'total',
         'keterangan',
@@ -39,5 +44,14 @@ class Pembelian extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function labelSumber(): string
+    {
+        return match ($this->sumber) {
+            self::SUMBER_RESTOK => 'Tambah stok (Inventaris)',
+            self::SUMBER_STOK_AWAL => 'Stok awal produk',
+            default => 'Form pembelian',
+        };
     }
 }

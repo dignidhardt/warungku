@@ -138,6 +138,17 @@ class KeuanganTest extends TestCase
         $produk->refresh();
 
         $this->assertSame(50, $produk->stok, '2 karung x 25 kg harus jadi 50 kg.');
+        $this->assertSame(400, $produk->harga_beli, 'Harga beli harus per satuan dasar (10000 / 25).');
+
+        $pembelian = Pembelian::firstOrFail();
+        $this->assertSame(20000, $pembelian->total);
+        $this->assertDatabaseHas('pembelian_items', [
+            'pembelian_id' => $pembelian->id,
+            'stok_id' => $produk->id,
+            'qty' => 50,
+            'harga_beli' => 400,
+            'subtotal' => 20000,
+        ]);
     }
 
     public function test_pembatalan_pembelian_menolak_kalau_stok_sudah_terpakai(): void
@@ -1138,5 +1149,63 @@ class KeuanganTest extends TestCase
             ->get(route('keuangan.index', ['tab' => 'buku-kas']))
             ->assertOk()
             ->assertSee('aria-label="Cetak"', false);
+    }
+
+    /* ---------------- Relasi Pembelian / Pengeluaran ---------------- */
+
+    public function test_laman_pengeluaran_menampilkan_kartu_pembelian_tanpa_menambah_pengeluaran(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        $this->actingAs($admin)->post(route('pembelian.store'), [
+            'tanggal' => now()->toDateString(),
+            'items' => [
+                ['id' => $produk->id, 'qty' => 2, 'harga_beli' => 5000],
+            ],
+        ])->assertRedirect();
+
+        $pembelian = Pembelian::firstOrFail();
+        $sebelum = Pengeluaran::count();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertSee('Pembelian Barang')
+            ->assertSee($pembelian->nomor_pembelian);
+
+        $this->assertSame($sebelum, Pengeluaran::count());
+    }
+
+    public function test_pembelian_tidak_menambah_biaya_operasional_laba_rugi(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        $this->actingAs($admin)->post(route('pembelian.store'), [
+            'tanggal' => now()->toDateString(),
+            'items' => [
+                ['id' => $produk->id, 'qty' => 2, 'harga_beli' => 5000],
+            ],
+        ])->assertRedirect();
+
+        $hasil = app(LaporanService::class)->labaRugiRentang(now()->startOfDay(), now()->endOfDay());
+
+        $this->assertSame(0, (int) $hasil['biaya_operasional']);
+    }
+
+    public function test_pembelian_tidak_dicatat_sebagai_pengeluaran(): void
+    {
+        $admin = $this->admin();
+        $produk = $this->produk();
+
+        $this->actingAs($admin)->post(route('pembelian.store'), [
+            'tanggal' => now()->toDateString(),
+            'items' => [
+                ['id' => $produk->id, 'qty' => 2, 'harga_beli' => 5000],
+            ],
+        ])->assertRedirect();
+
+        $this->assertSame(0, Pengeluaran::count());
     }
 }

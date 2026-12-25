@@ -18,6 +18,7 @@
             @endif
 
             <a href="{{ route('stok.riwayat') }}" class="tombol abu">Riwayat Stok</a>
+            <a href="{{ route('pembelian.index') }}" class="tombol abu">Riwayat Pembelian</a>
 
             @if (auth()->user()->isAdmin())
                 <a href="{{ route('stok.create') }}" class="tombol">+ Tambah Produk</a>
@@ -28,9 +29,8 @@
     @include('partials.pesan-global')
 
     {{-- Satu container: daftar stok sekaligus pintu restok (tambah/sesuaikan).
-         Form pengeluaran & pemasukan sudah pindah ke lamannya masing-masing,
-         dan input Pembelian Barang dihapus dari sini (riwayat pembelian tetap
-         bisa dibuka dari sidebar). --}}
+         "+ Stok" dan Tambah Produk dengan stok awal mencatat dokumen
+         Pembelian; riwayatnya dibuka lewat tombol Riwayat Pembelian di header. --}}
     <div class="kartu">
         <h2>Stok</h2>
 
@@ -112,7 +112,8 @@
                                                 data-mode="tambah"
                                                 data-url="{{ route('stok.tambah', $item) }}"
                                                 data-nama="{{ $item->nama_produk }}"
-                                                data-produk="{{ $item->id }}">
+                                                data-produk="{{ $item->id }}"
+                                                data-harga-beli="{{ $item->harga_beli }}">
                                             + Stok
                                         </button>
 
@@ -191,6 +192,18 @@
                         </div>
                     </div>
 
+                    <div class="bidang" id="bidang-harga-beli">
+                        <label for="restok-harga-beli">Harga Beli per <span id="restok-satuan-harga">satuan</span> (Rp)</label>
+                        <input type="text" id="restok-harga-beli" inputmode="numeric" autocomplete="off"
+                               data-rupiah-bulat data-rupiah-asli="harga_beli">
+                        <input type="hidden" name="harga_beli" data-rupiah-tujuan="harga_beli">
+                    </div>
+
+                    <div class="bidang" id="bidang-tanggal">
+                        <label for="restok-tanggal">Tanggal</label>
+                        @include('partials.input-tanggal', ['id' => 'restok-tanggal', 'name' => 'tanggal', 'value' => now()->toDateString(), 'required' => false])
+                    </div>
+
                     <div class="bidang" id="bidang-stok-baru">
                         <label for="restok-stok-baru">Stok Baru</label>
                         <input type="number" id="restok-stok-baru" name="stok_baru" min="0">
@@ -230,11 +243,23 @@
     const teksNama = document.getElementById('restok-nama');
     const bidangJumlah = document.getElementById('bidang-jumlah');
     const bidangSatuan = document.getElementById('bidang-satuan');
+    const bidangHarga = document.getElementById('bidang-harga-beli');
+    const bidangTanggal = document.getElementById('bidang-tanggal');
     const bidangStokBaru = document.getElementById('bidang-stok-baru');
     const inputJumlah = document.getElementById('restok-jumlah');
     const pilihSatuan = document.getElementById('restok-satuan');
+    const inputHarga = document.getElementById('restok-harga-beli');
+    const hiddenHarga = form.querySelector('[data-rupiah-tujuan="harga_beli"]');
+    const teksSatuanHarga = document.getElementById('restok-satuan-harga');
+    const inputTanggal = document.getElementById('restok-tanggal');
     const inputStokBaru = document.getElementById('restok-stok-baru');
     const inputKeterangan = document.getElementById('restok-keterangan');
+
+    function perbaruiLabelHarga() {
+        teksSatuanHarga.textContent = pilihSatuan.value || 'satuan';
+    }
+
+    pilihSatuan.addEventListener('change', perbaruiLabelHarga);
 
     // Isi pilihan satuan sesuai produk: satuan dasar, lalu satuan jual bila
     // produk punya kemasan. Hanya mengisi <option>; tampil/tidaknya field
@@ -260,6 +285,8 @@
         // Satuan hanya relevan saat menambah (konversi kemasan -> dasar);
         // penyesuaian memakai angka akhir satuan dasar.
         bidangSatuan.hidden = !tambah;
+        bidangHarga.hidden = !tambah;
+        bidangTanggal.hidden = !tambah;
         bidangStokBaru.hidden = tambah;
 
         inputJumlah.disabled = !tambah;
@@ -267,6 +294,11 @@
         inputStokBaru.disabled = tambah;
         inputStokBaru.required = !tambah;
         pilihSatuan.disabled = !tambah;
+        inputHarga.disabled = !tambah;
+        inputHarga.required = tambah;
+        hiddenHarga.disabled = !tambah;
+        inputTanggal.disabled = !tambah;
+        perbaruiLabelHarga();
 
         // Tambah: keterangan opsional. Sesuaikan: keterangan wajib (alasan).
         inputKeterangan.required = !tambah;
@@ -283,10 +315,13 @@
         inputJumlah.value = '';
         inputStokBaru.value = '';
         inputKeterangan.value = '';
+        inputHarga.value = tombol.dataset.hargaBeli ? String(tombol.dataset.hargaBeli) : '';
+        inputHarga.dispatchEvent(new Event('input'));
 
         // Isi dulu pilihannya, baru tentukan mode: `aturMode()` yang terakhir
         // memutuskan field satuan tampil atau tidak.
         isiSatuan(tombol.dataset.produk);
+        perbaruiLabelHarga();
         aturMode(mode);
 
         modal.hidden = false;

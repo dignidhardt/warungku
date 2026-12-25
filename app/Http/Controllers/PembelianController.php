@@ -14,8 +14,10 @@ use RuntimeException;
 /**
  * Riwayat, detail, pencatatan, dan pembatalan pembelian.
  *
- * Pintu input pembelian ada di laman Inventaris; laman /pembelian hanya
- * menampilkan riwayat per bulan.
+ * Riwayat Pembelian adalah sub-laman Inventaris: pintu inputnya sekarang
+ * "+ Stok" dan "+ Tambah Produk" (stok awal) di Inventaris, sedangkan
+ * POST /pembelian tetap ada sebagai endpoint. Laman /pembelian menampilkan
+ * riwayat dan detail dokumen.
  */
 class PembelianController extends Controller
 {
@@ -86,7 +88,7 @@ class PembelianController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('stok.index')
+        return redirect()->route('pembelian.index')
             ->with('success', 'Pembelian dibatalkan, stok ditarik kembali.');
     }
 }

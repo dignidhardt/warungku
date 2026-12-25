@@ -90,7 +90,9 @@ class KeuanganController extends Controller
     }
 
     /**
-     * Log pengeluaran. Pencatatan dilakukan dari laman ini sendiri; tabel
+     * Log pengeluaran + kartu baca-saja "Pembelian Barang" pada rentang sama.
+     * Pembelian sengaja tidak ditulis ke pengeluarans supaya biaya tidak
+     * terhitung dua kali di Laba Rugi (HPP + biaya operasional). Tabel
      * default menampilkan rentang bulan berjalan, sama seperti laman
      * Keuangan (preset dan field Dari/Sampai di partial filter-rentang).
      */
@@ -107,6 +109,11 @@ class KeuanganController extends Controller
                 ->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
+            'pembelianRentang' => Pembelian::query()
+                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
+                ->latest('tanggal')
+                ->latest('id')
+                ->get(),
             'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
         ]);
     }

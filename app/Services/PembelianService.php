@@ -11,17 +11,17 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Pembelian barang ke supplier.
+ * Pembelian barang ke supplier: dokumen barang masuk berharga.
  *
- * Kenapa dipisah dari `TransaksiService::tambahStok`: menambah stok manual
- * tidak punya nilai rupiah, sehingga modal persediaan tidak terlacak. Pembelian
- * mencatat qty DAN harga beli, sekaligus memperbarui harga beli produk supaya
- * margin di laporan memakai harga terakhir.
+ * Dipakai oleh tiga pintu input: form POST /pembelian, "+ Stok" (restok) di
+ * Inventaris, dan Tambah Produk dengan stok awal. Semua mencatat qty DAN
+ * harga beli, sekaligus memperbarui harga beli produk supaya margin di
+ * laporan memakai harga terakhir.
  */
 class PembelianService
 {
     /**
-     * @param  array<int, array{id:int|string, qty:int, harga_beli:int}>  $items
+     * @param  array<int, array{id:int|string, qty:int, harga_beli:int, satuan?:string|null}>  $items
      *
      * @throws RuntimeException
      */
@@ -53,37 +53,16 @@ class PembelianService
                     throw new RuntimeException('Produk tidak ditemukan.');
                 }
 
-                $qty = (int) $item['qty'];
-                $hargaBeli = (int) $item['harga_beli'];
+                $barisItem = $this->barisItem(
+                    $produk,
+                    (int) $item['qty'],
+                    (int) $item['harga_beli'],
+                    $item['satuan'] ?? null
+                );
 
-                if ($qty < 1) {
-                    throw new RuntimeException("Jumlah beli '{$produk->nama_produk}' tidak valid.");
-                }
-
-                if ($hargaBeli < 0) {
-                    throw new RuntimeException("Harga beli '{$produk->nama_produk}' tidak valid.");
-                }
-
-                $subtotal = $qty * $hargaBeli;
-                $total += $subtotal;
-
-                // Qty pembelian diinput dalam satuan kemasan bila produk punya
-                // kemasan; konversi ke satuan dasar dilakukan di sini supaya
-                // stok tetap konsisten satu satuan.
-                $qtyDasar = $produk->keSatuanDasar($qty, $item['satuan'] ?? null);
-
-                $baris[] = [
-                    'stok_id' => $produk->id,
-                    // Supplier diambil dari produk yang dibeli, bukan diketik
-                    // manual: satu pembelian bisa berisi barang dari beberapa
-                    // supplier berbeda.
-                    'supplier_id' => $produk->supplier_id,
-                    'qty' => $qtyDasar,
-                    'harga_beli' => $hargaBeli,
-                    'subtotal' => $subtotal,
-                ];
-
-                $produkTerkunci[] = [$produk, $qtyDasar, $hargaBeli];
+                $total += $barisItem['subtotal'];
+                $baris[] = $barisItem;
+                $produkTerkunci[] = [$produk, $barisItem];
             }
 
             // Ringkasan supplier untuk header pembelian: nama supplier yang
@@ -97,6 +76,7 @@ class PembelianService
             $pembelian = Pembelian::create([
                 'nomor_pembelian' => $this->nomorBaru(),
                 'supplier' => $namaSupplier !== '' ? $namaSupplier : null,
+                'sumber' => Pembelian::SUMBER_MANUAL,
                 'tanggal' => $tanggal,
                 'total' => $total,
                 'keterangan' => $keterangan,
@@ -114,18 +94,18 @@ class PembelianService
 
             $pembelian->items()->createMany($baris);
 
-            foreach ($produkTerkunci as [$produk, $qtyDasar, $hargaBeli]) {
-                $produk->stok += $qtyDasar;
+            foreach ($produkTerkunci as [$produk, $barisItem]) {
+                $produk->stok += $barisItem['qty'];
                 // Harga beli produk ikut diperbarui: ini yang membuat margin di
                 // laporan mengikuti harga kulakan terakhir, bukan harga lama.
-                $produk->harga_beli = $hargaBeli;
+                $produk->harga_beli = $barisItem['harga_beli'];
                 $produk->save();
 
                 StokMutasi::create([
                     'warung_id' => $produk->warung_id,
                     'stok_id' => $produk->id,
                     'jenis' => StokMutasi::JENIS_MASUK,
-                    'jumlah' => $qtyDasar,
+                    'jumlah' => $barisItem['qty'],
                     'stok_sesudah' => $produk->stok,
                     'keterangan' => 'Pembelian '.$pembelian->nomor_pembelian,
                     'user_id' => $oleh?->id,
@@ -137,11 +117,112 @@ class PembelianService
     }
 
     /**
-     * Batal pembelian: tarik kembali stoknya.
+     * Catat satu barang masuk berharga dari Inventaris (restok / stok awal).
      *
-     * Tidak dihapus supaya jejaknya tetap ada, tapi stok dikurangi. Kalau stok
-     * sudah terlanjur terjual, pembatalan ditolak — lebih baik pemilik tahu
-     * daripada stok jadi minus.
+     * @throws RuntimeException
+     */
+    public function catatStokMasuk(
+        Stok $produk,
+        int $qtyMasukan,
+        int $hargaBeliMasukan,
+        ?string $satuan,
+        string $tanggal,
+        ?string $keterangan,
+        ?User $oleh,
+        string $sumber = Pembelian::SUMBER_MANUAL
+    ): Pembelian {
+        return DB::transaction(function () use (
+            $produk,
+            $qtyMasukan,
+            $hargaBeliMasukan,
+            $satuan,
+            $tanggal,
+            $keterangan,
+            $oleh,
+            $sumber
+        ) {
+            $terkunci = Stok::whereKey($produk->getKey())
+                ->with('supplier')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $terkunci) {
+                throw new RuntimeException('Produk tidak ditemukan.');
+            }
+
+            $baris = $this->barisItem($terkunci, $qtyMasukan, $hargaBeliMasukan, $satuan);
+            $namaSupplier = $terkunci->nama_supplier;
+
+            $pembelian = Pembelian::create([
+                'nomor_pembelian' => $this->nomorBaru(),
+                'supplier' => ($namaSupplier && $namaSupplier !== '—') ? $namaSupplier : null,
+                'sumber' => $sumber,
+                'tanggal' => $tanggal,
+                'total' => $baris['subtotal'],
+                'keterangan' => $keterangan,
+                'user_id' => $oleh?->id,
+            ]);
+
+            $pembelian->items()->create($baris + ['warung_id' => $pembelian->warung_id]);
+
+            $terkunci->stok += $baris['qty'];
+            $terkunci->harga_beli = $baris['harga_beli'];
+            $terkunci->save();
+
+            StokMutasi::create([
+                'warung_id' => $terkunci->warung_id,
+                'stok_id' => $terkunci->id,
+                'jenis' => StokMutasi::JENIS_MASUK,
+                'jumlah' => $baris['qty'],
+                'stok_sesudah' => $terkunci->stok,
+                'keterangan' => 'Pembelian '.$pembelian->nomor_pembelian,
+                'user_id' => $oleh?->id,
+            ]);
+
+            return $pembelian->load('items');
+        });
+    }
+
+    /**
+     * Satu baris item: qty dalam satuan dasar, harga beli per satuan dasar,
+     * dan subtotal = uang yang benar-benar keluar (qty input × harga input).
+     *
+     * @return array{stok_id:int, supplier_id:int|null, qty:int, harga_beli:int, subtotal:int}
+     *
+     * @throws RuntimeException
+     */
+    private function barisItem(Stok $produk, int $qtyMasukan, int $hargaMasukan, ?string $satuan): array
+    {
+        if ($qtyMasukan < 1) {
+            throw new RuntimeException("Jumlah beli '{$produk->nama_produk}' tidak valid.");
+        }
+
+        if ($hargaMasukan < 0) {
+            throw new RuntimeException("Harga beli '{$produk->nama_produk}' tidak valid.");
+        }
+
+        $qtyDasar = $produk->keSatuanDasar($qtyMasukan, $satuan);
+        $faktor = max(1, (int) round($qtyDasar / $qtyMasukan));
+        $hargaDasar = (int) round($hargaMasukan / $faktor);
+
+        return [
+            'stok_id' => $produk->id,
+            // Supplier diambil dari produk yang dibeli, bukan diketik
+            // manual: satu pembelian bisa berisi barang dari beberapa
+            // supplier berbeda.
+            'supplier_id' => $produk->supplier_id,
+            'qty' => $qtyDasar,
+            'harga_beli' => $hargaDasar,
+            'subtotal' => $qtyMasukan * $hargaMasukan,
+        ];
+    }
+
+    /**
+     * Batal pembelian: tarik kembali stoknya, lalu dokumen dihapus.
+     *
+     * Jejaknya tertinggal di Riwayat Stok sebagai mutasi keluar
+     * "Pembatalan pembelian <nomor>". Kalau stok sudah terlanjur terjual,
+     * pembatalan ditolak — lebih baik pemilik tahu daripada stok jadi minus.
      */
     public function batalkan(Pembelian $pembelian, User $oleh): Pembelian
     {

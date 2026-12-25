@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Kategori;
+use App\Models\Pembelian;
 use App\Models\Stok;
 use App\Models\StokMutasi;
 use App\Models\User;
@@ -80,12 +81,23 @@ class StokTest extends TestCase
 
         $this->assertSame(7, $produk->stok);
 
-        // Stok awal harus jadi mutasi, bukan angka tanpa jejak.
+        // Stok awal harus jadi mutasi sekaligus dokumen Pembelian.
+        $pembelian = Pembelian::firstOrFail();
+        $this->assertSame(Pembelian::SUMBER_STOK_AWAL, $pembelian->sumber);
+        $this->assertSame(21000, $pembelian->total);
+        $this->assertDatabaseHas('pembelian_items', [
+            'pembelian_id' => $pembelian->id,
+            'stok_id' => $produk->id,
+            'qty' => 7,
+            'harga_beli' => 3000,
+            'subtotal' => 21000,
+        ]);
         $this->assertDatabaseHas('stok_mutasis', [
             'stok_id' => $produk->id,
             'jenis' => StokMutasi::JENIS_MASUK,
             'jumlah' => 7,
             'stok_sesudah' => 7,
+            'keterangan' => 'Pembelian '.$pembelian->nomor_pembelian,
         ]);
     }
 
@@ -194,16 +206,31 @@ class StokTest extends TestCase
 
         $this->actingAs($this->admin())->post(route('stok.tambah', $produk), [
             'jumlah' => 20,
+            'harga_beli' => 4000,
             'keterangan' => 'Kiriman supplier',
         ])->assertRedirect();
 
         $this->assertSame(25, $produk->refresh()->stok);
+        $this->assertSame(4000, $produk->harga_beli);
+
+        $pembelian = Pembelian::firstOrFail();
+        $this->assertSame(Pembelian::SUMBER_RESTOK, $pembelian->sumber);
+        $this->assertSame('Kiriman supplier', $pembelian->keterangan);
+        $this->assertSame(80000, $pembelian->total);
+        $this->assertDatabaseHas('pembelian_items', [
+            'pembelian_id' => $pembelian->id,
+            'stok_id' => $produk->id,
+            'qty' => 20,
+            'harga_beli' => 4000,
+            'subtotal' => 80000,
+        ]);
 
         $this->assertDatabaseHas('stok_mutasis', [
             'stok_id' => $produk->id,
             'jenis' => StokMutasi::JENIS_MASUK,
             'jumlah' => 20,
             'stok_sesudah' => 25,
+            'keterangan' => 'Pembelian '.$pembelian->nomor_pembelian,
         ]);
     }
 
@@ -553,6 +580,7 @@ class StokTest extends TestCase
 
         $this->actingAs($gudang)->post(route('stok.tambah', $produk), [
             'jumlah' => 10,
+            'harga_beli' => 2000,
             'keterangan' => 'Kiriman supplier',
         ])->assertRedirect();
 
@@ -747,6 +775,7 @@ class StokTest extends TestCase
         $this->actingAs($this->admin())->post(route('stok.tambah', $produk), [
             'jumlah' => 2,
             'satuan' => 'Karung',
+            'harga_beli' => 10000,
         ])->assertRedirect();
 
         $this->assertSame(55, $produk->refresh()->stok);
@@ -784,5 +813,151 @@ class StokTest extends TestCase
 
         $this->assertStringNotContainsString('>Riwayat Stok<', $sidebar);
         $this->assertStringNotContainsString(route('stok.riwayat'), $sidebar);
+    }
+
+    /* ---------------- Restok tercatat sebagai Pembelian ---------------- */
+
+    public function test_penambahan_stok_tanpa_harga_beli_ditolak(): void
+    {
+        $produk = $this->produk(['stok' => 5]);
+
+        $this->actingAs($this->admin())->post(route('stok.tambah', $produk), [
+            'jumlah' => 10,
+        ])->assertSessionHasErrors('harga_beli');
+
+        $this->assertSame(5, $produk->refresh()->stok);
+        $this->assertSame(0, Pembelian::count());
+    }
+
+    public function test_penambahan_stok_kemasan_menyimpan_harga_per_satuan_dasar(): void
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $pcs = $this->buatSatuan('kg');
+        $karung = $this->buatSatuanKemasan('karung');
+
+        $produk = Stok::create([
+            'barcode' => 'KRM-HRG',
+            'nama_produk' => 'Beras',
+            'satuan' => 'kg',
+            'satuan_id' => $pcs->id,
+            'satuan_kemasan' => 'karung',
+            'satuan_kemisan_id' => $karung->id,
+            'isi_kemasan' => 25,
+            'kategori' => 'Minuman',
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 0,
+            'harga_jual' => 12000,
+            'stok' => 0,
+            'stok_minimal' => 1,
+        ]);
+
+        $this->actingAs($this->admin())->post(route('stok.tambah', $produk), [
+            'jumlah' => 2,
+            'satuan' => 'karung',
+            'harga_beli' => 10000,
+        ])->assertRedirect();
+
+        $pembelian = Pembelian::firstOrFail();
+
+        $this->assertSame(50, $produk->refresh()->stok);
+        $this->assertSame(400, $produk->harga_beli);
+        $this->assertSame(20000, $pembelian->total);
+        $this->assertDatabaseHas('pembelian_items', [
+            'pembelian_id' => $pembelian->id,
+            'stok_id' => $produk->id,
+            'qty' => 50,
+            'harga_beli' => 400,
+            'subtotal' => 20000,
+        ]);
+    }
+
+    public function test_sesuaikan_stok_tidak_membuat_pembelian(): void
+    {
+        $produk = $this->produk(['stok' => 10]);
+
+        $this->actingAs($this->admin())->post(route('stok.sesuaikan', $produk), [
+            'stok_baru' => 14,
+            'keterangan' => 'Hasil opname',
+        ])->assertRedirect();
+
+        $this->assertSame(14, $produk->refresh()->stok);
+        $this->assertSame(0, Pembelian::count());
+    }
+
+    public function test_tambah_produk_stok_nol_tidak_membuat_pembelian(): void
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $this->buatSatuan('pcs');
+
+        $this->actingAs($this->admin())->post(route('stok.store'), [
+            'barcode' => 'NOL-1',
+            'nama_produk' => 'Tanpa Stok Awal',
+            'satuan' => $this->buatSatuan('pcs')->id,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 3000,
+            'harga_jual' => 5000,
+            'stok' => 0,
+        ])->assertRedirect(route('stok.index'));
+
+        $produk = Stok::where('barcode', 'NOL-1')->firstOrFail();
+        $this->assertSame(0, $produk->stok);
+        $this->assertSame(0, Pembelian::count());
+    }
+
+    public function test_hapus_produk_ber_pembelian_ditolak(): void
+    {
+        $kategori = $this->buatKategori('Minuman');
+        $supplier = $this->buatSupplier('Toko Besar');
+        $this->buatSatuan('pcs');
+
+        $this->actingAs($this->admin())->post(route('stok.store'), [
+            'barcode' => 'HPS-1',
+            'nama_produk' => 'Punya Pembelian',
+            'satuan' => $this->buatSatuan('pcs')->id,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+            'harga_beli' => 3000,
+            'harga_jual' => 5000,
+            'stok' => 5,
+        ])->assertRedirect(route('stok.index'));
+
+        $produk = Stok::where('barcode', 'HPS-1')->firstOrFail();
+
+        $this->actingAs($this->admin())
+            ->delete(route('stok.destroy', $produk))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('stok', ['id' => $produk->id]);
+    }
+
+    public function test_popup_restok_memuat_harga_beli_dan_tanggal(): void
+    {
+        $this->produk();
+
+        $this->actingAs($this->admin())
+            ->get(route('stok.index'))
+            ->assertOk()
+            ->assertSee('restok-harga-beli')
+            ->assertSee('restok-tanggal')
+            ->assertSee('name="harga_beli"', false)
+            ->assertSee('data-harga-beli=', false);
+    }
+
+    public function test_inventaris_memuat_tombol_riwayat_pembelian(): void
+    {
+        $this->produk();
+
+        foreach ([$this->admin(), User::factory()->create(['role' => User::ROLE_GUDANG])] as $user) {
+            $this->actingAs($user)
+                ->get(route('stok.index'))
+                ->assertOk()
+                ->assertSee(route('pembelian.index'))
+                ->assertSee('Riwayat Pembelian');
+        }
     }
 }

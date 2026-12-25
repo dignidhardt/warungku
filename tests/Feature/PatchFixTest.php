@@ -350,11 +350,11 @@ class PatchFixTest extends TestCase
 
     public function test_sidebar_gudang_sesuai_hak_akses(): void
     {
-        // Gudang: Beranda, Inventaris, Riwayat Pembelian, Pengeluaran,
-        // Pemasok. Tidak ada Kasir / Laporan / Tutup Buku. Tautan "Riwayat
-        // Stok" tidak ada di sidebar (akses lewat tombol di Inventaris),
-        // dan master data hanya lewat "Data Warung" (admin). Pemasok TETAP
-        // ada karena `master.supplier` memang boleh untuk gudang.
+        // Gudang: Beranda, Inventaris, Pengeluaran, Pemasok. Tidak ada Kasir /
+        // Laporan / Tutup Buku. Tautan "Riwayat Stok" dan "Riwayat Pembelian"
+        // tidak ada di sidebar (akses lewat tombol di Inventaris), dan master
+        // data hanya lewat "Data Warung" (admin). Pemasok TETAP ada karena
+        // `master.supplier` memang boleh untuk gudang.
         $gudang = $this->gudang();
 
         $html = $this->actingAs($gudang)->get(route('home'))->assertOk()->getContent();
@@ -373,13 +373,15 @@ class PatchFixTest extends TestCase
             $m2[1]
         );
 
-        foreach (['Beranda', 'Inventaris', 'Riwayat Pembelian', 'Pengeluaran', 'Pemasok'] as $menu) {
+        foreach (['Beranda', 'Inventaris', 'Pengeluaran', 'Pemasok'] as $menu) {
             $this->assertContains($menu, $menuTersedia, "Menu {$menu} harus ada untuk Gudang.");
         }
 
-        // Riwayat Stok keluar dari sidebar gudang: aksesnya lewat tombol di
-        // Inventaris. Pemasok tetap hadir (master.supplier = IsAdminOrGudang).
+        // Riwayat Stok & Riwayat Pembelian keluar dari sidebar gudang:
+        // aksesnya lewat tombol di Inventaris. Pemasok tetap hadir
+        // (master.supplier = IsAdminOrGudang).
         $this->assertNotContains('Riwayat Stok', $menuTersedia, 'Riwayat Stok keluar dari sidebar.');
+        $this->assertNotContains('Riwayat Pembelian', $menuTersedia, 'Riwayat Pembelian keluar dari sidebar.');
 
         foreach ([
             'Kasir', 'Riwayat Transaksi', 'Laporan', 'Tutup Buku', 'Keuangan',

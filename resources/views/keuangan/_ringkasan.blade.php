@@ -52,7 +52,7 @@
         <div class="judul-panel">
             <h3>Pengeluaran Terbaru</h3>
             <div class="kecil">
-                <a href="{{ route('stok.index') }}" class="tautan">Catat</a>
+                <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Catat</a>
                 ·
                 <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Kelola</a>
             </div>
@@ -80,7 +80,7 @@
             <div class="kecil">
                 <a href="{{ route('stok.index') }}" class="tautan">Catat</a>
                 ·
-                <a href="{{ route('keuangan.pengeluaran') }}" class="tautan">Kelola</a>
+                <a href="{{ route('pembelian.index') }}" class="tautan">Kelola</a>
             </div>
         </div>
 

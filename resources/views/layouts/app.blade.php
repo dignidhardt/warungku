@@ -81,7 +81,7 @@
         @endforeach
 
         {{-- Menu "Keuangan" & "Administrasi" hanya untuk admin. Gudang punya
-             menu sendiri di bawah (Inventaris, Pengeluaran, Pemasok).
+             menu sendiri (Inventaris, Pengeluaran, Pemasok).
 
              Pencocokan rute dibuat seketat mungkin: wildcard di satu entri
              bisa menelan entri lain (mis. `master.kategori*` menangkap
@@ -96,15 +96,13 @@
             <div class="pemisah"></div>
             <div class="label">Administrasi</div>
             <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'aktif' : '' }}">Anggota</a>
-            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Inventaris</a>
-            <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
+            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') || request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Inventaris</a>
             <a href="{{ route('master.data-warung') }}" class="{{ request()->routeIs('master.*') && ! request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Data Warung</a>
             <a href="{{ route('backup.index') }}" class="{{ request()->routeIs('backup.*') ? 'aktif' : '' }}">Backup</a>
         @elseif (auth()->user()->isGudang())
             <div class="pemisah"></div>
             <div class="label">Gudang</div>
-            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') ? 'aktif' : '' }}">Inventaris</a>
-            <a href="{{ route('pembelian.index') }}" class="{{ request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Riwayat Pembelian</a>
+            <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') || request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Inventaris</a>
             <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
             <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
         @endif

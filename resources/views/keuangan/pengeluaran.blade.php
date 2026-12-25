@@ -64,6 +64,7 @@
                     </button>
                 </div>
             </form>
+            <p class="kecil" style="margin-top: 8px;">Pembelian barang dicatat lewat Inventaris (+ Stok / + Tambah Produk) — jangan dicatat lagi di sini.</p>
         </div>
     @endif
 
@@ -121,5 +122,47 @@
         </div>
 
         {{ $pengeluarans->links() }}
+    </div>
+
+    <div class="kartu">
+        <h3>Pembelian Barang — {{ $labelRentang }}</h3>
+
+        <div class="tabel-bungkus">
+            <table class="tabel">
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>No. Pembelian</th>
+                        <th>Pemasok</th>
+                        <th>Keterangan</th>
+                        <th class="angka">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($pembelianRentang as $item)
+                        <tr>
+                            <td>{{ $item->tanggal->translatedFormat('d M Y') }}</td>
+                            <td><a href="{{ route('pembelian.show', $item) }}">{{ $item->nomor_pembelian }}</a></td>
+                            <td>{{ $item->supplier ?: '—' }}</td>
+                            <td class="kecil">{{ $item->keterangan ?: '—' }}</td>
+                            <td class="angka">{{ uang($item->total) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="kosong">Belum ada pembelian pada rentang ini.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if ($pembelianRentang->isNotEmpty())
+            <p class="kecil" style="margin-top: 10px;">Total pembelian: {{ uang($pembelianRentang->sum('total')) }}</p>
+        @endif
+
+        <p class="kecil" style="margin-top: 6px;">
+            Daftar ini baca-saja dan tidak menambah Pengeluaran — supaya biaya tidak terhitung dua kali di Laba Rugi.
+            <a href="{{ route('pembelian.index') }}">Buka Riwayat Pembelian</a>.
+        </p>
     </div>
 @endsection

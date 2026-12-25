@@ -60,6 +60,7 @@
             Dicatat oleh {{ $pembelian->user->name ?? '—' }}
             pada {{ $pembelian->created_at->format('d/m/Y H:i') }}.
         </p>
+        <p class="kecil" style="margin-top: 6px;">Asal: {{ $pembelian->labelSumber() }}</p>
     </div>
 
     <div class="kartu tanpa-cetak">

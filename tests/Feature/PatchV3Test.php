@@ -84,7 +84,7 @@ class PatchV3Test extends TestCase
             'master.data-warung' => 'Data Warung',
             'stok.index' => 'Inventaris',
             'stok.riwayat' => 'Inventaris',
-            'pembelian.index' => 'Riwayat Pembelian',
+            'pembelian.index' => 'Inventaris',
             'keuangan.pemasukan' => 'Pemasukan',
             'keuangan.pengeluaran' => 'Pengeluaran',
         ];
@@ -130,7 +130,8 @@ class PatchV3Test extends TestCase
             ->assertOk()
             ->assertSee('Simpan Pengeluaran')
             ->assertDontSee('Catat Pembelian Barang')
-            ->assertDontSee('No. Pembelian')
+            ->assertSee('Pembelian Barang')
+            ->assertDontSee('action="'.route('pembelian.store').'"', false)
             ->assertSee(route('stok.pengeluaran.simpan'));
 
         $this->actingAs($admin)
@@ -187,7 +188,8 @@ class PatchV3Test extends TestCase
             ->assertDontSee('Simpan Pemasukan')
             ->assertDontSee(route('stok.pengeluaran.simpan'))
             ->assertDontSee(route('stok.pemasukan.simpan'))
-            ->assertSee(route('stok.riwayat'));
+            ->assertSee(route('stok.riwayat'))
+            ->assertSee(route('pembelian.index'));
 
         // Gudang juga tidak melihat form keuangan di Inventaris.
         $this->actingAs($this->gudang())

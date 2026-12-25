@@ -113,7 +113,7 @@
     }
 
     document.addEventListener('click', function (ev) {
-        if (!menuModel.hidden && !menuModel.contains(ev.target) && ev.target !== tombolModel) {
+        if (!menuModel.hidden && !menuModel.contains(ev.target) && !tombolModel.contains(ev.target)) {
             tutupMenuModel();
         }
     });
@@ -366,6 +366,7 @@
 
         hapusGalat();
         tampilkanKosong(false);
+        pesanInput.value = '';
 
         var barisUser = buatBaris('user', teks, '');
         var barisTunggu = buatBaris('assistant', 'Mencari jawaban…', '', 'chatbot-menunggu');
@@ -401,7 +402,6 @@
                 });
                 tampilkanKosong(pesans.length === 0);
                 sesiAktifId = Number(data.sesi_id);
-                pesanInput.value = '';
                 gulirBawah();
                 return muatSesi(true);
             }
@@ -409,11 +409,13 @@
             barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);
             barisTunggu.parentNode && barisTunggu.parentNode.removeChild(barisTunggu);
             tampilkanKosong(isi.querySelector('.baris-gelembung') === null);
+            if (pesanInput.value.trim() === '') { pesanInput.value = teks; }
             tampilkanGalat(data.galat || 'Gagal mengirim pesan.');
         }).catch(function () {
             barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);
             barisTunggu.parentNode && barisTunggu.parentNode.removeChild(barisTunggu);
             tampilkanKosong(isi.querySelector('.baris-gelembung') === null);
+            if (pesanInput.value.trim() === '') { pesanInput.value = teks; }
             tampilkanGalat('Gagal mengirim pesan.');
         }).finally(function () {
             tombolKirim.disabled = false;

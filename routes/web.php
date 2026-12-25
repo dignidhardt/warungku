@@ -374,6 +374,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/chatbot/riwayat', fn () => redirect()->route('chatbot.index'))->name('chatbot.riwayat');
     Route::get('/chatbot', [ChatbotController::class, 'index'])->name('chatbot.index');
     Route::post('/chatbot/kirim', [ChatbotController::class, 'kirim'])->middleware('throttle:20,1')->name('chatbot.kirim');
+    Route::post('/chatbot/kirim/stream', [ChatbotController::class, 'kirimStream'])->middleware('throttle:20,1')->name('chatbot.kirim.stream');
 
     // ---------- Tutup buku: pekerjaan akhir shift, admin & kasir ----------
     // Laman sendiri (di atas grup admin) supaya kasir bisa membukanya tanpa

@@ -2,7 +2,8 @@
 <div id="chatbot-panel" class="chatbot-panel {{ $selaluTerbuka ? 'chatbot-panel-tetap' : '' }}" @if(!$selaluTerbuka) hidden @endif role="dialog" aria-label="Chatbot"
      data-url-sesi="{{ route('chatbot.sesi.index') }}"
      data-url-sesi-baru="{{ route('chatbot.sesi.baru') }}"
-     data-url-kirim="{{ route('chatbot.kirim') }}">
+     data-url-kirim="{{ route('chatbot.kirim') }}"
+     data-url-kirim-stream="{{ route('chatbot.kirim.stream') }}">
   <div class="chatbot-kepala">
     <strong>Chatbot</strong>
     <span style="flex: 1;" aria-hidden="true"></span>
@@ -64,6 +65,7 @@
     var urlSesi = panel.getAttribute('data-url-sesi');
     var urlSesiBaru = panel.getAttribute('data-url-sesi-baru');
     var urlKirim = panel.getAttribute('data-url-kirim');
+    var urlKirimStream = panel.getAttribute('data-url-kirim-stream');
     var modelDefault = @json(config('chatbot.model_default'));
     var sesiAktifId = null;
     var modelAktif = modelDefault;
@@ -380,43 +382,107 @@
         if (sesiAktifId !== null) { fd.append('sesi_id', String(sesiAktifId)); }
         fd.append('model', modelAktif);
 
-        fetch(urlKirim, {
+        function bersihkanSementara() {
+            barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);
+            barisTunggu.parentNode && barisTunggu.parentNode.removeChild(barisTunggu);
+            tampilkanKosong(isi.querySelector('.baris-gelembung') === null);
+        }
+
+        function gagalKirim(pesan) {
+            bersihkanSementara();
+            if (pesanInput.value.trim() === '') { pesanInput.value = teks; }
+            tampilkanGalat(pesan || 'Gagal mengirim pesan.');
+        }
+
+        function terimaBlok(teksBlok) {
+            var blok = teksBlok.split('\n\n');
+            for (var i = 0; i < blok.length; i++) {
+                var baris = blok[i].split('\n');
+                for (var b = 0; b < baris.length; b++) {
+                    var barisIni = baris[b].trim();
+                    if (barisIni.indexOf('data:') !== 0) { continue; }
+                    var ev;
+                    try { ev = JSON.parse(barisIni.slice(5).trim()); } catch (e) { continue; }
+                    if (!ev || typeof ev !== 'object') { continue; }
+
+                    if (ev.tipe === 'putaran') {
+                        var isiBubble = barisTunggu.querySelector('.gelembung-isi');
+                        if (isiBubble) { isiBubble.textContent = ''; }
+                        barisTunggu.classList.remove('chatbot-menunggu');
+                        adaDelta = false;
+                        gulirBawah();
+                    } else if (ev.tipe === 'delta') {
+                        adaDelta = true;
+                        var isiDelta = barisTunggu.querySelector('.gelembung-isi');
+                        if (isiDelta) { isiDelta.textContent += ev.teks || ''; }
+                        gulirBawah();
+                    } else if (ev.tipe === 'galat') {
+                        selesai = true;
+                        gagalKirim(ev.galat || 'Gagal mengirim pesan.');
+                    } else if (ev.tipe === 'selesai') {
+                        selesai = true;
+                        var pesans = Array.isArray(ev.pesans) ? ev.pesans : [];
+                        bersihkanSementara();
+                        sesiAktifId = Number(ev.sesi_id);
+                        kosongkanDaftar();
+                        pesans.forEach(function (pesan) {
+                            isi.appendChild(buatBaris(pesan.peran, pesan.isi, pesan.waktu));
+                        });
+                        tampilkanKosong(pesans.length === 0);
+                        gulirBawah();
+                        muatSesi(true);
+                    }
+                }
+            }
+        }
+
+        var adaDelta = false;
+        var selesai = false;
+
+        fetch(urlKirimStream, {
             method: 'POST',
             body: fd,
             headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
+                'Accept': 'text/event-stream',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrf
             }
         }).then(function (r) {
-            return r.json().then(function (data) { return { ok: r.ok, data: data }; });
-        }).then(function (hasil) {
-            var data = hasil.data || {};
-            var pesans = Array.isArray(data.pesans) ? data.pesans : [];
-
-            if (hasil.ok && data.ok) {
-                barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);
-                barisTunggu.parentNode && barisTunggu.parentNode.removeChild(barisTunggu);
-                kosongkanDaftar();
-                pesans.forEach(function (pesan) {
-                    isi.appendChild(buatBaris(pesan.peran, pesan.isi, pesan.waktu));
+            var tipe = (r.headers.get('Content-Type') || '').toLowerCase();
+            if (!r.ok || tipe.indexOf('text/event-stream') === -1) {
+                return r.json().catch(function () { return {}; }).then(function (data) {
+                    gagalKirim(data.galat || 'Gagal mengirim pesan.');
                 });
-                tampilkanKosong(pesans.length === 0);
-                sesiAktifId = Number(data.sesi_id);
-                gulirBawah();
-                return muatSesi(true);
             }
 
-            barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);
-            barisTunggu.parentNode && barisTunggu.parentNode.removeChild(barisTunggu);
-            tampilkanKosong(isi.querySelector('.baris-gelembung') === null);
-            if (pesanInput.value.trim() === '') { pesanInput.value = teks; }
-            tampilkanGalat(data.galat || 'Gagal mengirim pesan.');
+            var pembaca = r.body.getReader();
+            var decoder = new TextDecoder('utf-8');
+            var sisa = '';
+
+            function baca() {
+                return pembaca.read().then(function (hasilBaca) {
+                    if (hasilBaca.done) {
+                        sisa += decoder.decode();
+                        if (sisa.trim() !== '') { terimaBlok(sisa); }
+                        if (!selesai) {
+                            gagalKirim('Koneksi terputus. Coba kirim ulang.');
+                        }
+                        return;
+                    }
+                    sisa += decoder.decode(hasilBaca.value, { stream: true });
+                    var batas = sisa.lastIndexOf('\n\n');
+                    if (batas !== -1) {
+                        var siap = sisa.slice(0, batas + 2);
+                        sisa = sisa.slice(batas + 2);
+                        terimaBlok(siap);
+                    }
+                    if (!selesai) { return baca(); }
+                });
+            }
+
+            return baca();
         }).catch(function () {
-            barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);
-            barisTunggu.parentNode && barisTunggu.parentNode.removeChild(barisTunggu);
-            tampilkanKosong(isi.querySelector('.baris-gelembung') === null);
-            if (pesanInput.value.trim() === '') { pesanInput.value = teks; }
-            tampilkanGalat('Gagal mengirim pesan.');
+            if (!selesai) { gagalKirim('Gagal mengirim pesan.'); }
         }).finally(function () {
             tombolKirim.disabled = false;
             pesanInput.focus();

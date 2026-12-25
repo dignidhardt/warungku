@@ -288,6 +288,39 @@ class ChatbotTest extends TestCase
         };
     }
 
+    private function sseBody(array $chunk): string
+    {
+        $body = '';
+        foreach ($chunk as $c) {
+            $body .= 'data: '.json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n\n";
+        }
+
+        return $body."data: [DONE]\n\n";
+    }
+
+    private function sseResponse(array $chunk)
+    {
+        return Http::response($this->sseBody($chunk), 200, ['Content-Type' => 'text/event-stream']);
+    }
+
+    private function eventStream(string $konten, string $tipe): array
+    {
+        $event = [];
+        foreach (explode("\n\n", trim($konten)) as $blok) {
+            foreach (explode("\n", $blok) as $baris) {
+                $baris = trim($baris);
+                if (str_starts_with($baris, 'data:')) {
+                    $data = json_decode(trim(substr($baris, 5)), true);
+                    if (is_array($data) && ($data['tipe'] ?? null) === $tipe) {
+                        $event[] = $data;
+                    }
+                }
+            }
+        }
+
+        return $event;
+    }
+
     private function jumlahRequest(): int
     {
         return count(Http::recorded());
@@ -1663,5 +1696,235 @@ class ChatbotTest extends TestCase
         $this->actingAs($s['akun'], 'web')->get(route('chatbot.riwayat'))->assertRedirect(route('chatbot.index'));
         $this->actingAs($s['akun'], 'web')->get('/chatbot/riwayat/data')->assertNotFound();
         $this->actingAs($s['akun'], 'web')->delete('/chatbot/hapus')->assertNotFound();
+    }
+
+    // ---------- 44. Streaming: delta + jawaban tersimpan ----------
+
+    public function test_stream_mengirim_delta_dan_menyimpan_jawaban(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $this->httpHandler = fn () => $this->sseResponse([
+            ['choices' => [['delta' => ['content' => 'Halo']]]],
+            ['choices' => [['delta' => ['content' => ' dunia']]]],
+        ]);
+
+        $respon = $this->actingAs($s['akun'], 'web')
+            ->post(route('chatbot.kirim.stream'), ['pesan' => 'Sapa saya'], ['Accept' => 'text/event-stream']);
+
+        $respon->assertOk();
+        $this->assertStringContainsString('text/event-stream', (string) $respon->headers->get('Content-Type'));
+
+        $konten = $respon->streamedContent();
+        $this->assertStringContainsString('"tipe":"delta"', $konten);
+        $this->assertStringContainsString('Halo', $konten);
+        $this->assertStringContainsString(' dunia', $konten);
+        $this->assertStringContainsString('"tipe":"selesai"', $konten);
+
+        $selesai = $this->eventStream($konten, 'selesai');
+        $this->assertCount(1, $selesai);
+        $this->assertIsInt($selesai[0]['sesi_id']);
+        $this->assertCount(2, $selesai[0]['pesans']);
+        $this->assertSame('Halo dunia', $selesai[0]['pesans'][1]['isi']);
+
+        $this->assertDatabaseHas('chatbot_pesans', [
+            'warung_id' => $s['warung']->getKey(),
+            'pengguna_id' => $s['pengguna']->getKey(),
+            'peran' => 'assistant',
+            'isi' => 'Halo dunia',
+        ]);
+        $this->assertNotNull(ChatbotSesi::withoutGlobalScope('warung')->find($selesai[0]['sesi_id']));
+
+        Http::assertSent(fn (ClientRequest $request) => ($request->data()['stream'] ?? null) === true
+            && ($request->data()['model'] ?? null) === config('chatbot.model_pilihan.super-vl'));
+    }
+
+    // ---------- 45. Streaming: tool_calls terpecah + putaran kedua ----------
+
+    public function test_stream_tool_call_terpecah_dan_putaran_kedua(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        DB::table('kategoris')->insert([
+            'nama' => 'Minuman Stream',
+            'kode_barang' => 'MNS',
+            'created_at' => Carbon::now(),
+            'updated_at' => Carbon::now(),
+        ]);
+
+        $panggilan = 0;
+        $this->httpHandler = function (ClientRequest $request) use (&$panggilan) {
+            $panggilan++;
+
+            if ($panggilan === 1) {
+                return $this->sseResponse([
+                    ['choices' => [['delta' => ['tool_calls' => [[
+                        'index' => 0,
+                        'id' => 'call-1',
+                        'type' => 'function',
+                        'function' => ['name' => 'baca_tabel', 'arguments' => '{"tabel":"kateg'],
+                    ]]]]]],
+                    ['choices' => [['delta' => ['tool_calls' => [[
+                        'index' => 0,
+                        'function' => ['arguments' => 'oris","limit":1}'],
+                    ]]]]]],
+                ]);
+            }
+
+            return $this->sseResponse([
+                ['choices' => [['delta' => ['content' => 'Ada data.']]]],
+            ]);
+        };
+
+        $respon = $this->actingAs($s['akun'], 'web')
+            ->post(route('chatbot.kirim.stream'), ['pesan' => 'Baca kategori'], ['Accept' => 'text/event-stream']);
+
+        $respon->assertOk();
+        $konten = $respon->streamedContent();
+        $putaran = $this->eventStream($konten, 'putaran');
+        $this->assertCount(2, $putaran);
+        $this->assertSame(1, $putaran[0]['ke']);
+        $this->assertSame(2, $putaran[1]['ke']);
+        $this->assertStringContainsString('"tipe":"selesai"', $konten);
+        $this->assertSame(2, count(Http::recorded()));
+        $this->assertSame('Ada data.', $this->kontenTerakhirAssistant((int) ($this->eventStream($konten, 'selesai')[0]['sesi_id'] ?? 0)));
+    }
+
+    // ---------- 46. Streaming: konfirmasi deterministik tanpa gateway ----------
+
+    public function test_stream_konfirmasi_deterministik_tanpa_gateway(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $kategori = $this->kategoriPemasukan($s, 'Isi Ulang');
+        $tanggal = Carbon::now('Asia/Jakarta')->toDateString();
+        $this->fakeToolTulis('tambah_pemasukan', json_encode([
+            'kategori_id' => $kategori->id,
+            'tanggal' => $tanggal,
+            'jumlah' => 150000,
+        ]));
+
+        $sesiId = $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim'), ['pesan' => 'Catat pemasukan'])
+            ->assertOk()
+            ->json('sesi_id');
+
+        $draf = ChatbotDraf::withoutGlobalScope('warung')->where('sesi_id', $sesiId)->first();
+        $this->assertNotNull($draf);
+        $this->actingAs($s['akun'], 'web')->get(route('chatbot.index'))->assertOk();
+
+        $sebelum = $this->jumlahRequest();
+        $respon = $this->actingAs($s['akun'], 'web')
+            ->post(route('chatbot.kirim.stream'), ['pesan' => 'ya', 'sesi_id' => $sesiId], ['Accept' => 'text/event-stream']);
+
+        $respon->assertOk();
+        $konten = $respon->streamedContent();
+        $delta = $this->eventStream($konten, 'delta');
+        $this->assertCount(1, $delta);
+        $this->assertStringContainsString('Pemasukan Rp150.000', $delta[0]['teks']);
+        $this->assertStringContainsString('"tipe":"selesai"', $konten);
+        $this->assertSame($sebelum, $this->jumlahRequest());
+        $this->assertDatabaseHas('chatbot_pesans', [
+            'sesi_id' => $sesiId,
+            'peran' => 'assistant',
+            'isi' => $delta[0]['teks'],
+        ]);
+    }
+
+    // ---------- 47. Streaming: model asing ditolak 422 tanpa HTTP ----------
+
+    public function test_stream_model_asing_ditolak_422_tanpa_http(): void
+    {
+        $s = $this->buatPenggunaWarung();
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim.stream'), ['pesan' => 'Halo', 'model' => 'combo-lain'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('galat', 'Model tidak dikenali.');
+
+        Http::assertNothingSent();
+    }
+
+    // ---------- 48. Streaming: gateway gagal mengirim event galat ----------
+
+    public function test_stream_gateway_gagal_mengirim_event_galat(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $this->httpHandler = fn () => Http::response('err', 500);
+
+        $respon = $this->actingAs($s['akun'], 'web')
+            ->post(route('chatbot.kirim.stream'), ['pesan' => 'Berapa penjualan hari ini?'], ['Accept' => 'text/event-stream']);
+
+        $respon->assertOk();
+        $this->assertStringContainsString('text/event-stream', (string) $respon->headers->get('Content-Type'));
+        $this->assertStringContainsString('"tipe":"galat"', $respon->streamedContent());
+
+        $this->assertDatabaseHas('chatbot_pesans', [
+            'warung_id' => $s['warung']->getKey(),
+            'pengguna_id' => $s['pengguna']->getKey(),
+            'peran' => 'user',
+            'isi' => 'Berapa penjualan hari ini?',
+        ]);
+        $this->assertSame(0, ChatbotPesan::withoutGlobalScope('warung')
+            ->where('warung_id', $s['warung']->getKey())
+            ->where('pengguna_id', $s['pengguna']->getKey())
+            ->where('peran', 'assistant')
+            ->count());
+    }
+
+    // ---------- 49. Streaming: sesi milik pasangan lain 404 ----------
+
+    public function test_stream_sesi_bukan_milik_pasangan_404(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $rekan = $this->buatPengguna(['nama' => 'Rekan Sesi Stream']);
+        $this->lekatkan($rekan, $s['warung'], AnggotaWarung::PERAN_KASIR);
+        $sesiRekan = ChatbotSesi::withoutGlobalScope('warung')->create([
+            'warung_id' => $s['warung']->getKey(),
+            'pengguna_id' => $rekan->getKey(),
+            'judul' => 'Sesi rekan',
+            'dibuat_pada' => now(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim.stream'), ['pesan' => 'Halo', 'sesi_id' => $sesiRekan->id])
+            ->assertStatus(404)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('galat', 'Sesi tidak ditemukan.');
+
+        Http::assertNothingSent();
+    }
+
+    // ---------- 50. Halaman chatbot memuat URL stream ----------
+
+    public function test_halaman_chatbot_memuat_url_stream(): void
+    {
+        $s = $this->buatPenggunaWarung();
+
+        $this->actingAs($s['akun'], 'web')
+            ->get(route('chatbot.index'))
+            ->assertOk()
+            ->assertSee('chatbot/kirim/stream', false)
+            ->assertSee('text/event-stream')
+            ->assertSee('data-url-kirim-stream', false);
+    }
+
+    // ---------- 51. Streaming: field reasoning tidak ikut distream ----------
+
+    public function test_stream_reasoning_tidak_distream(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $this->httpHandler = fn () => $this->sseResponse([
+            ['choices' => [['delta' => ['reasoning' => 'RAHASIA-PIKIRAN-INTERNAL']]]],
+            ['choices' => [['delta' => ['content' => 'Jawaban akhir.']]]],
+        ]);
+
+        $respon = $this->actingAs($s['akun'], 'web')
+            ->post(route('chatbot.kirim.stream'), ['pesan' => 'Halo'], ['Accept' => 'text/event-stream']);
+
+        $respon->assertOk();
+        $konten = $respon->streamedContent();
+        $this->assertStringNotContainsString('RAHASIA-PIKIRAN-INTERNAL', $konten);
+        $this->assertSame('Jawaban akhir.', $this->eventStream($konten, 'delta')[0]['teks'] ?? null);
+        $this->assertSame('Jawaban akhir.', $this->kontenTerakhirAssistant((int) ($this->eventStream($konten, 'selesai')[0]['sesi_id'] ?? 0)));
     }
 }

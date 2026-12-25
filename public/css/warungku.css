@@ -3712,3 +3712,75 @@ html { scroll-behavior: smooth; }
     max-height: calc(100vh - 104px);
   }
 }
+
+/* ===== Laman Backup (rapi 2026-12-25) ===== */
+.kontainer-patokan > .kartu.kartu-backup > h3 { text-align: left; }
+.kartu-backup > p { margin-bottom: 10px; }
+.kartu-backup .form-baris { margin-top: 14px; }
+.kartu-backup h4 { margin-top: 22px; }
+
+.kotak-kode {
+  display: block;
+  background: var(--latar-lembut);
+  border: 1px solid var(--garis);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: .04em;
+  word-break: break-all;
+}
+
+.kotak-kode .label-kecil {
+  display: block;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: .02em;
+  color: var(--abu);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.aksi-baris { display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
+.aksi-baris form { display: inline-flex; margin: 0; }
+
+.tabel-arsip td { vertical-align: top; }
+.tabel-arsip .sel-waktu { white-space: nowrap; }
+.tabel-arsip .waktu-jam { color: var(--abu); font-size: 12px; }
+.tabel-arsip .berkas-ukuran { display: block; color: var(--abu); font-size: 12px; margin-top: 2px; }
+.tabel-arsip td[data-label="Tujuan"] { white-space: nowrap; }
+
+.hasil-cari {
+  border: 1px solid var(--garis);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  display: grid;
+  gap: 12px;
+}
+.hasil-cari .hasil-baris { display: grid; gap: 8px; }
+
+.kartu-backup .aksi-baris .form-baris { margin-top: 0; }
+.kartu-backup .form-baris > .bidang { flex: 1 1 100%; width: 100%; }
+.kartu-backup .bidang input, .kartu-backup .bidang select { height: 42px; }
+.kotak-kode .kode-pemulihan { word-break: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .tabel-arsip thead { display: none; }
+  .tabel-arsip, .tabel-arsip tbody, .tabel-arsip tr, .tabel-arsip td { display: block; width: 100%; }
+  .tabel-arsip tr { border: 1px solid var(--garis); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .tabel-arsip td { border: 0; padding: 4px 0; text-align: left; }
+  .tabel-arsip td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--abu);
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    margin-bottom: 2px;
+  }
+  .tabel-arsip td.kosong::before { content: none; }
+  .tabel-bungkus-arsip { overflow-x: visible; }
+}

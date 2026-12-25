@@ -1089,4 +1089,54 @@ class BackupTest extends TestCase
         $respons->assertDontSee('hubungi pemilik platform');
         $respons->assertDontSee('arsip-lokal');
     }
+
+    public function test_halaman_backup_tata_letak_enam_kolom_dan_kelas_baru(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warungId = (int) $skenario['warung']->getKey();
+
+        BackupArsip::withoutGlobalScope('warung')->create([
+            'warung_id' => $warungId,
+            'kode_id' => null,
+            'nama_berkas' => 'uji.zip',
+            'tujuan' => BackupArsip::TUJUAN_LOKAL,
+            'ukuran_byte' => 20668,
+            'sha256' => hash('sha256', 'uji.zip'),
+            'drive_file_id' => null,
+            'manifest_version' => 1,
+            'pemicu' => 'manual',
+            'status' => BackupArsip::STATUS_SUKSES,
+            'pesan_gagal' => null,
+            'dibuat_pada' => Carbon::parse('2026-12-25 10:59:00'),
+        ]);
+
+        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons->assertOk();
+        $respons->assertSee('kartu-backup');
+        $respons->assertSee('tabel-arsip');
+        $respons->assertSee('aksi-baris');
+        $respons->assertSee('data-label="Berkas"', false);
+        $respons->assertSee('data-label="Tujuan"', false);
+        $respons->assertSee('data-label="Waktu"', false);
+        $respons->assertSee('data-label="Pemicu"', false);
+        $respons->assertSee('data-label="Status"', false);
+        $respons->assertSee('data-label="Aksi"', false);
+        $respons->assertSee('Manual');
+        $respons->assertSee('Lokal server');
+        $respons->assertSee('20,2 KB');
+        $respons->assertSee('25 Des 2026');
+        $respons->assertSee('10:59');
+        $respons->assertSee('data-konfirmasi="Hapus arsip ini', false);
+        $respons->assertSee('id="salin-kode"', false);
+        $respons->assertDontSee(' byte', false);
+    }
+
+    public function test_ukuran_berkas_helper_format_ramah(): void
+    {
+        $this->assertSame('0 B', ukuran_berkas(0));
+        $this->assertSame('512 B', ukuran_berkas(512));
+        $this->assertSame('20,2 KB', ukuran_berkas(20668));
+        $this->assertSame('7,0 KB', ukuran_berkas(7119));
+        $this->assertSame('2,0 GB', ukuran_berkas(2147483648));
+    }
 }

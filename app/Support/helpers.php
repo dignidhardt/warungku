@@ -256,3 +256,27 @@ if (! function_exists('huruf_awal_besar')) {
         return implode('', $kata);
     }
 }
+
+if (! function_exists('ukuran_berkas')) {
+    /**
+     * Ukuran berkas ramah dibaca: "0 B", "512 B", "20,2 KB", "2,0 GB".
+     */
+    function ukuran_berkas(int|float|null $byte): string
+    {
+        $nilai = max(0, (float) ($byte ?? 0));
+
+        if ($nilai < 1024) {
+            return (int) round($nilai).' B';
+        }
+
+        $satuan = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $indeks = 0;
+
+        while ($nilai >= 1024 && $indeks < count($satuan) - 1) {
+            $nilai /= 1024;
+            $indeks++;
+        }
+
+        return number_format($nilai, 1, ',', '.').' '.$satuan[$indeks];
+    }
+}

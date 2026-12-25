@@ -507,14 +507,6 @@ class BackupController extends Controller
 
     private function formatUkuran(int $byte): string
     {
-        if ($byte >= 1024 * 1024) {
-            return number_format($byte / (1024 * 1024), 1, ',', '.').' MB';
-        }
-
-        if ($byte >= 1024) {
-            return number_format($byte / 1024, 1, ',', '.').' KB';
-        }
-
-        return $byte.' B';
+        return ukuran_berkas($byte);
     }
 }

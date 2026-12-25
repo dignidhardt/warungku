@@ -35,7 +35,32 @@ class ChatbotController extends Controller
         ]);
     }
 
-    public function riwayat(): JsonResponse
+    public function riwayatHalaman(Request $request): View|RedirectResponse
+    {
+        $warung = currentWarung();
+        if ($warung === null) {
+            return redirect()->route('warungku.index')
+                ->with('error', 'Pilih warung dulu untuk memakai Chatbot.');
+        }
+
+        $penggunaId = auth()->user()?->pengguna_id;
+
+        $pesans = ChatbotPesan::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->where('pengguna_id', (int) ($penggunaId ?? 0))
+            ->whereNull('disembunyikan_pada')
+            ->orderByDesc('dibuat_pada')
+            ->orderByDesc('id')
+            ->paginate(50)
+            ->withQueryString();
+
+        return view('chatbot.riwayat', [
+            'pesans' => $pesans,
+            'warung' => $warung,
+        ]);
+    }
+
+    public function riwayatData(): JsonResponse
     {
         $warung = currentWarung();
         if ($warung === null) {
@@ -115,6 +140,7 @@ class ChatbotController extends Controller
             $dua = ChatbotPesan::withoutGlobalScope('warung')
                 ->where('warung_id', $warung->getKey())
                 ->where('pengguna_id', $penggunaId)
+                ->whereNull('disembunyikan_pada')
                 ->orderByDesc('id')
                 ->limit(2)
                 ->get()
@@ -154,14 +180,15 @@ class ChatbotController extends Controller
         ChatbotPesan::withoutGlobalScope('warung')
             ->where('warung_id', $warung->getKey())
             ->where('pengguna_id', $penggunaId)
-            ->delete();
+            ->whereNull('disembunyikan_pada')
+            ->update(['disembunyikan_pada' => now()]);
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true]);
         }
 
-        return redirect()->route('chatbot.index')
-            ->with('success', 'Percakapan dihapus.');
+        return redirect()->route('chatbot.riwayat')
+            ->with('success', 'Riwayat disembunyikan dari tampilan. Arsip percakapan tetap tersimpan.');
     }
 
     private function riwayatPesans(Warung $warung, int $penggunaId)
@@ -169,6 +196,7 @@ class ChatbotController extends Controller
         return ChatbotPesan::withoutGlobalScope('warung')
             ->where('warung_id', $warung->getKey())
             ->where('pengguna_id', $penggunaId)
+            ->whereNull('disembunyikan_pada')
             ->orderByDesc('dibuat_pada')
             ->orderByDesc('id')
             ->limit(50)

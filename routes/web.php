@@ -354,6 +354,9 @@ Route::middleware('auth')->group(function () {
             ->name('backup.restore.cari');
         Route::get('/backup/drive/hubungkan', [BackupController::class, 'hubungkanDrive'])->name('backup.drive.hubungkan');
         Route::post('/backup/drive/putuskan', [BackupController::class, 'putuskanDrive'])->name('backup.drive.putuskan');
+        Route::post('/backup/warung', [BackupController::class, 'buatWarung'])
+            ->middleware('throttle:5,1')
+            ->name('backup.warung.buat');
         Route::post('/backup/restore', [BackupController::class, 'restore'])
             ->middleware('throttle:3,1')
             ->name('backup.restore');
@@ -365,7 +368,8 @@ Route::middleware('auth')->group(function () {
     // ---------- Chatbot (semua peran) ----------
     // Asisten AI tanya-jawab data warung aktif via 9Router (tool-calling,
     // read-only). Tanpa IsAdmin: admin, kasir, dan gudang boleh memakai.
-    Route::get('/chatbot/riwayat', [ChatbotController::class, 'riwayat'])->name('chatbot.riwayat');
+    Route::get('/chatbot/riwayat', [ChatbotController::class, 'riwayatHalaman'])->name('chatbot.riwayat');
+    Route::get('/chatbot/riwayat/data', [ChatbotController::class, 'riwayatData'])->name('chatbot.riwayat.data');
     Route::get('/chatbot', [ChatbotController::class, 'index'])->name('chatbot.index');
     Route::post('/chatbot/kirim', [ChatbotController::class, 'kirim'])->middleware('throttle:20,1')->name('chatbot.kirim');
     Route::delete('/chatbot/hapus', [ChatbotController::class, 'hapus'])->name('chatbot.hapus');

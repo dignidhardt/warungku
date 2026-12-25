@@ -9,6 +9,7 @@
             <span class="lencana biru">Asisten AI</span>
             <p class="redup kecil">Jawaban bisa keliru — periksa angka penting di laman data.</p>
         </div>
+        <a href="{{ route('chatbot.riwayat') }}" class="tombol abu kecil">Riwayat Percakapan</a>
     </div>
 
     <div class="kontainer-patokan">
@@ -42,10 +43,10 @@
 
             @if ($pesans->isNotEmpty())
                 <form action="{{ route('chatbot.hapus') }}" method="POST" class="form-baris"
-                      onsubmit="return confirm('Hapus semua percakapan di warung ini?');">
+                      onsubmit="return confirm('Hapus riwayat dari tampilan? Arsip percakapan tetap tersimpan di server.');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="tombol abu kecil">Hapus percakapan</button>
+                    <button type="submit" class="tombol abu kecil">Hapus riwayat</button>
                 </form>
             @endif
         </div>

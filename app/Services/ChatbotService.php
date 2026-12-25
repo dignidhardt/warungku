@@ -35,6 +35,7 @@ class ChatbotService
         $riwayat = ChatbotPesan::withoutGlobalScope('warung')
             ->where('warung_id', $warung->getKey())
             ->where('pengguna_id', $penggunaId)
+            ->whereNull('disembunyikan_pada')
             ->orderByDesc('dibuat_pada')
             ->orderByDesc('id')
             ->limit((int) config('chatbot.riwayat', 20))
@@ -141,7 +142,10 @@ class ChatbotService
     {
         $baseUrl = rtrim((string) config('chatbot.base_url', ''), '/');
         $kunci = config('chatbot.api_key');
-        $model = (string) config('chatbot.model', 'orchestrator');
+        $model = trim((string) config('chatbot.model', ''));
+        if ($model === '') {
+            throw new ChatbotException('Asisten AI belum siap dipakai. Hubungi admin.');
+        }
         $timeout = (int) config('chatbot.timeout', 45);
 
         try {

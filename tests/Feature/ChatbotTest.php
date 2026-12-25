@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -32,7 +33,7 @@ class ChatbotTest extends TestCase
         config([
             'chatbot.base_url' => 'http://9router.test/v1',
             'chatbot.api_key' => 'kunci-uji',
-            'chatbot.model' => 'orchestrator',
+            'chatbot.model' => 'warungku-chatbot',
             'chatbot.timeout' => 45,
             'chatbot.max_putaran' => 6,
             'chatbot.riwayat' => 20,
@@ -573,21 +574,20 @@ class ChatbotTest extends TestCase
 
         $this->actingAs($s['akun'], 'web')
             ->delete(route('chatbot.hapus'))
-            ->assertRedirect(route('chatbot.index'))
+            ->assertRedirect(route('chatbot.riwayat'))
             ->assertSessionHas('success');
 
-        $this->assertNull(
-            ChatbotPesan::withoutGlobalScope('warung')->find($milikSaya->getKey()),
-            'Pesan milik sendiri di warung aktif harus terhapus.'
-        );
-        $this->assertNotNull(
-            ChatbotPesan::withoutGlobalScope('warung')->find($milikRekan->getKey()),
-            'Pesan pengguna lain di warung sama tidak boleh terhapus.'
-        );
-        $this->assertNotNull(
-            ChatbotPesan::withoutGlobalScope('warung')->find($diWarungLain->getKey()),
-            'Pesan sendiri di warung lain tidak boleh terhapus.'
-        );
+        $tersembunyiSaya = ChatbotPesan::withoutGlobalScope('warung')->find($milikSaya->getKey());
+        $this->assertNotNull($tersembunyiSaya, 'Pesan milik sendiri harus tetap tersimpan di arsip.');
+        $this->assertNotNull($tersembunyiSaya->disembunyikan_pada, 'Pesan milik sendiri harus disembunyikan.');
+
+        $tersembunyiRekan = ChatbotPesan::withoutGlobalScope('warung')->find($milikRekan->getKey());
+        $this->assertNotNull($tersembunyiRekan);
+        $this->assertNull($tersembunyiRekan->disembunyikan_pada, 'Pesan rekan tidak boleh tersembunyi.');
+
+        $tersembunyiLain = ChatbotPesan::withoutGlobalScope('warung')->find($diWarungLain->getKey());
+        $this->assertNotNull($tersembunyiLain);
+        $this->assertNull($tersembunyiLain->disembunyikan_pada, 'Pesan di warung lain tidak boleh tersembunyi.');
     }
 
     // ---------- 11. Validasi ----------
@@ -620,16 +620,20 @@ class ChatbotTest extends TestCase
     public function test_tidak_ada_rahasia_di_view_dan_controller(): void
     {
         $view = file_get_contents(resource_path('views/chatbot/index.blade.php'));
+        $riwayat = file_get_contents(resource_path('views/chatbot/riwayat.blade.php'));
+        $gelembung = file_get_contents(resource_path('views/partials/chatbot-gelembung.blade.php'));
         $controller = file_get_contents(app_path('Http/Controllers/ChatbotController.php'));
         $service = file_get_contents(app_path('Services/ChatbotService.php'));
         $data = file_get_contents(app_path('Services/ChatbotData.php'));
 
-        foreach ([$view, $controller, $service, $data] as $isi) {
+        foreach ([$view, $riwayat, $gelembung, $controller, $service, $data] as $isi) {
             $this->assertFalse(str_contains($isi, 'Maine-S01'));
         }
 
-        $this->assertFalse(str_contains($view, 'CHATBOT_API_KEY'));
-        $this->assertFalse(str_contains($view, '127.0.0.1'));
+        foreach ([$view, $riwayat, $gelembung] as $isi) {
+            $this->assertFalse(str_contains($isi, 'CHATBOT_API_KEY'));
+            $this->assertFalse(str_contains($isi, '127.0.0.1'));
+        }
         $this->assertFalse(str_contains($controller, '127.0.0.1'));
         $this->assertFalse(str_contains($service, '127.0.0.1'));
         $this->assertStringContainsString("config('chatbot.api_key')", $service);
@@ -705,7 +709,7 @@ class ChatbotTest extends TestCase
         $this->pesanChatbot((int) $s['warung']->getKey(), (int) $s['pengguna']->getKey(), 'user', 'Halo riwayat');
 
         $this->actingAs($s['akun'], 'web')
-            ->getJson(route('chatbot.riwayat'))
+            ->getJson(route('chatbot.riwayat.data'))
             ->assertOk()
             ->assertJsonPath('ok', true)
             ->assertJsonPath('pesans.0.isi', 'Halo riwayat');
@@ -720,6 +724,187 @@ class ChatbotTest extends TestCase
             ->where('pengguna_id', $s['pengguna']->getKey())
             ->count();
 
-        $this->assertSame(0, $jumlah);
+        $this->assertSame(1, $jumlah, 'Arsip baris tidak boleh dihapus.');
+
+        $this->actingAs($s['akun'], 'web')
+            ->getJson(route('chatbot.riwayat.data'))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonCount(0, 'pesans');
+    }
+
+    // ---------- 18. Pesan tersembunyi tidak jadi konteks ----------
+
+    public function test_baris_tersembunyi_tidak_dikirim_sebagai_konteks(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $warungId = (int) $s['warung']->getKey();
+        $penggunaId = (int) $s['pengguna']->getKey();
+
+        $this->pesanChatbot($warungId, $penggunaId, 'user', 'Pesan lama rahasia');
+        $this->pesanChatbot($warungId, $penggunaId, 'assistant', 'Pesan lama rahasia');
+
+        $this->actingAs($s['akun'], 'web')
+            ->deleteJson(route('chatbot.hapus'))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->fakeJawabanFinal('Jawaban baru.');
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim'), ['pesan' => 'Pertanyaan baru'])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        Http::assertSent(function (ClientRequest $request) {
+            return ! str_contains(json_encode($request->data()['messages']), 'Pesan lama rahasia');
+        });
+
+        $semua = ChatbotPesan::withoutGlobalScope('warung')
+            ->where('warung_id', $warungId)
+            ->where('pengguna_id', $penggunaId)
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(4, $semua);
+        $this->assertSame(2, $semua->filter(fn ($p) => $p->disembunyikan_pada === null)->count());
+    }
+
+    // ---------- 19. Halaman riwayat hanya tampilkan pesan terlihat ----------
+
+    public function test_halaman_riwayat_menampilkan_pesan_terlihat_saja(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $warungId = (int) $s['warung']->getKey();
+        $penggunaId = (int) $s['pengguna']->getKey();
+
+        $this->pesanChatbot($warungId, $penggunaId, 'user', 'Halo terlihat');
+        ChatbotPesan::withoutGlobalScope('warung')->create([
+            'warung_id' => $warungId,
+            'pengguna_id' => $penggunaId,
+            'peran' => 'user',
+            'isi' => 'Halo tersembunyi',
+            'dibuat_pada' => Carbon::now(),
+            'disembunyikan_pada' => now(),
+        ]);
+
+        $this->actingAs($s['akun'], 'web')
+            ->get(route('chatbot.riwayat'))
+            ->assertOk()
+            ->assertSee('Riwayat Percakapan')
+            ->assertSee('Halo terlihat')
+            ->assertDontSee('Halo tersembunyi')
+            ->assertSee('Hapus riwayat')
+            ->assertSee('Arsip percakapan tersimpan permanen');
+    }
+
+    // ---------- 20. Paginasi 50 per halaman ----------
+
+    public function test_halaman_riwayat_paginasi_50(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $warungId = (int) $s['warung']->getKey();
+        $penggunaId = (int) $s['pengguna']->getKey();
+
+        for ($i = 1; $i <= 55; $i++) {
+            ChatbotPesan::withoutGlobalScope('warung')->create([
+                'warung_id' => $warungId,
+                'pengguna_id' => $penggunaId,
+                'peran' => 'user',
+                'isi' => 'Pesan urut '.str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'dibuat_pada' => Carbon::now()->subSeconds(55 - $i),
+            ]);
+        }
+
+        $this->actingAs($s['akun'], 'web')
+            ->get(route('chatbot.riwayat'))
+            ->assertOk()
+            ->assertSee('Pesan urut 55')
+            ->assertDontSee('Pesan urut 01');
+
+        $this->actingAs($s['akun'], 'web')
+            ->get(route('chatbot.riwayat', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Pesan urut 01');
+    }
+
+    // ---------- 21. Buka halaman tidak membaca tabel data ----------
+
+    public function test_buka_chatbot_dan_riwayat_tidak_membaca_tabel_data(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $sql = [];
+        DB::listen(function ($q) use (&$sql) {
+            $sql[] = $q->sql;
+        });
+
+        $tabelTerlarang = [
+            'transaksis', 'stok', 'stok_mutasis', 'pengeluarans', 'pemasukans',
+            'pembelians', 'pembelian_items', 'qris_orders', 'returs', 'retur_items',
+            'backup_arsips',
+        ];
+
+        Http::fake();
+
+        foreach ([route('chatbot.index'), route('chatbot.riwayat'), route('chatbot.riwayat.data')] as $url) {
+            $sql = [];
+            $this->actingAs($s['akun'], 'web')->get($url)->assertOk();
+
+            foreach ($sql as $query) {
+                foreach ($tabelTerlarang as $tabel) {
+                    $this->assertStringNotContainsString($tabel, $query);
+                }
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
+    // ---------- 22. Model kosong ditolak tanpa HTTP ----------
+
+    public function test_model_kosong_ditolak_tanpa_http(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        config(['chatbot.model' => '']);
+        Http::fake();
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim'), ['pesan' => 'Halo'])
+            ->assertStatus(503)
+            ->assertJsonPath('ok', false);
+
+        Http::assertNothingSent();
+
+        $jumlah = ChatbotPesan::withoutGlobalScope('warung')
+            ->where('warung_id', $s['warung']->getKey())
+            ->where('pengguna_id', $s['pengguna']->getKey())
+            ->count();
+
+        $this->assertSame(1, $jumlah);
+    }
+
+    // ---------- 23. Payload model sama dengan config ----------
+
+    public function test_payload_model_sama_dengan_config(): void
+    {
+        $s = $this->buatPenggunaWarung();
+        $this->fakeJawabanFinal('ok');
+
+        $this->actingAs($s['akun'], 'web')
+            ->postJson(route('chatbot.kirim'), ['pesan' => 'Halo'])
+            ->assertOk();
+
+        Http::assertSent(fn (ClientRequest $request) => ($request->data()['model'] ?? null) === config('chatbot.model'));
+    }
+
+    // ---------- 24. Skema tanpa FK dan ada kolom sembunyi ----------
+
+    public function test_skema_tanpa_foreign_key_dan_ada_kolom_sembunyi(): void
+    {
+        $this->assertTrue(Schema::hasColumn('chatbot_pesans', 'disembunyikan_pada'));
+        $this->assertCount(0, Schema::getForeignKeys('chatbot_pesans'));
+        $this->assertTrue(
+            collect(Schema::getIndexes('chatbot_pesans'))->pluck('name')->contains('chatbot_pesans_riwayat_idx')
+        );
     }
 }

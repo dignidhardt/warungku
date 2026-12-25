@@ -1,5 +1,5 @@
 @if (currentWarung() !== null && ! request()->routeIs('chatbot.index'))
-<button type="button" id="chatbot-gelembung" class="chatbot-gelembung" aria-label="Buka Chatbot" aria-expanded="false" title="Chatbot" data-riwayat="{{ route('chatbot.riwayat') }}">
+<button type="button" id="chatbot-gelembung" class="chatbot-gelembung" aria-label="Buka Chatbot" aria-expanded="false" title="Chatbot" data-riwayat="{{ route('chatbot.riwayat.data') }}">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
 </button>
 
@@ -8,6 +8,7 @@
         <strong>Chatbot</strong>
         <span class="lencana biru">Asisten AI</span>
         <span style="flex: 1;" aria-hidden="true"></span>
+        <a href="{{ route('chatbot.riwayat') }}" class="chatbot-tutup" aria-label="Riwayat Percakapan" title="Riwayat Percakapan">Riwayat</a>
         <button type="button" class="chatbot-tutup" id="chatbot-tutup" aria-label="Tutup Chatbot" title="Tutup">×</button>
     </div>
 
@@ -24,7 +25,7 @@
     <form class="chatbot-hapus-wrap" id="chatbot-hapus-form" action="{{ route('chatbot.hapus') }}" method="POST" hidden>
         @csrf
         @method('DELETE')
-        <button type="submit" class="tombol abu kecil">Hapus percakapan</button>
+        <button type="submit" class="tombol abu kecil">Hapus riwayat</button>
     </form>
 
     <p class="redup kecil chatbot-catatan">Jawaban bisa keliru — periksa angka penting di laman data.</p>
@@ -226,7 +227,7 @@
     hapusForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
 
-        if (!confirm('Hapus semua percakapan di warung ini?')) {
+        if (!confirm('Hapus riwayat dari tampilan? Arsip percakapan tetap tersimpan di server.')) {
             return;
         }
 

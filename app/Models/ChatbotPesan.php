@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\MilikWarung;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -23,6 +24,7 @@ class ChatbotPesan extends Model
         'peran',
         'isi',
         'dibuat_pada',
+        'disembunyikan_pada',
     ];
 
     /**
@@ -32,7 +34,13 @@ class ChatbotPesan extends Model
     {
         return [
             'dibuat_pada' => 'datetime',
+            'disembunyikan_pada' => 'datetime',
         ];
+    }
+
+    public function scopeTampak(Builder $q): Builder
+    {
+        return $q->whereNull('disembunyikan_pada');
     }
 
     public function pengguna(): BelongsTo

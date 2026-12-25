@@ -466,6 +466,94 @@ class MasterDataTest extends TestCase
         $this->assertStringNotContainsString('>Ubah</a>', $html);
     }
 
+    public function test_tabel_pemasok_empat_kolom_dan_detail_di_popup(): void
+    {
+        $supplier = $this->buatSupplier('Toko Panjang');
+        $supplier->update([
+            'email' => 'tokopanjang@gmail.com',
+            'telepon' => '081234567890',
+            'alamat' => 'SMPIT Assyifa Boarding School Jalancagak 2 Kumpay, Subang Regency, West Java, Indonesia',
+        ]);
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.supplier'))
+            ->assertOk()
+            ->getContent();
+
+        // Tabel luar hanya empat kolom inti.
+        preg_match('/<table class="tabel tabel-pemasok">(.*?)<\/table>/s', $html, $cocok);
+        $this->assertNotEmpty($cocok, 'Tabel pemasok tidak ditemukan.');
+        $tabel = $cocok[1];
+
+        $this->assertStringContainsString('>Kode</th>', $tabel);
+        $this->assertStringContainsString('>Nama</th>', $tabel);
+        $this->assertStringContainsString('>Produk</th>', $tabel);
+        $this->assertStringContainsString('>Aksi</th>', $tabel);
+        $this->assertStringNotContainsString('>Email</th>', $tabel);
+        $this->assertStringNotContainsString('>Telepon</th>', $tabel);
+        $this->assertStringNotContainsString('>Alamat</th>', $tabel);
+
+        // Tombol edit (pena) tidak tampil di tabel luar.
+        $this->assertStringNotContainsString('tombol-pena', $tabel);
+
+        // Tombol titik tiga di sisi kanan tombol hapus membuka popup detail.
+        $this->assertStringContainsString('data-detail-supplier="'.$supplier->id.'"', $html);
+        $this->assertStringContainsString('id="detail-pemasok-'.$supplier->id.'"', $html);
+        $this->assertStringContainsString('role="dialog"', $html);
+        $this->assertStringContainsString('aria-modal="true"', $html);
+
+        // Popup menampilkan semua atribut secara penuh, termasuk alamat panjang.
+        $this->assertStringContainsString('tokopanjang@gmail.com', $html);
+        $this->assertStringContainsString('0812-3456-7890', $html);
+        $this->assertStringContainsString('SMPIT Assyifa Boarding School Jalancagak 2 Kumpay, Subang Regency, West Java, Indonesia', $html);
+        $this->assertStringContainsString('>Email</dt>', $html);
+        $this->assertStringContainsString('>Telepon</dt>', $html);
+        $this->assertStringContainsString('>Alamat</dt>', $html);
+    }
+
+    public function test_pesan_sukses_tampil_di_bawah_baris_judul(): void
+    {
+        $html = $this->actingAs($this->admin())
+            ->followingRedirects()
+            ->post(route('master.supplier.store'), ['nama' => 'Toko Flash'])
+            ->assertOk()
+            ->getContent();
+
+        $posJudul = strpos($html, 'class="judul-halaman"');
+        $posPesan = strpos($html, 'pesan sukses');
+        $posKontainer = strpos($html, 'class="kontainer-patokan"');
+
+        $this->assertNotFalse($posJudul);
+        $this->assertNotFalse($posPesan);
+        $this->assertNotFalse($posKontainer);
+        // Notifikasi di bawah baris judul, sebelum kartu konten: baris judul
+        // tidak ikut terdorong saat pesan muncul.
+        $this->assertTrue($posJudul < $posPesan && $posPesan < $posKontainer);
+    }
+
+    public function test_pesan_sukses_laman_kategori_di_bawah_baris_judul(): void
+    {
+        $this->buatKategori('Kategori Flash');
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('master.kategori'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('class="judul-halaman"', $html);
+        $this->assertStringNotContainsString('class="pesan sukses"', $html);
+
+        $resp = $this->actingAs($this->admin())
+            ->followingRedirects()
+            ->post(route('master.kategori.simpan'), ['nama' => 'Kategori Flash Dua']);
+
+        $resp->assertOk();
+        $html = $resp->getContent();
+        $posJudul = strpos($html, 'class="judul-halaman"');
+        $posPesan = strpos($html, 'pesan sukses');
+        $this->assertTrue($posJudul !== false && $posPesan !== false && $posJudul < $posPesan);
+    }
+
     public function test_edit_per_field_supplier_mengubah_satu_kolom_saja(): void
     {
         $supplier = $this->buatSupplier('Toko Besar');

@@ -13,6 +13,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         <h2>Riwayat Stok</h2>
 

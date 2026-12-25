@@ -16,6 +16,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kontainer-patokan">
         <div class="kartu">
             <h3>Daftar Metode Bayar</h3>

@@ -12,6 +12,8 @@
         @endif
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="baris-statistik">
         <div class="statistik hijau">
             <div class="label">Omzet Hari Ini</div>

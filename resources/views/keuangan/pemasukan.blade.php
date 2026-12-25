@@ -15,6 +15,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     {{-- Form pencatatan pemasukan (dipindah dari Inventaris, khusus admin).
          Keterangan mendapat sisa ruang paling lebar; Kategori, Tanggal, dan
          Jumlah memakai lebar tetap. --}}

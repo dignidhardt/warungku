@@ -18,6 +18,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     {{-- Halaman ini read-only: hanya menampilkan data dan riwayat. Semua
          perubahan stok dilakukan lewat menu lain (Pembelian untuk barang
          datang, atau penyesuaian dari admin), supaya tidak ada dua jalan

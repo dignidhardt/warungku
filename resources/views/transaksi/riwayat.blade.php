@@ -13,6 +13,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         <form action="{{ route('transaksi.riwayat') }}" method="GET" class="baris-filter">
             <div class="bidang cari">

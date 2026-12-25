@@ -13,6 +13,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         @include('stok._form')
     </div>

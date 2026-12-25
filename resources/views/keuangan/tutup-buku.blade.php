@@ -26,6 +26,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kontainer-patokan">
         <div class="kartu">
             <div class="tutup-judul">

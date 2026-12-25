@@ -122,30 +122,6 @@
     <div class="tirai-sidebar" id="tirai-sidebar" hidden></div>
 
     <main class="isi @yield('kelas-isi')">
-        {{-- Notifikasi global: sukses, error, dan kesalahan validasi ringkas. --}}
-        @if (session('success'))
-            <div class="pesan sukses">{{ session('success') }}</div>
-        @endif
-
-        @if (session('error'))
-            <div class="pesan galat">{{ session('error') }}</div>
-        @endif
-
-        @if (session('info'))
-            <div class="pesan info">{{ session('info') }}</div>
-        @endif
-
-        @if ($errors->any())
-            <div class="pesan galat">
-                <strong>Periksa kembali isian berikut:</strong>
-                <ul style="margin:8px 0 0 18px;">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         @yield('konten')
     </main>
 </div>

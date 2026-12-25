@@ -34,6 +34,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         @include('partials.filter-rentang', [
             'action' => route('laporan.index'),

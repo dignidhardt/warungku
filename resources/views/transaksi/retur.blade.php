@@ -16,6 +16,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     @if ($items === [])
         <div class="pesan info">
             Semua barang pada nota ini sudah diretur. Tidak ada yang bisa diretur lagi.

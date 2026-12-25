@@ -260,6 +260,30 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Notifikasi sukses tidak lagi menggeser baris judul halaman**. Blok
+  flash (`pesan sukses`/`galat`/`info` + daftar kesalahan validasi) yang
+  dulu dirender layout di atas `@yield('konten')` — sehingga saat pesan
+  muncul baris judul/navigasi (`Pemasok`, `+ Tambah Pemasok`, dst.) ikut
+  terdorong ke bawah — kini di-include lewat `partials/pesan-global`
+  tepat SETELAH `.judul-halaman` di semua 27 laman panel. Baris judul
+  tetap di posisi semula; pesan cukup tampil di bawahnya. Test
+  `MasterDataTest::test_pesan_sukses_tampil_di_bawah_baris_judul` dan
+  `test_pesan_sukses_laman_kategori_di_bawah_baris_judul` mengunci urutan
+  judul → pesan → konten.
+- **Tabel Pemasok ramping + popup detail lengkap**. Tabel luar kini hanya
+  4 kolom inti (Kode, Nama, Produk, Aksi); kolom Email, Telepon, Alamat
+  tidak lagi ditampilkan default (sebelumnya alamat/email panjang
+  memaksa tabel melebar 863 px di wadah 714 px sehingga muncul gulir
+  horizontal). Di kanan tombol hapus (`−`) ditambah tombol titik tiga
+  (`⋯`) `data-detail-supplier` yang membuka popup (`role="dialog"`,
+  `aria-modal`) berisi semua atribut pemasok secara penuh (alamat
+  membungkus, `overflow-wrap: anywhere`, tanpa terpotong). Tombol
+  edit/pena per field kini hanya ada di popup (edit inline AJAX ke
+  endpoint `supplier/{id}/field` tetap jalan; mengubah Nama di popup
+  menyamakan sel Nama di tabel). Test
+  `MasterDataTest::test_tabel_pemasok_empat_kolom_dan_detail_di_popup`
+  mengunci empat kolom, absenya pena di tabel luar, dan kelengkapan
+  popup.
 - **Sidebar panel ikut tergulir bersama halaman**. Sidebar admin/kasir dulu
   anak flex biasa yang melar setinggi halaman, sehingga menu menghilang ke atas
   saat halaman panjang (mis. laman Backup) digulir. `.sidebar` kini

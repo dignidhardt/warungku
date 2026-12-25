@@ -12,6 +12,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kontainer-patokan">
         @include('master._tabel-inline', [
             'judul' => $judul,

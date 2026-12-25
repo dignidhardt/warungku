@@ -18,6 +18,8 @@
         </nav>
     </div>
 
+    @include('partials.pesan-global')
+
     {{-- Satu filter rentang bersama untuk ketiga tab; tab ikut dikirim
          supaya memindah rentang tidak memindahkan tab. --}}
     <div class="kartu tanpa-cetak">

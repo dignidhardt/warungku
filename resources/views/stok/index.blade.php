@@ -25,6 +25,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     {{-- Satu container: daftar stok sekaligus pintu restok (tambah/sesuaikan).
          Form pengeluaran & pemasukan sudah pindah ke lamannya masing-masing,
          dan input Pembelian Barang dihapus dari sini (riwayat pembelian tetap

@@ -12,6 +12,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         <div class="tabel-bungkus">
             <table class="tabel">

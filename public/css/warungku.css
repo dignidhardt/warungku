@@ -1773,6 +1773,66 @@ table.tabel tfoot td {
 
 .tombol-ikon.email:hover { background: #1e293b; }
 
+/* ---------- Popup detail pemasok (25 Des 2026) ---------- */
+.modal-detail-pemasok { max-width: 480px; }
+
+.rincian-pemasok {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rincian-baris {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--garis);
+}
+
+.rincian-baris:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.rincian-baris dt {
+    padding-top: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--label-tabel);
+}
+
+.rincian-baris dd {
+    margin: 0;
+    min-width: 0;
+    font-size: 14px;
+    color: var(--teks);
+}
+
+.rincian-pemasok .nilai-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.rincian-pemasok .teks-field {
+    min-width: 0;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.rincian-pemasok .input-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.rincian-pemasok .tombol-pena { margin-top: -1px; }
+
 /* ---------- Halaman auth Warung (S3a) ---------- */
 /* Laman Masuk/Daftar/Login User Warung memakai latar toska penuh seperti
    laman login lama, tetapi tanpa sidebar. Kelas di bawah menambah komponen

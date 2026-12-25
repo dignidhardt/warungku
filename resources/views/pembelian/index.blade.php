@@ -17,6 +17,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         <h3>Riwayat Pembelian — {{ $labelRentang }}</h3>
 

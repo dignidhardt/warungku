@@ -19,6 +19,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kontainer-patokan">
         <div class="kartu">
             <form action="{{ $supplier->exists ? route('master.supplier.update', $supplier) : route('master.supplier.store') }}"

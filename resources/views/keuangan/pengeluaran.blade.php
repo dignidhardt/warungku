@@ -15,6 +15,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     {{-- Form pencatatan pengeluaran (dipindah dari Inventaris). Pola sama
          dengan Pemasukan: Keterangan paling lebar. --}}
     @if (auth()->user()->isAdmin() || auth()->user()->isGudang())

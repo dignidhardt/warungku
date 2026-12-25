@@ -9,6 +9,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kontainer-patokan">
         <div class="kartu">
             <h3>Daftar Master Data</h3>

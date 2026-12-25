@@ -16,6 +16,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kontainer-patokan">
         <div class="kartu">
             <form action="{{ route('master.supplier') }}" method="GET" class="baris-filter">
@@ -49,9 +51,6 @@
                         <tr>
                             <th>Kode</th>
                             <th>Nama</th>
-                            <th>Email</th>
-                            <th>Telepon</th>
-                            <th>Alamat</th>
                             <th class="tengah">Produk</th>
                             <th class="tengah">Aksi</th>
                         </tr>
@@ -63,28 +62,9 @@
                                     <span class="lencana biru">{{ $item->kode }}</span>
                                 </td>
 
-                                @foreach ([
-                                    'nama' => $item->nama,
-                                    'email' => $item->email,
-                                    'telepon' => $item->telepon ? formatTelepon($item->telepon) : null,
-                                    'alamat' => $item->alamat,
-                                ] as $field => $nilai)
-                                    <td class="sel-field" data-field="{{ $field }}">
-                                        <div class="nilai-field">
-                                            <span class="teks-field {{ in_array($field, ['telepon', 'alamat'], true) ? 'kecil' : '' }}">
-                                                {{ $nilai ?: '—' }}
-                                            </span>
-                                            <button type="button" class="tombol-pena"
-                                                    data-field="{{ $field }}"
-                                                    aria-label="Ubah {{ $field }} pemasok {{ $item->nama }}"
-                                                    title="Ubah {{ $field }}">
-                                                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                                                    <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                @endforeach
+                                <td>
+                                    <strong class="nama-pemasok" data-nama-supplier="{{ $item->id }}">{{ $item->nama }}</strong>
+                                </td>
 
                                 <td class="tengah">{{ $item->produk_count }}</td>
                                 <td class="tengah">
@@ -150,6 +130,19 @@
                                             @method('DELETE')
                                             <button type="submit" class="tombol-minus" aria-label="Hapus {{ $item->nama }}" title="Hapus">−</button>
                                         </form>
+
+                                        <button type="button" class="tombol-ikon abu titik-tiga"
+                                                data-detail-supplier="{{ $item->id }}"
+                                                aria-haspopup="dialog"
+                                                aria-controls="detail-pemasok-{{ $item->id }}"
+                                                aria-label="Lihat detail pemasok {{ $item->nama }}"
+                                                title="Lihat detail pemasok">
+                                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                                                <circle cx="5" cy="12" r="2"></circle>
+                                                <circle cx="12" cy="12" r="2"></circle>
+                                                <circle cx="19" cy="12" r="2"></circle>
+                                            </svg>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -162,6 +155,57 @@
                 <span>Menampilkan {{ $daftar->firstItem() ?? 0 }}–{{ $daftar->lastItem() ?? 0 }} dari {{ $daftar->total() }} pemasok</span>
                 <div class="tautan">{{ $daftar->links('pagination::warungku') }}</div>
             </div>
+
+            {{-- Popup detail pemasok: semua atribut tampil penuh (alamat panjang
+                 membungkus, tidak terpotong). Tombol pena/edit hanya ada di
+                 dalam popup ini, bukan pada tampilan tabel di luar. --}}
+            @foreach ($daftar as $item)
+                <div class="modal-latar" id="detail-pemasok-{{ $item->id }}" hidden>
+                    <div class="modal-kotak modal-detail-pemasok" role="dialog" aria-modal="true"
+                         aria-labelledby="judul-detail-pemasok-{{ $item->id }}">
+                        <div class="modal-kepala">
+                            <h3 id="judul-detail-pemasok-{{ $item->id }}">Detail Pemasok</h3>
+                            <button type="button" class="modal-tutup" data-tutup-detail aria-label="Tutup">&times;</button>
+                        </div>
+
+                        <dl class="rincian-pemasok" data-supplier="{{ $item->id }}">
+                            <div class="rincian-baris">
+                                <dt>Kode</dt>
+                                <dd><span class="lencana biru">{{ $item->kode }}</span></dd>
+                            </div>
+
+                            @foreach ([
+                                'nama' => $item->nama,
+                                'email' => $item->email,
+                                'telepon' => $item->telepon ? formatTelepon($item->telepon) : null,
+                                'alamat' => $item->alamat,
+                            ] as $field => $nilai)
+                                <div class="rincian-baris sel-field" data-field="{{ $field }}">
+                                    <dt>{{ ucfirst($field) }}</dt>
+                                    <dd>
+                                        <div class="nilai-field">
+                                            <span class="teks-field">{{ $nilai ?: '—' }}</span>
+                                            <button type="button" class="tombol-pena"
+                                                    data-field="{{ $field }}"
+                                                    aria-label="Ubah {{ $field }} pemasok {{ $item->nama }}"
+                                                    title="Ubah {{ $field }}">
+                                                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                                                    <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </dd>
+                                </div>
+                            @endforeach
+
+                            <div class="rincian-baris">
+                                <dt>Produk</dt>
+                                <dd>{{ $item->produk_count }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            @endforeach
         @endif
         </div>
     </div>
@@ -255,24 +299,22 @@
      * sehingga validasi hanya berjalan untuk kolom yang diubah (nama harus
      * unik, email harus gmail.com, dst).
      */
-    document.querySelectorAll('.tabel-pemasok').forEach(function (tabel) {
-        tabel.addEventListener('click', function (e) {
-            const pena = e.target.closest('.tombol-pena');
-            if (!pena) {
-                return;
-            }
+    document.addEventListener('click', function (e) {
+        const pena = e.target.closest('.tombol-pena');
+        if (!pena) {
+            return;
+        }
 
-            const sel = pena.closest('.sel-field');
-            if (!sel || sel.dataset.mengedit === '1') {
-                return;
-            }
+        const sel = pena.closest('.sel-field');
+        if (!sel || sel.dataset.mengedit === '1') {
+            return;
+        }
 
-            mulaiEdit(sel);
-        });
+        mulaiEdit(sel);
     });
 
     function mulaiEdit(sel) {
-        const baris = sel.closest('tr');
+        const baris = sel.closest('[data-supplier]');
         const url = '{{ route('master.supplier.field', ['supplier' => '__ID__']) }}'.replace('__ID__', baris.dataset.supplier);
         const field = sel.dataset.field;
         const teks = sel.querySelector('.teks-field');
@@ -290,7 +332,7 @@
             input.placeholder = 'nama@gmail.com';
             input.inputMode = 'email';
         }
-        sel.insertBefore(input, teks);
+        teks.parentNode.insertBefore(input, teks);
         teks.hidden = true;
         input.focus();
         input.select();
@@ -308,6 +350,12 @@
             try {
                 const hasil = await simpanField(url, field, nilai === '' ? null : nilai);
                 teks.textContent = hasil.value || '—';
+                if (field === 'nama') {
+                    // Nama juga tampil di kolom tabel; samakan supaya tidak basi.
+                    document.querySelectorAll('[data-nama-supplier="' + baris.dataset.supplier + '"]').forEach(function (el) {
+                        el.textContent = hasil.value || '—';
+                    });
+                }
                 pesan(hasil.message);
             } catch (galat) {
                 // Gagal: kembalikan nilai lama, jangan tinggalkan input setengah jadi.
@@ -326,6 +374,7 @@
                 e.preventDefault();
                 simpan();
             } else if (e.key === 'Escape') {
+                e.stopPropagation();
                 selesai = true;
                 input.remove();
                 teks.hidden = false;
@@ -336,6 +385,51 @@
 
         input.addEventListener('blur', simpan);
     }
+
+    /*
+     * Popup detail pemasok: tombol titik tiga (⋯) membuka rincian semua
+     * atribut pemasok. Tutup lewat tombol ×, klik latar, atau Escape.
+     */
+    document.querySelectorAll('[data-detail-supplier]').forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+            const modal = document.getElementById('detail-pemasok-' + tombol.dataset.detailSupplier);
+            if (!modal) {
+                return;
+            }
+
+            modal.hidden = false;
+            const tutup = modal.querySelector('[data-tutup-detail]');
+            if (tutup) {
+                tutup.focus();
+            }
+        });
+    });
+
+    document.querySelectorAll('.modal-latar[id^="detail-pemasok-"]').forEach(function (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) {
+                modal.hidden = true;
+            }
+        });
+
+        modal.querySelectorAll('[data-tutup-detail]').forEach(function (tombol) {
+            tombol.addEventListener('click', function () {
+                modal.hidden = true;
+            });
+        });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') {
+            return;
+        }
+
+        document.querySelectorAll('.modal-latar[id^="detail-pemasok-"]').forEach(function (modal) {
+            if (!modal.hidden) {
+                modal.hidden = true;
+            }
+        });
+    });
 })();
 </script>
 @endpush

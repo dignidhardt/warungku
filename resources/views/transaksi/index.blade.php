@@ -70,6 +70,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     {{-- Tempat pesan dari JS: satu wadah, bukan alert() yang memblokir. --}}
     <div id="pesan-kasir"></div>
 

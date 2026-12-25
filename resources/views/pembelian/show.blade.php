@@ -16,6 +16,8 @@
         </div>
     </div>
 
+    @include('partials.pesan-global')
+
     <div class="kartu">
         <h3>Rincian Barang</h3>
 

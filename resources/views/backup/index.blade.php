@@ -22,10 +22,12 @@
                 <span class="tanda-info" tabindex="0" role="note" aria-label="Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka." data-info="Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka.">!</span>
             </div>
 
-            <div class="kotak-kode kotak-kode-aktif">
-                <div class="kotak-kode-isi">
-                    <span class="label-kecil">Kode pemulihan aktif</span>
-                    <code class="kode-pemulihan" id="kode-pemulihan-aktif">{{ \App\Models\BackupKode::format($kodeAktif) }}</code>
+            <div class="baris-kode">
+                <div class="kotak-kode kotak-kode-aktif">
+                    <div class="kotak-kode-isi">
+                        <span class="label-kecil">Kode pemulihan aktif</span>
+                        <code class="kode-pemulihan" id="kode-pemulihan-aktif">{{ \App\Models\BackupKode::format($kodeAktif) }}</code>
+                    </div>
                 </div>
                 <div class="aksi-ikon">
                     <button type="button" class="tombol-ikon putih" id="salin-kode" aria-label="Salin" title="Salin" aria-live="polite">
@@ -154,9 +156,9 @@
                                 <td data-label="Pemicu">{{ ucfirst((string) $arsip->pemicu) }}</td>
                                 <td data-label="Status">
                                     @if ($arsip->status === 'sukses')
-                                        <span class="lencana biru">Sukses</span>
+                                        <span class="status-teks">Sukses</span>
                                     @elseif ($arsip->status === 'gagal')
-                                        <span class="lencana abu" title="{{ $arsip->pesan_gagal }}">Gagal</span>
+                                        <span class="status-teks" title="{{ $arsip->pesan_gagal }}">Gagal</span>
                                     @else
                                         {{ $arsip->status }}
                                     @endif
@@ -178,7 +180,9 @@
                                             onsubmit="return confirm(this.dataset.konfirmasi)">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="tombol kecil abu">Hapus</button>
+                                            <button type="submit" class="tombol-ikon kecil merah" aria-label="Hapus" title="Hapus">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                            </button>
                                         </form>
                                     </span>
                                 </td>
@@ -204,7 +208,13 @@
                 <input type="file" id="file-restore" name="file" accept=".zip" class="berkas-sembunyi">
                 <div class="baris-judul baris-sub">
                     <h4>Unggah berkas .zip</h4>
-                    <label for="file-restore" id="label-file-restore" class="tombol kecil">Pilih Berkas</label>
+                    <span class="nama-berkas-dipilih" id="nama-berkas-restore" aria-live="polite"></span>
+                    <label for="file-restore" id="label-file-restore" class="tombol-ikon kecil putih tombol-pilih-berkas" aria-label="Pilih Berkas" title="Pilih Berkas">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#9ec1f0" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.1c.68 0 1.33.27 1.8.76L13 6.5h5.5A2.5 2.5 0 0 1 21 9v1.4L3 10.4V6.5Z"></path>
+                            <path fill="#3584e4" d="M3.2 9.5h18.6a1 1 0 0 1 .98 1.2l-1.6 8.4A2 2 0 0 1 19.22 21H4.78a2 2 0 0 1-1.96-1.9l-1.6-8.4a1 1 0 0 1 .98-1.2Z"></path>
+                        </svg>
+                    </label>
                 </div>
 
                 <div class="pemisah-atau" role="separator"><span>Atau</span></div>
@@ -331,14 +341,23 @@
 
         var fileRestore = document.getElementById('file-restore');
         var labelFileRestore = document.getElementById('label-file-restore');
+        var namaBerkasRestore = document.getElementById('nama-berkas-restore');
+
+        function perbaruiNamaBerkas() {
+            if (!namaBerkasRestore) return;
+            var berkas = fileRestore.files && fileRestore.files[0];
+            var nama = berkas ? berkas.name : '';
+            namaBerkasRestore.textContent = nama;
+            namaBerkasRestore.title = nama;
+            namaBerkasRestore.classList.remove('terpotong');
+            if (nama && namaBerkasRestore.scrollWidth > namaBerkasRestore.clientWidth) {
+                namaBerkasRestore.classList.add('terpotong');
+            }
+        }
 
         if (fileRestore && labelFileRestore) {
-            fileRestore.addEventListener('change', function () {
-                var berkas = fileRestore.files && fileRestore.files[0];
-                var nama = berkas ? berkas.name : 'Pilih Berkas';
-                labelFileRestore.textContent = nama;
-                labelFileRestore.setAttribute('title', berkas ? nama : '');
-            });
+            fileRestore.addEventListener('change', perbaruiNamaBerkas);
+            window.addEventListener('resize', perbaruiNamaBerkas);
         }
 
         var tambahWarung = document.getElementById('tambah-warung');

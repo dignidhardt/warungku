@@ -1336,7 +1336,7 @@ class BackupTest extends TestCase
         $respons->assertDontSee('Gagal: Unggah');
     }
 
-    public function test_kartu_kode_tombol_salin_dan_ganti_di_dalam_kotak_abu(): void
+    public function test_kartu_kode_tombol_salin_dan_ganti_di_luar_kotak_abu(): void
     {
         $skenario = $this->skenarioWarungSumber();
         $this->hubungkanDriveUji($skenario['warung']);
@@ -1346,17 +1346,76 @@ class BackupTest extends TestCase
             ->assertOk()
             ->getContent();
 
+        $this->assertStringContainsString('class="baris-kode"', $html);
         $this->assertStringContainsString('kotak-kode-aktif', $html);
         $this->assertStringContainsString('kotak-kode-isi', $html);
         $this->assertStringContainsString('class="tombol-ikon putih"', $html);
         $this->assertStringNotContainsString('tombol-ikon abu', $html);
-        $this->assertStringNotContainsString('class="baris-kode"', $html);
+        $this->assertMatchesRegularExpression(
+            '/<div class="kotak-kode kotak-kode-aktif">\s*<div class="kotak-kode-isi">.*?<\/div>\s*<\/div>\s*<div class="aksi-ikon">/s',
+            $html
+        );
 
         $posKotak = strpos($html, 'kotak-kode-aktif');
+        $posAksi = strpos($html, '<div class="aksi-ikon">', $posKotak);
         $posSalin = strpos($html, 'id="salin-kode"');
         $posGanti = strpos($html, 'aria-label="Ganti kode"');
-        $this->assertLessThan($posSalin, $posKotak);
+        $this->assertLessThan($posAksi, $posKotak);
+        $this->assertLessThan($posSalin, $posAksi);
         $this->assertLessThan($posGanti, $posSalin);
+    }
+
+    public function test_patch_tiga_status_polos_hapus_ikon_berkas_dan_warung_per_baris(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warungId = (int) $skenario['warung']->getKey();
+        $this->hubungkanDriveUji($skenario['warung']);
+
+        foreach ([
+            [BackupArsip::STATUS_SUKSES, 'sukses-uji.zip', null],
+            [BackupArsip::STATUS_GAGAL, 'gagal-uji.zip', 'Unggah ke Google Drive gagal.'],
+        ] as [$status, $namaBerkas, $pesanGagal]) {
+            BackupArsip::withoutGlobalScope('warung')->create([
+                'warung_id' => $warungId,
+                'kode_id' => null,
+                'nama_berkas' => $namaBerkas,
+                'tujuan' => BackupArsip::TUJUAN_LOKAL,
+                'ukuran_byte' => 10,
+                'sha256' => hash('sha256', $namaBerkas),
+                'drive_file_id' => null,
+                'manifest_version' => 1,
+                'pemicu' => 'manual',
+                'status' => $status,
+                'pesan_gagal' => $pesanGagal,
+                'dibuat_pada' => Carbon::now(),
+            ]);
+        }
+
+        $html = $this->actingAs($skenario['akunAdmin'], 'web')
+            ->get(route('backup.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('<span class="status-teks">Sukses</span>', $html);
+        $this->assertStringContainsString('<span class="status-teks" title="Unggah ke Google Drive gagal.">Gagal</span>', $html);
+        $this->assertStringNotContainsString('lencana biru">Sukses', $html);
+        $this->assertStringNotContainsString('lencana abu" title="Unggah ke Google Drive gagal.">Gagal', $html);
+
+        $this->assertStringContainsString('class="tombol-ikon kecil merah" aria-label="Hapus"', $html);
+        $this->assertStringNotContainsString('tombol kecil abu">Hapus', $html);
+
+        $this->assertStringContainsString('id="nama-berkas-restore"', $html);
+        $this->assertStringContainsString('id="label-file-restore" class="tombol-ikon kecil putih tombol-pilih-berkas"', $html);
+        $this->assertStringContainsString('aria-label="Pilih Berkas"', $html);
+        $this->assertStringContainsString('perbaruiNamaBerkas', $html);
+        $this->assertStringContainsString('namaBerkasRestore.classList.add(\'terpotong\')', $html);
+
+        $this->assertStringContainsString('id="warung-baru-nama"', $html);
+        $this->assertStringContainsString('id="warung-baru-sandi"', $html);
+        $this->assertLessThan(
+            strpos($html, 'id="warung-baru-sandi"'),
+            strpos($html, 'id="warung-baru-nama"')
+        );
     }
 
     public function test_backup_lokal_dan_drive_satu_baris_dan_ikon_aksi_right_align(): void

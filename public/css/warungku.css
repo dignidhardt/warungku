@@ -4230,3 +4230,67 @@ html { scroll-behavior: smooth; }
   .baris-judul.baris-drive .aksi-ikon .tombol-ikon { width: 30px; height: 30px; }
   .baris-drive .status-drive .kata-sebagai { display: none; }
 }
+
+/* ===== Laman Backup: patch 3 2026-12-25 (tombol kode di luar kotak, tabel center, status polos, hapus ikon, pilih berkas folder, warung baru per baris, Drive center) ===== */
+.baris-kode { align-items: center; }
+.baris-kode > .kotak-kode.kotak-kode-aktif { display: block; flex: 1 1 auto; min-width: 0; }
+.baris-kode > .aksi-ikon { flex: 0 0 auto; align-items: center; margin-left: 0; }
+.baris-kode > .aksi-ikon form { margin: 0; }
+
+table.tabel-arsip th,
+table.tabel-arsip td { text-align: center; }
+table.tabel-arsip th.sel-aksi { text-align: center; }
+table.tabel-arsip td.sel-aksi { text-align: right; }
+.tabel-arsip .status-teks { color: var(--teks); }
+
+.tombol-ikon.merah { background: var(--merah); color: #fff; }
+.tombol-ikon.merah:hover { background: #bb2d3b; }
+
+.baris-judul.baris-sub { gap: 8px; }
+.baris-judul.baris-sub > h4 { flex: 0 0 auto; white-space: nowrap; }
+.nama-berkas-dipilih {
+  margin-left: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--teks-lembut);
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.nama-berkas-dipilih:empty { display: none; }
+.nama-berkas-dipilih.terpotong {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+}
+#label-file-restore {
+  width: 34px;
+  height: 34px;
+  max-width: none;
+  padding: 0;
+  margin-left: 0;
+  border-radius: 10px;
+  overflow: visible;
+  text-overflow: clip;
+}
+#label-file-restore svg { width: 22px; height: 22px; display: block; }
+
+.panel-warung-baru { grid-template-columns: 1fr; }
+.panel-warung-baru .bidang input { width: 100%; flex: 0 0 auto; }
+
+.baris-judul.baris-drive > .status-drive { flex: 1 1 0; justify-content: center; }
+.baris-drive .status-drive > strong { flex: 0 1 auto; }
+
+@media (max-width: 720px) {
+  table.tabel-arsip td { text-align: left; }
+  table.tabel-arsip td.sel-aksi { text-align: right; }
+  .nama-berkas-dipilih { font-size: 12px; }
+  .nama-berkas-dipilih.terpotong {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
+  }
+  .baris-judul.baris-drive > .status-drive { justify-content: center; }
+  .baris-drive .status-drive > strong { flex: 1 1 auto; min-width: 24px; }
+}

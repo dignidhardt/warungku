@@ -9,6 +9,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Riwayat Percakapan Chatbot** — halaman `/chatbot/riwayat` untuk semua peran: daftar pesan terlihat (terbaru dulu, 50 per halaman), tombol **Hapus riwayat** (sembunyi dari tampilan, arsip tetap di server), tautan "Riwayat" di panel gelembung dan dari laman `/chatbot`.
 - **Chatbot Warungku** — menu `/chatbot` untuk semua peran (admin, kasir,
   gudang): tanya-jawab data warung aktif lewat 9Router (tool-calling
   read-only, model default `orchestrator`) dengan tiga alat: `ringkasan_warung`,
@@ -101,6 +102,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Chatbot: satu sumber model & arsip percakapan permanen** — `CHATBOT_MODEL` wajib diisi nama combo khusus 9Router tanpa default (kosong → pesan ramah, tanpa panggilan HTTP); tombol **Hapus riwayat** kini hanya menyembunyikan dari tampilan pengguna (`chatbot_pesans.disembunyikan_pada`, mulai percakapan baru) — baris tidak pernah dihapus dan FK cascade ke warung/pengguna dilepas (migrasi `2026_12_25_000001`), arsip tetap di database; JSON riwayat gelembung pindah ke `chatbot.riwayat.data`; test `ChatbotTest` jadi 24 kasus.
 - **UI laman Backup dirapikan** — judul halaman sejajar kartu (masuk kontainer 760 px), judul kartu rata kiri, kode pemulihan dalam kotak monospace, tabel arsip 6 kolom (berkas+ukuran, tujuan singkat, tanggal/jam nowrap, pemicu berhuruf besar, aksi sejajar) dengan kartu tersusun di layar ≤720 px, konfirmasi Hapus, umpan balik "Tersalin", ukuran berkas/kuota ramah lewat helper `ukuran_berkas()`.
 - **Font UI kini Google Sans** — seluruh UI dan halaman auth memakai Google Sans variable (`public/fonts/googlesans-variable-latin.woff2`, subset Latin, self-host tanpa CDN, SIL OFL 1.1 dengan `OFL-GoogleSans.txt`); aturan `*` warungku.css dan `body.halaman-auth` mengarah ke 'Google Sans' dengan fallback system-ui. Monospace (kode pemulihan/angka), PDF laporan, dan Struk tidak berubah. Berkas Inter lama dibiarkan di repo (tidak lagi dirujuk CSS).
 - **Backup Warungku mandiri**: sandi platform `WARUNGKU_BACKUP_PASSPHRASE` dihapus total. Tiap warung punya kode pemulihan 52 karakter (32 byte acak → base32) yang tersimpan terenkripsi APP_KEY di tabel baru `backup_kodes` (migrasi `2026_12_15_000005`/`000006`) dan dipakai sebagai passphrase AES-256 arsip. Laman Backup menampilkan kode aktif + tombol Salin/Ganti kode + daftar kode sebelumnya; arsip lama tetap dipulihkan dengan kode lama. "Backup sekarang" dan job harian hanya menulis lokal; Google Drive diisi manual melalui tombol "Sync ke Google Drive". Pulihkan mencari arsip lintas warung dengan kode (session hanya menyimpan id baris kode), atau menerima unggahan `.zip` + kode. Retensi berubah dari 14 versi menjadi 90 hari (lokal + Drive) ditambah kuota lokal 2 GB per warung; baris gagal > 30 hari tetap dibersihkan. Opsi `--tujuan` pada `warungku:backup-harian` dihapus. Test `tests/Feature/BackupTest.php` jadi 21 kasus.

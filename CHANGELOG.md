@@ -9,6 +9,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Chatbot streaming (SSE)** — jawaban bot mengalir potongan demi potongan lewat `POST /chatbot/kirim/stream` (`ChatbotService::kirimStream`, parser `delta.content`/`delta.tool_calls`; field `reasoning` tidak ditampilkan); input langsung dikosongkan saat Enter dan dipulihkan bila gagal.
 - **Chatbot ronde 2 — panel sesi dua kolom** (kiri daftar sesi, kanan percakapan), `Percakapan Baru`, dan **Hapus Riwayat** per sesi (sembunyi dari tampilan, arsip tetap tersimpan); konteks percakapan kini per sesi.
 - **Pemilih 3 model NVIDIA** (`super-vl`, `lightning`, `ultra`) lewat dropdown, lepas dari combo `CHATBOT_MODEL` (legacy).
 - **Aksi tulis lewat draf + konfirmasi**: tambah pemasukan/pengeluaran/master, chat WA pemasok, dan unduh laporan (PDF/Excel bertanda tangan), dengan pengecekan peran, draf kedaluwarsa 10 menit, dan konfirmasi `"ya"`/`"batal"` deterministik.

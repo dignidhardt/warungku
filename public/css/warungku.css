@@ -4161,4 +4161,12 @@ html { scroll-behavior: smooth; }
   .baris-tunggal > .aksi-ikon .tombol-ikon { width: 34px; height: 34px; }
   .baris-tunggal > .aksi-ikon .tombol-ikon.kecil { width: 30px; height: 30px; }
   .tabel-arsip td.sel-aksi { text-align: right; }
+  .baris-judul.baris-drive { gap: 4px; }
+  .baris-judul.baris-drive > h3 { font-size: 13px; }
+  .baris-judul.baris-drive > .status-drive { font-size: 10.5px; gap: 3px; }
+  .baris-drive .status-drive > .lencana { font-size: 9px; padding: 1px 5px; }
+  .baris-drive .status-drive > strong { flex: 1 1 auto; min-width: 24px; }
+  .baris-judul.baris-drive .aksi-ikon { gap: 4px; }
+  .baris-judul.baris-drive .aksi-ikon .tombol-ikon { width: 30px; height: 30px; }
+  .baris-drive .status-drive .kata-sebagai { display: none; }
 }

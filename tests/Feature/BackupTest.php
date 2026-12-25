@@ -1335,4 +1335,162 @@ class BackupTest extends TestCase
         $respons->assertSee('title="Unggah ke Google Drive gagal."', false);
         $respons->assertDontSee('Gagal: Unggah');
     }
+
+    public function test_kartu_kode_tombol_salin_dan_ganti_di_dalam_kotak_abu(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $this->hubungkanDriveUji($skenario['warung']);
+
+        $html = $this->actingAs($skenario['akunAdmin'], 'web')
+            ->get(route('backup.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('kotak-kode-aktif', $html);
+        $this->assertStringContainsString('kotak-kode-isi', $html);
+        $this->assertStringContainsString('class="tombol-ikon putih"', $html);
+        $this->assertStringNotContainsString('tombol-ikon abu', $html);
+        $this->assertStringNotContainsString('class="baris-kode"', $html);
+
+        $posKotak = strpos($html, 'kotak-kode-aktif');
+        $posSalin = strpos($html, 'id="salin-kode"');
+        $posGanti = strpos($html, 'aria-label="Ganti kode"');
+        $this->assertLessThan($posSalin, $posKotak);
+        $this->assertLessThan($posGanti, $posSalin);
+    }
+
+    public function test_backup_lokal_dan_drive_satu_baris_dan_ikon_aksi_right_align(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warungId = (int) $skenario['warung']->getKey();
+        $this->hubungkanDriveUji($skenario['warung']);
+
+        foreach ([BackupArsip::TUJUAN_LOKAL, BackupArsip::TUJUAN_GOOGLE_DRIVE] as $tujuan) {
+            BackupArsip::withoutGlobalScope('warung')->create([
+                'warung_id' => $warungId,
+                'kode_id' => null,
+                'nama_berkas' => 'uji-'.$tujuan.'.zip',
+                'tujuan' => $tujuan,
+                'ukuran_byte' => 10,
+                'sha256' => hash('sha256', $tujuan),
+                'drive_file_id' => $tujuan === BackupArsip::TUJUAN_GOOGLE_DRIVE ? 'drive-file-uji' : null,
+                'manifest_version' => 1,
+                'pemicu' => 'manual',
+                'status' => BackupArsip::STATUS_SUKSES,
+                'pesan_gagal' => null,
+                'dibuat_pada' => Carbon::now(),
+            ]);
+        }
+
+        $html = $this->actingAs($skenario['akunAdmin'], 'web')
+            ->get(route('backup.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('kartu-backup kartu-kompak', $html);
+        $this->assertStringContainsString('baris-judul baris-tunggal', $html);
+        $this->assertStringContainsString('baris-judul baris-tunggal baris-drive', $html);
+        $this->assertStringContainsString('status-drive', $html);
+        $this->assertStringContainsString('aria-label="Unduh"', $html);
+        $this->assertStringContainsString('aria-label="Unduh Drive"', $html);
+        $this->assertStringContainsString('th class="sel-aksi"', $html);
+        $this->assertStringContainsString('data-label="Aksi"', $html);
+        $this->assertStringContainsString('sel-aksi', $html);
+        $this->assertStringNotContainsString('>Unduh Drive</a>', $html);
+        $this->assertStringNotContainsString('>Unduh</a>', $html);
+    }
+
+    public function test_restore_warung_tujuan_bersama_di_bawah_kode_dan_pemisah_tebal(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Restore')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
+
+        $html = $this->actingAs($skenario['akunAdmin'], 'web')
+            ->get(route('backup.index'))
+            ->assertOk()
+            ->getContent();
+
+        $posKode = strpos($html, 'id="kode-cari"');
+        $posPemisah = strpos($html, 'pemisah-kuat');
+        $posWarung = strpos($html, 'id="warung-tujuan"');
+        $posPulihkan = strpos($html, '>Pulihkan<');
+
+        $this->assertNotFalse($posKode);
+        $this->assertNotFalse($posPemisah);
+        $this->assertNotFalse($posWarung);
+        $this->assertNotFalse($posPulihkan);
+        $this->assertLessThan($posPemisah, $posKode);
+        $this->assertLessThan($posWarung, $posPemisah);
+        $this->assertLessThan($posPulihkan, $posWarung);
+        $this->assertSame(1, substr_count($html, 'id="warung-tujuan"'));
+        $this->assertStringContainsString('formnovalidate', $html);
+        $this->assertStringContainsString('formaction="'.route('backup.restore.cari').'"', $html);
+        $this->assertStringContainsString('data-ikut-warung', $html);
+        $this->assertStringContainsString('sinkronWarung', $html);
+    }
+
+    public function test_restore_kode_tanpa_file_memulihkan_arsip_sukses_terbaru(): void
+    {
+        $sumber = $this->skenarioWarungSumber();
+        $warungSumber = $sumber['warung'];
+
+        $arsipA = $this->service()->jalankan($warungSumber, 'manual')['lokal'];
+        Carbon::setTestNow(Carbon::now()->addMinute());
+        $arsipB = $this->service()->jalankan($warungSumber, 'manual')['lokal'];
+        Carbon::setTestNow();
+
+        $kodeMentah = (string) BackupKode::withoutGlobalScope('warung')
+            ->where('warung_id', $warungSumber->getKey())
+            ->first()->kode;
+
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $arsipA->status);
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $arsipB->status);
+
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Kode')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($sumber['admin'], $target, AnggotaWarung::PERAN_ADMIN);
+
+        $this->actingAs($sumber['akunAdmin'], 'web')->post(route('backup.restore'), [
+            'kode' => BackupKode::format($kodeMentah),
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))
+            ->assertSessionHas('success', 'Restore selesai ke warung '.$target->nama.'.');
+
+        $this->assertGreaterThan(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+        $this->assertStringNotContainsString($kodeMentah, json_encode(session()->all()));
+    }
+
+    public function test_restore_tanpa_file_dan_tanpa_kode_ditolak(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Kosong')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
+
+        $this->actingAs($skenario['akunAdmin'], 'web')->post(route('backup.restore'), [
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))
+            ->assertSessionHas('error', 'Pilih berkas .zip atau isi Kode pemulihan terlebih dahulu.');
+
+        $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+    }
+
+    public function test_restore_kode_tak_dikenal_tanpa_file_pesan_seragam(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Tak Dikenal')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
+
+        $this->actingAs($skenario['akunAdmin'], 'web')->post(route('backup.restore'), [
+            'kode' => str_repeat('Z', 52),
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))
+            ->assertSessionHas('error', 'Kode pemulihan tidak ditemukan.');
+
+        $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+        $this->assertNull(session('backup_restore_kode_id'));
+    }
 }

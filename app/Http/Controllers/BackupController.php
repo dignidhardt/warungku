@@ -341,10 +341,11 @@ class BackupController extends Controller
 
         $adaFile = $request->hasFile('file');
         $arsipId = $request->input('arsip_id');
+        $kodeInput = trim((string) $request->input('kode', ''));
 
-        if (! $adaFile && blank($arsipId)) {
+        if (! $adaFile && blank($arsipId) && $kodeInput === '') {
             return redirect()->route('backup.index')
-                ->with('error', 'Pilih berkas .zip arsip atau arsip hasil pencarian terlebih dahulu.');
+                ->with('error', 'Pilih berkas .zip atau isi Kode pemulihan terlebih dahulu.');
         }
 
         $dariArsip = ! $adaFile;
@@ -353,36 +354,63 @@ class BackupController extends Controller
         $arsip = null;
 
         if ($dariArsip) {
-            $kodeId = session('backup_restore_kode_id');
+            if (blank($arsipId)) {
+                $kodeBaris = BackupKode::cariDenganKode($kodeInput);
 
-            $arsip = BackupArsip::withoutGlobalScope('warung')
-                ->whereKey((int) $arsipId)
-                ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
-                ->where('status', BackupArsip::STATUS_SUKSES)
-                ->first();
+                if ($kodeBaris === null) {
+                    session()->forget('backup_restore_kode_id');
 
-            if ($kodeId === null || $arsip === null || $arsip->kode_id === null
-                || (int) $arsip->kode_id !== (int) $kodeId
-            ) {
-                session()->forget('backup_restore_kode_id');
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Kode pemulihan tidak ditemukan.');
+                }
 
-                return redirect()->route('backup.index')
-                    ->with('error', 'Kode pemulihan tidak ditemukan.');
+                $arsip = BackupArsip::withoutGlobalScope('warung')
+                    ->where('kode_id', $kodeBaris->getKey())
+                    ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+                    ->where('status', BackupArsip::STATUS_SUKSES)
+                    ->orderByDesc('dibuat_pada')
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($arsip === null) {
+                    session()->forget('backup_restore_kode_id');
+
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Kode pemulihan tidak ditemukan.');
+                }
+
+                $kodePakai = (string) $kodeBaris->kode;
+            } else {
+                $kodeId = session('backup_restore_kode_id');
+
+                $arsip = BackupArsip::withoutGlobalScope('warung')
+                    ->whereKey((int) $arsipId)
+                    ->where('tujuan', BackupArsip::TUJUAN_LOKAL)
+                    ->where('status', BackupArsip::STATUS_SUKSES)
+                    ->first();
+
+                if ($kodeId === null || $arsip === null || $arsip->kode_id === null
+                    || (int) $arsip->kode_id !== (int) $kodeId
+                ) {
+                    session()->forget('backup_restore_kode_id');
+
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Kode pemulihan tidak ditemukan.');
+                }
+
+                $kodeBaris = BackupKode::withoutGlobalScope('warung')->find((int) $kodeId);
+
+                if ($kodeBaris === null) {
+                    session()->forget('backup_restore_kode_id');
+
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Kode pemulihan tidak ditemukan.');
+                }
+
+                $kodePakai = (string) $kodeBaris->kode;
             }
-
-            $kodeBaris = BackupKode::withoutGlobalScope('warung')->find((int) $kodeId);
-
-            if ($kodeBaris === null) {
-                session()->forget('backup_restore_kode_id');
-
-                return redirect()->route('backup.index')
-                    ->with('error', 'Kode pemulihan tidak ditemukan.');
-            }
-
-            $kodePakai = (string) $kodeBaris->kode;
         } else {
             $file = $request->file('file');
-            $kodeInput = trim((string) $request->input('kode', ''));
 
             if ($kodeInput !== '') {
                 $kodeBaris = BackupKode::cariDenganKode($kodeInput);

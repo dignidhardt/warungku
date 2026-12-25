@@ -14,23 +14,28 @@
             </div>
         </div>
 
+        @include('partials.pesan-global')
+
         <div class="kartu kartu-backup">
             <div class="baris-judul">
                 <h3>Kode pemulihan</h3>
                 <span class="tanda-info" tabindex="0" role="note" aria-label="Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka." data-info="Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka.">!</span>
             </div>
 
-            <div class="baris-kode">
-                <div class="kotak-kode"><span class="label-kecil">Kode pemulihan aktif</span><code class="kode-pemulihan" id="kode-pemulihan-aktif">{{ \App\Models\BackupKode::format($kodeAktif) }}</code></div>
+            <div class="kotak-kode kotak-kode-aktif">
+                <div class="kotak-kode-isi">
+                    <span class="label-kecil">Kode pemulihan aktif</span>
+                    <code class="kode-pemulihan" id="kode-pemulihan-aktif">{{ \App\Models\BackupKode::format($kodeAktif) }}</code>
+                </div>
                 <div class="aksi-ikon">
-                    <button type="button" class="tombol-ikon" id="salin-kode" aria-label="Salin" title="Salin" aria-live="polite">
+                    <button type="button" class="tombol-ikon putih" id="salin-kode" aria-label="Salin" title="Salin" aria-live="polite">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     </button>
                     <form action="{{ route('backup.kode.ganti') }}" method="POST"
                         data-konfirmasi="Ganti kode? Arsip berikutnya memakai kode baru; arsip lama tetap memakai kode lama."
                         onsubmit="return confirm(this.dataset.konfirmasi)">
                         @csrf
-                        <button type="submit" class="tombol-ikon abu" aria-label="Ganti kode" title="Ganti kode">
+                        <button type="submit" class="tombol-ikon" aria-label="Ganti kode" title="Ganti kode">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
                         </button>
                     </form>
@@ -68,8 +73,8 @@
             @endif
         </div>
 
-        <div class="kartu kartu-backup">
-            <div class="baris-judul">
+        <div class="kartu kartu-backup kartu-kompak">
+            <div class="baris-judul baris-tunggal">
                 <h3>Backup lokal server Warungku</h3>
                 <span class="tanda-info" tabindex="0" role="note" aria-label="Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota." data-info="Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota.">!</span>
                 <form action="{{ route('backup.jalankan') }}" method="POST">
@@ -82,19 +87,24 @@
         </div>
 
         <div class="kartu kartu-backup">
-            <div class="baris-judul">
+            <div @class(['baris-judul', 'baris-tunggal' => $driveTerhubung, 'baris-drive' => $driveTerhubung])>
                 <h3>Google Drive</h3>
+                @if ($driveTerhubung)
+                    <span class="status-drive">
+                        <span class="lencana biru">Terhubung</span> <span class="kata-sebagai">sebagai</span> <strong title="{{ $drive->email_drive }}">{{ $drive->email_drive }}</strong>
+                    </span>
+                @endif
                 <div class="aksi-ikon">
                     @if ($driveTerhubung)
                         <form action="{{ route('backup.drive.sync') }}" method="POST">
                             @csrf
-                            <button type="submit" class="tombol-ikon" aria-label="Sync ke Google Drive" title="Sync ke Google Drive">
+                            <button type="submit" class="tombol-ikon putih" aria-label="Sync ke Google Drive" title="Sync ke Google Drive">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 19h20L12 2Z"></path><path d="M2 19h8l4-7"></path><path d="M22 19h-8l-4-7"></path></svg>
                             </button>
                         </form>
                         <form action="{{ route('backup.drive.putuskan') }}" method="POST">
                             @csrf
-                            <button type="submit" class="tombol-ikon abu" aria-label="Putuskan" title="Putuskan">
+                            <button type="submit" class="tombol-ikon" aria-label="Putuskan" title="Putuskan">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15 15 9"></path><path d="M11 6l1-1a5 5 0 0 1 7 7l-1 1"></path><path d="M13 18l-1 1a5 5 0 0 1-7-7l1-1"></path></svg>
                             </button>
                         </form>
@@ -103,7 +113,6 @@
             </div>
 
             @if ($driveTerhubung)
-                <p><span class="lencana biru">Terhubung</span> sebagai <strong>{{ $drive->email_drive }}</strong></p>
                 @if ($arsipBelumSync > 0)
                     <p class="redup kecil">{{ $arsipBelumSync }} arsip belum tersinkron.</p>
                 @endif
@@ -127,7 +136,7 @@
                             <th>Waktu</th>
                             <th>Pemicu</th>
                             <th>Status</th>
-                            <th>Aksi</th>
+                            <th class="sel-aksi">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -152,13 +161,17 @@
                                         {{ $arsip->status }}
                                     @endif
                                 </td>
-                                <td data-label="Aksi">
+                                <td class="sel-aksi" data-label="Aksi">
                                     <span class="aksi-baris">
                                         @if ($arsip->tujuan !== 'google_drive' && $arsip->status === 'sukses')
-                                            <a href="{{ route('backup.unduh', $arsip) }}" class="tombol kecil">Unduh</a>
+                                            <a href="{{ route('backup.unduh', $arsip) }}" class="tombol-ikon kecil" aria-label="Unduh" title="Unduh">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 21h14"></path></svg>
+                                            </a>
                                         @endif
                                         @if ($arsip->tujuan === 'google_drive' && $arsip->status === 'sukses')
-                                            <a href="{{ route('backup.unduh-drive', $arsip) }}" class="tombol kecil">Unduh Drive</a>
+                                            <a href="{{ route('backup.unduh-drive', $arsip) }}" class="tombol-ikon kecil" aria-label="Unduh Drive" title="Unduh Drive">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 21h14"></path></svg>
+                                            </a>
                                         @endif
                                         <form action="{{ route('backup.hapus', $arsip) }}" method="POST" class="form-baris"
                                             data-konfirmasi="Hapus arsip ini? Tindakan tidak bisa dibatalkan."
@@ -188,11 +201,27 @@
 
             <form action="{{ route('backup.restore') }}" method="POST" enctype="multipart/form-data" class="form-baris" id="form-restore-zip">
                 @csrf
-                <input type="file" id="file-restore" name="file" accept=".zip" required class="berkas-sembunyi">
+                <input type="file" id="file-restore" name="file" accept=".zip" class="berkas-sembunyi">
                 <div class="baris-judul baris-sub">
                     <h4>Unggah berkas .zip</h4>
                     <label for="file-restore" id="label-file-restore" class="tombol kecil">Pilih Berkas</label>
                 </div>
+
+                <div class="pemisah-atau" role="separator"><span>Atau</span></div>
+
+                <div class="bidang">
+                    <label for="kode-cari">Kode pemulihan</label>
+                    <div class="baris-input-ikon">
+                        <input type="text" id="kode-cari" name="kode" class="kode-pemulihan"
+                            placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
+                        <button type="submit" class="tombol-ikon" aria-label="Cari arsip" title="Cari arsip"
+                            formaction="{{ route('backup.restore.cari') }}" formnovalidate>
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="pemisah-kuat">
 
                 <div class="bidang">
                     <label for="warung-tujuan">Warung tujuan (kosong)</label>
@@ -228,22 +257,6 @@
                 <button type="submit" class="tombol">Pulihkan</button>
             </form>
 
-            <div class="pemisah-atau" role="separator"><span>Atau</span></div>
-
-            <form action="{{ route('backup.restore.cari') }}" method="POST" class="form-baris">
-                @csrf
-                <div class="bidang">
-                    <label for="kode-cari">Kode pemulihan</label>
-                    <div class="baris-input-ikon">
-                        <input type="text" id="kode-cari" name="kode" class="kode-pemulihan"
-                            placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required>
-                        <button type="submit" class="tombol-ikon" aria-label="Cari arsip" title="Cari arsip">
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        </button>
-                    </div>
-                </div>
-            </form>
-
             @if ($arsipHasilCari !== null)
                 <h4>Hasil pencarian</h4>
                 <div class="hasil-cari">
@@ -253,15 +266,10 @@
                                 {{ optional($arsipDitemukan->dibuat_pada)->translatedFormat('d M Y') ?? '-' }} ·
                                 {{ optional($arsipDitemukan->dibuat_pada)->format('H:i') }} ·
                                 {{ ukuran_berkas($arsipDitemukan->ukuran_byte) }}</span>
-                            <form action="{{ route('backup.restore') }}" method="POST" class="form-baris">
+                            <form action="{{ route('backup.restore') }}" method="POST" class="form-baris" data-ikut-warung-form>
                                 @csrf
                                 <input type="hidden" name="arsip_id" value="{{ $arsipDitemukan->getKey() }}">
-                                <select name="warung_id" required data-warung-tujuan>
-                                    <option value="">— Pilih warung kosong —</option>
-                                    @foreach ($warungKosong as $warungTujuan)
-                                        <option value="{{ $warungTujuan->getKey() }}">{{ $warungTujuan->nama }}</option>
-                                    @endforeach
-                                </select>
+                                <input type="hidden" name="warung_id" value="" data-ikut-warung>
                                 <button type="submit" class="tombol kecil">Pulihkan</button>
                             </form>
                         </div>
@@ -342,6 +350,31 @@
         var warungBaruPesan = document.getElementById('warung-baru-pesan');
         var warungTujuan = document.getElementById('warung-tujuan');
 
+        function sinkronWarung() {
+            if (! warungTujuan) return;
+            var semua = document.querySelectorAll('input[data-ikut-warung]');
+            for (var i = 0; i < semua.length; i++) {
+                semua[i].value = warungTujuan.value;
+            }
+        }
+
+        if (warungTujuan) {
+            warungTujuan.addEventListener('change', sinkronWarung);
+            sinkronWarung();
+        }
+
+        var formIkutWarung = document.querySelectorAll('form[data-ikut-warung-form]');
+        for (var k = 0; k < formIkutWarung.length; k++) {
+            formIkutWarung[k].addEventListener('submit', function (e) {
+                if (! warungTujuan || warungTujuan.value === '') {
+                    e.preventDefault();
+                    if (warungTujuan) warungTujuan.reportValidity();
+                    return;
+                }
+                sinkronWarung();
+            });
+        }
+
         function tutupPanelWarungBaru() {
             panelWarungBaru.hidden = true;
             tambahWarung.setAttribute('aria-expanded', 'false');
@@ -417,13 +450,11 @@
                     opsi.value = hasil.json.id;
                     opsi.textContent = hasil.json.nama;
 
-                    var pilihan = document.querySelectorAll('select[data-warung-tujuan]');
-                    for (var i = 0; i < pilihan.length; i++) {
-                        pilihan[i].appendChild(opsi.cloneNode(true));
-                    }
                     if (warungTujuan) {
+                        warungTujuan.appendChild(opsi);
                         warungTujuan.value = String(hasil.json.id);
                     }
+                    sinkronWarung();
 
                     tutupPanelWarungBaru();
                 }).catch(function () {

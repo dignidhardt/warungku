@@ -6,15 +6,15 @@
   <div class="chatbot-kepala">
     <strong>Chatbot</strong>
     <span style="flex: 1;" aria-hidden="true"></span>
-    <button type="button" class="chatbot-tutup chatbot-ikon" id="chatbot-sesi-baru" title="Percakapan Baru" aria-label="Percakapan Baru"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
     <div class="chatbot-model">
-      <button type="button" class="chatbot-model-btn" id="chatbot-model-btn" aria-haspopup="listbox" aria-expanded="false">NVIDIA Nemotron Super 3.5 VL (Free) ▾</button>
+      <button type="button" class="chatbot-model-btn" id="chatbot-model-btn" aria-haspopup="listbox" aria-expanded="false"><span id="chatbot-model-label">NVIDIA Nemotron Super 3.5 VL (Free)</span><svg class="chatbot-model-panah" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="chatbot-model-menu" id="chatbot-model-menu" role="listbox" hidden>
         @foreach (config('chatbot.model_label') as $kunci => $label)
           <button type="button" class="chatbot-model-item" role="option" data-model="{{ $kunci }}">{{ $label }}</button>
         @endforeach
       </div>
     </div>
+    <button type="button" class="chatbot-tutup chatbot-ikon" id="chatbot-sesi-baru" title="Percakapan Baru" aria-label="Percakapan Baru"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
     @if (!$selaluTerbuka)
       <button type="button" class="chatbot-tutup" id="chatbot-tutup" aria-label="Tutup Chatbot" title="Tutup">×</button>
     @endif
@@ -53,6 +53,7 @@
     var tombolKirim = document.getElementById('chatbot-kirim');
     var tombolSesiBaru = document.getElementById('chatbot-sesi-baru');
     var tombolModel = document.getElementById('chatbot-model-btn');
+    var labelModel = document.getElementById('chatbot-model-label');
     var menuModel = document.getElementById('chatbot-model-menu');
     var itemModel = menuModel ? menuModel.querySelectorAll('.chatbot-model-item') : [];
 
@@ -82,13 +83,13 @@
         for (var i = 0; i < itemModel.length; i++) {
             var item = itemModel[i];
             var aktif = item.getAttribute('data-model') === modelAktif;
-            var teks = item.getAttribute('data-label') || item.textContent.replace(/^✓\s*/, '');
+            var teks = item.getAttribute('data-label') || item.textContent.replace(/^✓\s*/, '').trim();
             item.setAttribute('data-label', teks);
-            item.textContent = (aktif ? '✓ ' : '') + teks;
+            item.textContent = teks;
             item.classList.toggle('aktif', aktif);
             if (aktif) { label = teks; }
         }
-        tombolModel.textContent = label + ' ▾';
+        if (labelModel) { labelModel.textContent = label; }
     }
     perbaruiModel();
 
@@ -265,8 +266,9 @@
                 var hapus = document.createElement('button');
                 hapus.type = 'button';
                 hapus.className = 'chatbot-sesi-hapus';
-                hapus.textContent = 'Hapus Riwayat';
+                hapus.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
                 hapus.title = 'Hapus Riwayat';
+                hapus.setAttribute('aria-label', 'Hapus Riwayat');
                 hapus.addEventListener('click', function (ev) {
                     ev.stopPropagation();
                     if (!confirm('Hapus sesi ini dari tampilan? Arsip percakapan tetap tersimpan di server.')) {
@@ -343,6 +345,17 @@
         }).then(function () {
             pesanInput.focus();
         });
+    });
+
+    pesanInput.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+            ev.preventDefault();
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                tombolKirim.click();
+            }
+        }
     });
 
     form.addEventListener('submit', function (ev) {

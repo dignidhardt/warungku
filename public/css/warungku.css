@@ -3661,6 +3661,15 @@ html { scroll-behavior: smooth; }
   cursor: pointer;
   padding: 2px 4px;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chatbot-model-panah {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 .chatbot-model-btn:hover { color: var(--toska); }
@@ -3695,6 +3704,15 @@ html { scroll-behavior: smooth; }
   font: inherit;
   color: var(--teks);
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chatbot-model-item.aktif::after {
+  content: '✓';
+  margin-left: auto;
+  color: var(--toska);
 }
 
 .chatbot-model-item:hover, .chatbot-model-item.aktif {
@@ -3755,8 +3773,7 @@ html { scroll-behavior: smooth; }
 .chatbot-sesi-hapus {
   flex: 0 0 auto;
   margin-left: auto;
-  font-size: 11px;
-  padding: 2px 6px;
+  padding: 3px 5px;
   border-radius: 6px;
   border: 1px solid var(--garis);
   background: var(--putih);
@@ -3764,7 +3781,11 @@ html { scroll-behavior: smooth; }
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  white-space: nowrap;
+  line-height: 0;
+}
+
+.chatbot-sesi-hapus svg {
+  display: block;
 }
 
 .chatbot-sesi-baris:hover .chatbot-sesi-hapus, .chatbot-sesi-baris:focus-within .chatbot-sesi-hapus {
@@ -3820,6 +3841,9 @@ html { scroll-behavior: smooth; }
   font-size: 11px;
   color: var(--abu);
 }
+
+.chatbot-isi .gelembung-user .gelembung-waktu { text-align: left; }
+.chatbot-isi .gelembung-assistant .gelembung-waktu { text-align: right; }
 
 .chatbot-form {
   display: flex;
@@ -4099,4 +4123,42 @@ html { scroll-behavior: smooth; }
 
 @media (max-width: 720px) {
   .isi-backup > .pesan { width: auto; margin-left: 14px; margin-right: 14px; }
+}
+
+/* ===== Laman Backup: patch lanjutan 2026-12-25 (tombol dalam kotak, baris tunggal, Drive, restore, aksi) ===== */
+.tombol-ikon.putih { background: var(--putih); color: var(--teks-lembut); border-color: var(--garis-teguh); }
+.tombol-ikon.putih:hover { background: var(--latar); }
+
+.kotak-kode.kotak-kode-aktif { display: flex; align-items: center; gap: 10px; }
+.kotak-kode-aktif > .kotak-kode-isi { flex: 1 1 auto; min-width: 0; }
+.kotak-kode-aktif > .aksi-ikon { flex: 0 0 auto; align-items: center; margin-left: 0; }
+
+.baris-judul.baris-tunggal { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; align-items: center; gap: 8px; flex-wrap: nowrap; min-height: 40px; }
+.baris-tunggal > h3 { flex: 0 0 auto; white-space: nowrap; }
+.kartu-backup.kartu-kompak { padding: 14px 22px; }
+.kartu-backup.kartu-kompak > .baris-judul:last-child { margin-bottom: 0; }
+
+.baris-judul.baris-drive > .status-drive { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; color: var(--teks-lembut); }
+.baris-drive .status-drive > .lencana { flex: 0 0 auto; }
+.baris-drive .status-drive > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--teks); }
+.baris-drive > .aksi-ikon { margin-left: auto; flex: 0 0 auto; }
+
+.pemisah-kuat { flex: 1 1 100%; width: 100%; height: 0; border: 0; border-top: 2px solid var(--garis-teguh); margin: 16px 0; }
+
+.tabel-arsip th.sel-aksi,
+.tabel-arsip td.sel-aksi { text-align: right; }
+.sel-aksi .aksi-baris { justify-content: flex-end; }
+.tabel-arsip .tombol-ikon.kecil { flex: 0 0 auto; }
+
+@media (max-width: 720px) {
+  .kotak-kode.kotak-kode-aktif { gap: 8px; padding: 10px 12px; }
+  .kotak-kode-aktif .kode-pemulihan { font-size: 12px; }
+  .kartu-backup.kartu-kompak { padding: 10px 14px; }
+  .baris-judul.baris-tunggal { gap: 6px; min-height: 34px; }
+  .baris-tunggal > h3 { font-size: 14.5px; }
+  .baris-judul.baris-drive > .status-drive { flex: 1 1 0; font-size: 11px; gap: 4px; }
+  .baris-drive .status-drive > .lencana { font-size: 10px; padding: 2px 6px; }
+  .baris-tunggal > .aksi-ikon .tombol-ikon { width: 34px; height: 34px; }
+  .baris-tunggal > .aksi-ikon .tombol-ikon.kecil { width: 30px; height: 30px; }
+  .tabel-arsip td.sel-aksi { text-align: right; }
 }

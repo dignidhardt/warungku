@@ -366,6 +366,10 @@
         var teks = pesanInput.value.trim();
         if (teks === '') { return; }
 
+        var fd = new FormData(form);
+        if (sesiAktifId !== null) { fd.append('sesi_id', String(sesiAktifId)); }
+        fd.append('model', modelAktif);
+
         hapusGalat();
         tampilkanKosong(false);
         pesanInput.value = '';
@@ -377,10 +381,6 @@
         gulirBawah();
 
         tombolKirim.disabled = true;
-
-        var fd = new FormData(form);
-        if (sesiAktifId !== null) { fd.append('sesi_id', String(sesiAktifId)); }
-        fd.append('model', modelAktif);
 
         function bersihkanSementara() {
             barisUser.parentNode && barisUser.parentNode.removeChild(barisUser);

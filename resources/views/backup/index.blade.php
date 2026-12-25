@@ -1,32 +1,40 @@
 @extends('layouts.app')
 
 @section('judul', 'Backup')
+@section('kelas-isi', 'isi-backup')
 
 @section('konten')
     <div class="kontainer-patokan">
         <div class="judul-halaman">
             <div>
-                <h2>Backup</h2>
-                <p class="redup kecil">Kelola arsip, kode pemulihan, dan Google Drive.</p>
+                <div class="judul-baris">
+                    <h2>Backup</h2>
+                    <span class="tanda-info" tabindex="0" role="note" aria-label="Kelola arsip, kode pemulihan, dan Google Drive." data-info="Kelola arsip, kode pemulihan, dan Google Drive.">!</span>
+                </div>
             </div>
         </div>
 
         <div class="kartu kartu-backup">
-            <h3>Kode pemulihan</h3>
-            <p>
-                Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka.
-            </p>
+            <div class="baris-judul">
+                <h3>Kode pemulihan</h3>
+                <span class="tanda-info" tabindex="0" role="note" aria-label="Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka." data-info="Kode ini mengenkripsi arsip dan diperlukan untuk memulihkannya. Simpan di tempat aman — tanpa kode ini arsip tidak bisa dibuka.">!</span>
+            </div>
 
-            <div class="kotak-kode"><span class="label-kecil">Kode pemulihan aktif</span><code class="kode-pemulihan" id="kode-pemulihan-aktif">{{ \App\Models\BackupKode::format($kodeAktif) }}</code></div>
-
-            <div class="form-baris">
-                <button type="button" class="tombol kecil" id="salin-kode" aria-live="polite">Salin</button>
-                <form action="{{ route('backup.kode.ganti') }}" method="POST" class="form-baris"
-                    data-konfirmasi="Ganti kode? Arsip berikutnya memakai kode baru; arsip lama tetap memakai kode lama."
-                    onsubmit="return confirm(this.dataset.konfirmasi)">
-                    @csrf
-                    <button type="submit" class="tombol kecil abu">Ganti kode</button>
-                </form>
+            <div class="baris-kode">
+                <div class="kotak-kode"><span class="label-kecil">Kode pemulihan aktif</span><code class="kode-pemulihan" id="kode-pemulihan-aktif">{{ \App\Models\BackupKode::format($kodeAktif) }}</code></div>
+                <div class="aksi-ikon">
+                    <button type="button" class="tombol-ikon" id="salin-kode" aria-label="Salin" title="Salin" aria-live="polite">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                    <form action="{{ route('backup.kode.ganti') }}" method="POST"
+                        data-konfirmasi="Ganti kode? Arsip berikutnya memakai kode baru; arsip lama tetap memakai kode lama."
+                        onsubmit="return confirm(this.dataset.konfirmasi)">
+                        @csrf
+                        <button type="submit" class="tombol-ikon abu" aria-label="Ganti kode" title="Ganti kode">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                        </button>
+                    </form>
+                </div>
             </div>
 
             @if ($kodeSebelumnya->isNotEmpty())
@@ -61,35 +69,44 @@
         </div>
 
         <div class="kartu kartu-backup">
-            <h3>Backup lokal server Warungku</h3>
-            <p class="redup kecil">
-                Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota.
-            </p>
-
-            <form action="{{ route('backup.jalankan') }}" method="POST" class="form-baris">
-                @csrf
-                <button type="submit" class="tombol">Backup sekarang</button>
-            </form>
+            <div class="baris-judul">
+                <h3>Backup lokal server Warungku</h3>
+                <span class="tanda-info" tabindex="0" role="note" aria-label="Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota." data-info="Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota.">!</span>
+                <form action="{{ route('backup.jalankan') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="tombol-ikon" aria-label="Backup sekarang" title="Backup sekarang">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    </button>
+                </form>
+            </div>
         </div>
 
         <div class="kartu kartu-backup">
-            <h3>Google Drive</h3>
+            <div class="baris-judul">
+                <h3>Google Drive</h3>
+                <div class="aksi-ikon">
+                    @if ($driveTerhubung)
+                        <form action="{{ route('backup.drive.sync') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="tombol-ikon" aria-label="Sync ke Google Drive" title="Sync ke Google Drive">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 19h20L12 2Z"></path><path d="M2 19h8l4-7"></path><path d="M22 19h-8l-4-7"></path></svg>
+                            </button>
+                        </form>
+                        <form action="{{ route('backup.drive.putuskan') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="tombol-ikon abu" aria-label="Putuskan" title="Putuskan">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15 15 9"></path><path d="M11 6l1-1a5 5 0 0 1 7 7l-1 1"></path><path d="M13 18l-1 1a5 5 0 0 1-7-7l1-1"></path></svg>
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </div>
 
             @if ($driveTerhubung)
                 <p><span class="lencana biru">Terhubung</span> sebagai <strong>{{ $drive->email_drive }}</strong></p>
                 @if ($arsipBelumSync > 0)
                     <p class="redup kecil">{{ $arsipBelumSync }} arsip belum tersinkron.</p>
                 @endif
-                <div class="form-baris">
-                    <form action="{{ route('backup.drive.sync') }}" method="POST" class="form-baris">
-                        @csrf
-                        <button type="submit" class="tombol kecil">Sync ke Google Drive</button>
-                    </form>
-                    <form action="{{ route('backup.drive.putuskan') }}" method="POST" class="form-baris">
-                        @csrf
-                        <button type="submit" class="tombol abu kecil">Putuskan</button>
-                    </form>
-                </div>
             @else
                 <p><span class="lencana abu">Belum terhubung</span></p>
                 <p>
@@ -130,9 +147,7 @@
                                     @if ($arsip->status === 'sukses')
                                         <span class="lencana biru">Sukses</span>
                                     @elseif ($arsip->status === 'gagal')
-                                        <span class="lencana abu" title="{{ $arsip->pesan_gagal }}">
-                                            Gagal: {{ \Illuminate\Support\Str::limit((string) $arsip->pesan_gagal, 40) }}
-                                        </span>
+                                        <span class="lencana abu" title="{{ $arsip->pesan_gagal }}">Gagal</span>
                                     @else
                                         {{ $arsip->status }}
                                     @endif
@@ -166,21 +181,67 @@
         </div>
 
         <div class="kartu kartu-backup">
-            <h3>Pulihkan dari arsip</h3>
-            <p class="redup kecil">
-                Restore hanya ke warung baru/kosong. Cari arsip dengan kode pemulihan,
-                atau unggah berkas .zip beserta kodenya.
-            </p>
+            <div class="baris-judul">
+                <h3>Pulihkan dari arsip</h3>
+                <span class="tanda-info" tabindex="0" role="note" aria-label="Restore hanya ke warung baru/kosong. Unggah berkas .zip dari Google Drive, atau cari arsip dengan kode pemulihan." data-info="Restore hanya ke warung baru/kosong. Unggah berkas .zip dari Google Drive, atau cari arsip dengan kode pemulihan.">!</span>
+            </div>
 
-            <h4>Cari arsip dengan kode</h4>
+            <form action="{{ route('backup.restore') }}" method="POST" enctype="multipart/form-data" class="form-baris" id="form-restore-zip">
+                @csrf
+                <input type="file" id="file-restore" name="file" accept=".zip" required class="berkas-sembunyi">
+                <div class="baris-judul baris-sub">
+                    <h4>Unggah berkas .zip</h4>
+                    <label for="file-restore" id="label-file-restore" class="tombol kecil">Pilih Berkas</label>
+                </div>
+
+                <div class="bidang">
+                    <label for="warung-tujuan">Warung tujuan (kosong)</label>
+                    <div class="baris-warung-tujuan">
+                        <select id="warung-tujuan" name="warung_id" required data-warung-tujuan>
+                            <option value="">— Pilih warung kosong —</option>
+                            @foreach ($warungKosong as $warungTujuan)
+                                <option value="{{ $warungTujuan->getKey() }}">{{ $warungTujuan->nama }}</option>
+                            @endforeach
+                        </select>
+                        <button type="button" class="tombol-ikon" id="tambah-warung" aria-label="Buat warung baru" title="Buat warung baru" aria-expanded="false">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="panel-warung-baru" id="panel-warung-baru" hidden>
+                    <div class="bidang">
+                        <label for="warung-baru-nama">Nama Warung</label>
+                        <input type="text" id="warung-baru-nama">
+                    </div>
+                    <div class="bidang">
+                        <label for="warung-baru-sandi">Kata Sandi Admin Panel</label>
+                        <input type="password" id="warung-baru-sandi" autocomplete="new-password">
+                    </div>
+                    <div class="aksi-panel-warung-baru">
+                        <button type="button" class="tombol kecil" id="warung-baru-simpan">Simpan</button>
+                        <button type="button" class="tombol kecil abu" id="warung-baru-batal">Batal</button>
+                    </div>
+                    <p class="pesan galat" id="warung-baru-pesan" hidden></p>
+                </div>
+
+                <button type="submit" class="tombol">Pulihkan</button>
+            </form>
+
+            <div class="pemisah-atau" role="separator"><span>Atau</span></div>
+
             <form action="{{ route('backup.restore.cari') }}" method="POST" class="form-baris">
                 @csrf
                 <div class="bidang">
                     <label for="kode-cari">Kode pemulihan</label>
-                    <input type="text" id="kode-cari" name="kode" class="kode-pemulihan"
-                        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required>
+                    <div class="baris-input-ikon">
+                        <input type="text" id="kode-cari" name="kode" class="kode-pemulihan"
+                            placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required>
+                        <button type="submit" class="tombol-ikon" aria-label="Cari arsip" title="Cari arsip">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" class="tombol kecil">Cari arsip</button>
             </form>
 
             @if ($arsipHasilCari !== null)
@@ -195,7 +256,7 @@
                             <form action="{{ route('backup.restore') }}" method="POST" class="form-baris">
                                 @csrf
                                 <input type="hidden" name="arsip_id" value="{{ $arsipDitemukan->getKey() }}">
-                                <select name="warung_id" required>
+                                <select name="warung_id" required data-warung-tujuan>
                                     <option value="">— Pilih warung kosong —</option>
                                     @foreach ($warungKosong as $warungTujuan)
                                         <option value="{{ $warungTujuan->getKey() }}">{{ $warungTujuan->nama }}</option>
@@ -209,32 +270,6 @@
                     @endforelse
                 </div>
             @endif
-
-            <h4>Unggah berkas .zip</h4>
-            <form action="{{ route('backup.restore') }}" method="POST" enctype="multipart/form-data" class="form-baris">
-                @csrf
-                <div class="bidang">
-                    <label for="file-restore">Berkas arsip (.zip)</label>
-                    <input type="file" id="file-restore" name="file" accept=".zip">
-                </div>
-
-                <div class="bidang">
-                    <label for="kode-restore">Kode pemulihan</label>
-                    <input type="text" id="kode-restore" name="kode" class="kode-pemulihan" required>
-                </div>
-
-                <div class="bidang">
-                    <label for="warung-tujuan">Warung tujuan (kosong)</label>
-                    <select id="warung-tujuan" name="warung_id" required>
-                        <option value="">— Pilih warung kosong —</option>
-                        @foreach ($warungKosong as $warungTujuan)
-                            <option value="{{ $warungTujuan->getKey() }}">{{ $warungTujuan->nama }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <button type="submit" class="tombol">Pulihkan</button>
-            </form>
         </div>
     </div>
 @endsection
@@ -246,37 +281,158 @@
         var kode = document.getElementById('kode-pemulihan-aktif');
         var pengaturWaktu;
 
-        if (!tombol || !kode) {
-            return;
-        }
+        if (tombol && kode) {
+            var htmlAsli = tombol.innerHTML;
+            var labelAsli = tombol.getAttribute('aria-label') || 'Salin';
+            var judulAsli = tombol.getAttribute('title') || labelAsli;
 
-        function beriUmpanBalik() {
-            tombol.textContent = 'Tersalin';
-            window.clearTimeout(pengaturWaktu);
-            pengaturWaktu = window.setTimeout(function () {
-                tombol.textContent = 'Salin';
-            }, 2000);
-        }
-
-        tombol.addEventListener('click', function () {
-            var teks = kode.textContent.trim();
-
-            function fallback() {
-                var rentang = document.createRange();
-                rentang.selectNodeContents(kode);
-                var pilihan = window.getSelection();
-                pilihan.removeAllRanges();
-                pilihan.addRange(rentang);
-                document.execCommand('copy');
-                beriUmpanBalik();
+            function kembalikanIkon() {
+                tombol.innerHTML = htmlAsli;
+                tombol.setAttribute('aria-label', labelAsli);
+                tombol.setAttribute('title', judulAsli);
             }
 
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(teks).then(beriUmpanBalik).catch(fallback);
-            } else {
-                fallback();
+            function beriUmpanBalik() {
+                tombol.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+                tombol.setAttribute('aria-label', 'Tersalin');
+                tombol.setAttribute('title', 'Tersalin');
+                window.clearTimeout(pengaturWaktu);
+                pengaturWaktu = window.setTimeout(kembalikanIkon, 2000);
             }
-        });
+
+            tombol.addEventListener('click', function () {
+                var teks = kode.textContent.trim();
+
+                function fallback() {
+                    var rentang = document.createRange();
+                    rentang.selectNodeContents(kode);
+                    var pilihan = window.getSelection();
+                    pilihan.removeAllRanges();
+                    pilihan.addRange(rentang);
+                    document.execCommand('copy');
+                    beriUmpanBalik();
+                }
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(teks).then(beriUmpanBalik).catch(fallback);
+                } else {
+                    fallback();
+                }
+            });
+        }
+
+        var fileRestore = document.getElementById('file-restore');
+        var labelFileRestore = document.getElementById('label-file-restore');
+
+        if (fileRestore && labelFileRestore) {
+            fileRestore.addEventListener('change', function () {
+                var berkas = fileRestore.files && fileRestore.files[0];
+                var nama = berkas ? berkas.name : 'Pilih Berkas';
+                labelFileRestore.textContent = nama;
+                labelFileRestore.setAttribute('title', berkas ? nama : '');
+            });
+        }
+
+        var tambahWarung = document.getElementById('tambah-warung');
+        var panelWarungBaru = document.getElementById('panel-warung-baru');
+        var warungBaruNama = document.getElementById('warung-baru-nama');
+        var warungBaruSandi = document.getElementById('warung-baru-sandi');
+        var warungBaruSimpan = document.getElementById('warung-baru-simpan');
+        var warungBaruBatal = document.getElementById('warung-baru-batal');
+        var warungBaruPesan = document.getElementById('warung-baru-pesan');
+        var warungTujuan = document.getElementById('warung-tujuan');
+
+        function tutupPanelWarungBaru() {
+            panelWarungBaru.hidden = true;
+            tambahWarung.setAttribute('aria-expanded', 'false');
+            warungBaruNama.value = '';
+            warungBaruSandi.value = '';
+            warungBaruPesan.textContent = '';
+            warungBaruPesan.hidden = true;
+        }
+
+        function tampilkanPesanWarungBaru(pesan) {
+            warungBaruPesan.textContent = pesan;
+            warungBaruPesan.hidden = false;
+        }
+
+        if (tambahWarung && panelWarungBaru) {
+            tambahWarung.addEventListener('click', function () {
+                var dibuka = panelWarungBaru.hidden;
+                panelWarungBaru.hidden = !dibuka;
+                tambahWarung.setAttribute('aria-expanded', dibuka ? 'true' : 'false');
+                if (dibuka) {
+                    warungBaruNama.focus();
+                }
+            });
+
+            warungBaruBatal.addEventListener('click', tutupPanelWarungBaru);
+
+            warungBaruSimpan.addEventListener('click', function () {
+                var nama = warungBaruNama.value.trim();
+                var sandi = warungBaruSandi.value;
+
+                warungBaruPesan.hidden = true;
+                warungBaruPesan.textContent = '';
+
+                if (nama === '') {
+                    tampilkanPesanWarungBaru('Nama warung wajib diisi.');
+                    return;
+                }
+                if (sandi.length < 8) {
+                    tampilkanPesanWarungBaru('Kata sandi minimal 8 karakter.');
+                    return;
+                }
+
+                var meta = document.querySelector('meta[name="csrf-token"]');
+                var token = meta ? meta.content : '';
+
+                warungBaruSimpan.disabled = true;
+
+                fetch('{{ route('backup.warung.buat') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': token
+                    },
+                    body: JSON.stringify({ nama: nama, password: sandi })
+                }).then(function (res) {
+                    return res.json().then(function (json) {
+                        return { ok: res.ok, json: json };
+                    });
+                }).then(function (hasil) {
+                    if (!hasil.ok) {
+                        var errors = hasil.json.errors || {};
+                        tampilkanPesanWarungBaru(
+                            (errors.nama && errors.nama[0])
+                            || (errors.password && errors.password[0])
+                            || hasil.json.message
+                            || 'Gagal membuat warung.'
+                        );
+                        return;
+                    }
+
+                    var opsi = document.createElement('option');
+                    opsi.value = hasil.json.id;
+                    opsi.textContent = hasil.json.nama;
+
+                    var pilihan = document.querySelectorAll('select[data-warung-tujuan]');
+                    for (var i = 0; i < pilihan.length; i++) {
+                        pilihan[i].appendChild(opsi.cloneNode(true));
+                    }
+                    if (warungTujuan) {
+                        warungTujuan.value = String(hasil.json.id);
+                    }
+
+                    tutupPanelWarungBaru();
+                }).catch(function () {
+                    tampilkanPesanWarungBaru('Gagal membuat warung.');
+                }).finally(function () {
+                    warungBaruSimpan.disabled = false;
+                });
+            });
+        }
     })();
 </script>
 @endpush

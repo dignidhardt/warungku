@@ -15,6 +15,7 @@ use App\Services\GoogleDriveBackup;
 use App\Services\SeedMasterWarung;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -1086,6 +1087,23 @@ class BackupTest extends TestCase
         $respons->assertSee('Sync ke Google Drive');
         $respons->assertSee('Cari arsip');
         $respons->assertSee('name="kode"', false);
+        $respons->assertSee('aria-label="Salin"', false);
+        $respons->assertSee('aria-label="Ganti kode"', false);
+        $respons->assertSee('aria-label="Backup sekarang"', false);
+        $respons->assertSee('aria-label="Sync ke Google Drive"', false);
+        $respons->assertSee('aria-label="Putuskan"', false);
+        $respons->assertSee('aria-label="Cari arsip"', false);
+        $respons->assertSee('id="label-file-restore"', false);
+        $respons->assertSee('Pilih Berkas');
+        $respons->assertSee('tanda-info');
+        $respons->assertSee('pemisah-atau');
+        $respons->assertSee('Atau');
+        $respons->assertSee('id="tambah-warung"', false);
+        $respons->assertSee('id="panel-warung-baru"', false);
+        $respons->assertSee('aria-label="Buat warung baru"', false);
+        $respons->assertDontSee('Berkas arsip (.zip)', false);
+        $respons->assertDontSee('id="kode-restore"', false);
+        $respons->assertDontSee('Gagal: Unggah');
         $respons->assertDontSee('hubungi pemilik platform');
         $respons->assertDontSee('arsip-lokal');
     }
@@ -1112,6 +1130,7 @@ class BackupTest extends TestCase
 
         $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
         $respons->assertOk();
+        $respons->assertSee('isi-backup');
         $respons->assertSee('kartu-backup');
         $respons->assertSee('tabel-arsip');
         $respons->assertSee('aksi-baris');
@@ -1138,5 +1157,182 @@ class BackupTest extends TestCase
         $this->assertSame('20,2 KB', ukuran_berkas(20668));
         $this->assertSame('7,0 KB', ukuran_berkas(7119));
         $this->assertSame('2,0 GB', ukuran_berkas(2147483648));
+    }
+
+    public function test_unggah_zip_tanpa_kode_dipulihkan_lewat_sha256(): void
+    {
+        $sumber = $this->skenarioWarungSumber();
+        $warungSumber = $sumber['warung'];
+        $arsip = $this->service()->jalankan($warungSumber, BackupArsip::PEMICU_MANUAL)['lokal'];
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
+        $pathArsip = $this->pathArsipLokal($arsip);
+
+        $admin2 = $this->buatPengguna(['nama' => 'Admin Target SHA']);
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target SHA')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
+        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
+
+        $berkas = new UploadedFile($pathArsip, basename($pathArsip), 'application/zip', null, true);
+
+        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+            'file' => $berkas,
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))->assertSessionHas('success');
+
+        $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+    }
+
+    public function test_unggah_zip_asing_ditolak(): void
+    {
+        $sumber = $this->skenarioWarungSumber();
+        $this->service()->jalankan($sumber['warung'], BackupArsip::PEMICU_MANUAL);
+
+        $admin2 = $this->buatPengguna(['nama' => 'Admin Target Asing']);
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Asing')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
+        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
+
+        $pathAsing = $this->dirUji.'/arsip-asing.zip';
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($pathAsing, ZipArchive::CREATE | ZipArchive::OVERWRITE));
+        $zip->addFromString('acak.txt', 'bukan arsip Warungku');
+        $zip->close();
+
+        $berkas = new UploadedFile($pathAsing, basename($pathAsing), 'application/zip', null, true);
+
+        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+            'file' => $berkas,
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))
+            ->assertSessionHas('error', 'Arsip .zip tidak dikenali. Gunakan Kode pemulihan.');
+
+        $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+    }
+
+    public function test_unggah_zip_cadangan_nama_berkas(): void
+    {
+        $sumber = $this->skenarioWarungSumber();
+        $arsip = $this->service()->jalankan($sumber['warung'], BackupArsip::PEMICU_MANUAL)['lokal'];
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
+
+        $admin2 = $this->buatPengguna(['nama' => 'Admin Target Nama']);
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Nama')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
+        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
+
+        $pathLain = $this->dirUji.'/'.basename($arsip->nama_berkas);
+        $crypto = (new ArchiveCrypto(str_repeat('B', 52)))->buat($pathLain);
+        $crypto->tambahIsi('manifest.json', '{}');
+        $crypto->kunci();
+        $this->assertNotSame(hash_file('sha256', $this->pathArsipLokal($arsip)), hash_file('sha256', $pathLain));
+
+        $berkas = new UploadedFile($pathLain, basename($arsip->nama_berkas), 'application/zip', null, true);
+
+        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+            'file' => $berkas,
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))
+            ->assertSessionHas('error', 'Sandi arsip tidak cocok');
+
+        $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+    }
+
+    public function test_kode_input_tetap_diterima_untuk_unggahan(): void
+    {
+        $sumber = $this->skenarioWarungSumber();
+        $arsip = $this->service()->jalankan($sumber['warung'], BackupArsip::PEMICU_MANUAL)['lokal'];
+        $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
+        $pathArsip = $this->pathArsipLokal($arsip);
+
+        $admin2 = $this->buatPengguna(['nama' => 'Admin Target Kode']);
+        $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Kode')]);
+        app(SeedMasterWarung::class)->untuk($target);
+        $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
+        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
+
+        $berkas = new UploadedFile($pathArsip, basename($pathArsip), 'application/zip', null, true);
+
+        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+            'file' => $berkas,
+            'kode' => $this->kodeAktif($sumber['warung']),
+            'warung_id' => $target->getKey(),
+        ])->assertRedirect(route('backup.index'))->assertSessionHas('success');
+
+        $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
+    }
+
+    public function test_buat_warung_baru_dari_halaman_backup(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $admin = $skenario['admin'];
+        $namaBaru = $this->namaWarungUnik('Warung Baru Panel');
+
+        $respons = $this->actingAs($skenario['akunAdmin'], 'web')
+            ->postJson(route('backup.warung.buat'), [
+                'nama' => $namaBaru,
+                'password' => 'Rahasia123',
+            ])->assertStatus(201)->assertJson(['nama' => $namaBaru]);
+
+        $warungBaru = Warung::withoutGlobalScope('warung')->find($respons->json('id'));
+        $this->assertNotNull($warungBaru);
+        $this->assertSame($namaBaru, $warungBaru->nama);
+
+        $this->assertDatabaseHas('users', [
+            'warung_id' => $warungBaru->getKey(),
+            'pengguna_id' => $admin->getKey(),
+            'role' => User::ROLE_ADMIN,
+        ]);
+        $this->assertDatabaseHas('anggota_warung', [
+            'warung_id' => $warungBaru->getKey(),
+            'pengguna_id' => $admin->getKey(),
+            'peran' => AnggotaWarung::PERAN_ADMIN,
+            'status' => AnggotaWarung::STATUS_AKTIF,
+        ]);
+
+        $this->actingAs($skenario['akunAdmin'], 'web')
+            ->get(route('backup.index'))
+            ->assertOk()
+            ->assertSee($namaBaru);
+    }
+
+    public function test_buat_warung_nama_duplikat_422(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $namaDuplikat = mb_strtoupper($skenario['warung']->nama);
+
+        $this->actingAs($skenario['akunAdmin'], 'web')
+            ->postJson(route('backup.warung.buat'), [
+                'nama' => $namaDuplikat,
+                'password' => 'Rahasia123',
+            ])->assertStatus(422)->assertJsonValidationErrors('nama');
+    }
+
+    public function test_badge_gagal_tanpa_prefiks_pesan(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+
+        BackupArsip::withoutGlobalScope('warung')->create([
+            'warung_id' => $skenario['warung']->getKey(),
+            'kode_id' => null,
+            'nama_berkas' => 'gagal-uji.zip',
+            'tujuan' => BackupArsip::TUJUAN_LOKAL,
+            'ukuran_byte' => 10,
+            'sha256' => hash('sha256', 'gagal-uji.zip'),
+            'drive_file_id' => null,
+            'manifest_version' => 1,
+            'pemicu' => 'manual',
+            'status' => BackupArsip::STATUS_GAGAL,
+            'pesan_gagal' => 'Unggah ke Google Drive gagal.',
+            'dibuat_pada' => Carbon::now(),
+        ]);
+
+        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons->assertOk();
+        $respons->assertSee('>Gagal<', false);
+        $respons->assertSee('title="Unggah ke Google Drive gagal."', false);
+        $respons->assertDontSee('Gagal: Unggah');
     }
 }

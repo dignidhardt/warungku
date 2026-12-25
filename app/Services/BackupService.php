@@ -502,6 +502,37 @@ class BackupService
     }
 
     /**
+     * Cari kode pemulihan untuk berkas .zip unggahan lewat SHA-256 isi,
+     * dengan cadangan nama berkas bila hash tidak cocok.
+     */
+    public function kodeUntukUnggahan(string $pathZip, ?string $namaBerkasAsli): ?BackupKode
+    {
+        $sha = hash_file('sha256', $pathZip);
+
+        $baris = BackupArsip::withoutGlobalScope('warung')
+            ->where('sha256', (string) $sha)
+            ->where('status', BackupArsip::STATUS_SUKSES)
+            ->whereNotNull('kode_id')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($baris === null && filled($namaBerkasAsli)) {
+            $baris = BackupArsip::withoutGlobalScope('warung')
+                ->where('nama_berkas', basename((string) $namaBerkasAsli))
+                ->where('status', BackupArsip::STATUS_SUKSES)
+                ->whereNotNull('kode_id')
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if ($baris === null) {
+            return null;
+        }
+
+        return BackupKode::withoutGlobalScope('warung')->find((int) $baris->kode_id);
+    }
+
+    /**
      * Pulihkan arsip dari berkas .zip (unggahan) atau arsip lokal terdaftar.
      */
     public function pulihkan(string $pathZip, Warung $target, Pengguna $adminPemulih, string $kode): void

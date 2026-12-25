@@ -121,7 +121,7 @@
          saat menu dibuka; tirai bisa diklik untuk menutupnya. --}}
     <div class="tirai-sidebar" id="tirai-sidebar" hidden></div>
 
-    <main class="isi">
+    <main class="isi @yield('kelas-isi')">
         {{-- Notifikasi global: sukses, error, dan kesalahan validasi ringkas. --}}
         @if (session('success'))
             <div class="pesan sukses">{{ session('success') }}</div>

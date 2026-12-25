@@ -10,10 +10,14 @@ use App\Models\Pengguna;
 use App\Models\Warung;
 use App\Services\BackupService;
 use App\Services\GoogleDriveBackup;
+use App\Services\PembuatWarung;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -377,12 +381,26 @@ class BackupController extends Controller
 
             $kodePakai = (string) $kodeBaris->kode;
         } else {
-            $kodePakai = BackupKode::normalisasi((string) $request->input('kode', ''));
+            $file = $request->file('file');
+            $kodeInput = trim((string) $request->input('kode', ''));
 
-            if ($kodePakai === null) {
-                return redirect()->route('backup.index')
-                    ->with('error', 'Kode pemulihan tidak ditemukan.');
+            if ($kodeInput !== '') {
+                $kodeBaris = BackupKode::cariDenganKode($kodeInput);
+
+                if ($kodeBaris === null) {
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Kode pemulihan tidak ditemukan.');
+                }
+            } else {
+                $kodeBaris = $this->backup->kodeUntukUnggahan($file->getRealPath(), $file->getClientOriginalName());
+
+                if ($kodeBaris === null) {
+                    return redirect()->route('backup.index')
+                        ->with('error', 'Arsip .zip tidak dikenali. Gunakan Kode pemulihan.');
+                }
             }
+
+            $kodePakai = (string) $kodeBaris->kode;
         }
 
         $target = $this->warungTargetRestore((int) $request->input('warung_id'));
@@ -435,6 +453,52 @@ class BackupController extends Controller
 
         return redirect()->route('backup.index')
             ->with('success', 'Arsip backup dihapus.');
+    }
+
+    public function buatWarung(Request $request): JsonResponse
+    {
+        $pengguna = $this->penggunaLogin();
+
+        if ($pengguna === null) {
+            return response()->json(['message' => 'Sesi pengguna tidak ditemukan. Masuk kembali lalu coba lagi.'], 403);
+        }
+
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:100'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        $nama = trim((string) $data['nama']);
+
+        if ($nama === '') {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama warung wajib diisi.',
+            ]);
+        }
+
+        $duplikat = Warung::query()
+            ->whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])
+            ->exists();
+
+        if ($duplikat) {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama warung sudah dipakai.',
+            ]);
+        }
+
+        try {
+            $warung = app(PembuatWarung::class)->buat($pengguna, $nama, (string) $data['password']);
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() !== '23000') {
+                throw $e;
+            }
+
+            throw ValidationException::withMessages([
+                'nama' => 'Nama warung sudah dipakai.',
+            ]);
+        }
+
+        return response()->json(['id' => $warung->getKey(), 'nama' => $warung->nama], 201);
     }
 
     /**

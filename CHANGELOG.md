@@ -253,6 +253,12 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Unggah backup ke Google Drive selalu gagal (parseError)**. `GoogleDriveBackup::unggah()`
+  dulu mengirim body multipart ke `www.googleapis.com/drive/v3/files` lewat `Http::attach()`
+  (multipart/form-data) yang ditolak Google dengan `400 Invalid JSON payload received`;
+  kini memakai host unggah `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`
+  dengan body `multipart/related` yang disusun manual (bagian metadata JSON + bagian berkas
+  `application/zip`). Assertion test baru mengunci URL dan `Content-Type: multipart/related; boundary=…`.
 - **Geser beranda patah-patah**. Carousel horizontal 5 layar di laman
   beranda kini lebih mulus: lebar wadah dicache (tidak dibaca ulang tiap
   frame), drag mouse ditulis lewat rAF sekali per frame, snap tidak lagi

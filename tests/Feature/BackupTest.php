@@ -276,12 +276,9 @@ class BackupTest extends TestCase
                     return Http::response(null, 204);
                 }
 
-                if (str_contains($request->url(), 'uploadType=multipart')) {
-                    return Http::response(['id' => 'drive-file-uji-1'], 200);
-                }
-
                 return Http::response(['id' => 'folder-uji-1'], 200);
             },
+            'https://www.googleapis.com/upload/drive/v3/files*' => Http::response(['id' => 'drive-file-uji-1'], 200),
             '*' => Http::response([], 200),
         ]);
     }
@@ -951,6 +948,20 @@ class BackupTest extends TestCase
             ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
             ->where('status', BackupArsip::STATUS_SUKSES)
             ->count());
+
+        // Unggahan wajib lewat host /upload dengan body multipart/related;
+        // endpoint metadata /drive/v3/files menolaknya (parseError).
+        Http::assertSent(function (ClientRequest $request) {
+            if (! str_starts_with($request->url(), 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart')) {
+                return false;
+            }
+
+            $tipe = (string) ($request->header('Content-Type')[0] ?? '');
+
+            return str_starts_with($tipe, 'multipart/related; boundary=')
+                && str_contains($request->body(), 'Content-Type: application/json')
+                && str_contains($request->body(), 'Content-Type: application/zip');
+        });
     }
 
     public function test_jalankan_tidak_lagi_mengunggah_ke_drive(): void

@@ -29,6 +29,13 @@ class GoogleDriveBackup
 {
     private const API_BASE = 'https://www.googleapis.com/drive/v3';
 
+    /**
+     * Host unggah media. Endpoint metadata (API_BASE) MENOLAK body multipart
+     * (`uploadType=multipart` di /drive/v3/files dijawab 400 parseError),
+     * jadi unggahan wajib lewat /upload/drive/v3/files.
+     */
+    private const UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
+
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
     private const USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo';
@@ -261,13 +268,25 @@ class GoogleDriveBackup
             throw new RuntimeException('Berkas arsip tidak dapat dibaca untuk diunggah ke Drive.');
         }
 
+        // Body multipart/related disusun manual: attach() Laravel mengirim
+        // multipart/form-data yang ditolak Google untuk uploadType=multipart.
+        $boundary = 'warungku-'.bin2hex(random_bytes(16));
+        $metadata = json_encode([
+            'name' => $namaBerkas,
+            'parents' => [$folderId],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $body = "--{$boundary}\r\n"
+            ."Content-Type: application/json; charset=UTF-8\r\n\r\n"
+            .$metadata."\r\n"
+            ."--{$boundary}\r\n"
+            ."Content-Type: application/zip\r\n\r\n"
+            .$isi."\r\n"
+            ."--{$boundary}--\r\n";
+
         $respons = Http::withToken($token)
-            ->attach('metadata', json_encode([
-                'name' => $namaBerkas,
-                'parents' => [$folderId],
-            ]), 'metadata.json')
-            ->attach('file', $isi, $namaBerkas)
-            ->post(self::API_BASE.'/files?uploadType=multipart&fields=id');
+            ->withBody($body, 'multipart/related; boundary='.$boundary)
+            ->post(self::UPLOAD_BASE.'/files?uploadType=multipart&fields=id');
 
         if ($respons->failed()) {
             throw new RuntimeException('Unggah ke Google Drive gagal.');

@@ -6,9 +6,9 @@
   <div class="chatbot-kepala">
     <strong>Chatbot</strong>
     <span style="flex: 1;" aria-hidden="true"></span>
-    <button type="button" class="chatbot-tutup" id="chatbot-sesi-baru" title="Percakapan Baru" aria-label="Percakapan Baru">Percakapan Baru</button>
+    <button type="button" class="chatbot-tutup chatbot-ikon" id="chatbot-sesi-baru" title="Percakapan Baru" aria-label="Percakapan Baru"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
     <div class="chatbot-model">
-      <button type="button" class="chatbot-tutup" id="chatbot-model-btn" aria-haspopup="listbox" aria-expanded="false">NVIDIA Nemotron Super 3.5 VL (Free) ▾</button>
+      <button type="button" class="chatbot-model-btn" id="chatbot-model-btn" aria-haspopup="listbox" aria-expanded="false">NVIDIA Nemotron Super 3.5 VL (Free) ▾</button>
       <div class="chatbot-model-menu" id="chatbot-model-menu" role="listbox" hidden>
         @foreach (config('chatbot.model_label') as $kunci => $label)
           <button type="button" class="chatbot-model-item" role="option" data-model="{{ $kunci }}">{{ $label }}</button>
@@ -30,8 +30,8 @@
       </div>
       <form class="chatbot-form" id="chatbot-form" action="{{ route('chatbot.kirim') }}" method="POST">
         @csrf
-        <textarea id="chatbot-pesan" name="pesan" rows="2" maxlength="2000" required placeholder="Tulis pertanyaan…"></textarea>
-        <button type="submit" class="tombol" id="chatbot-kirim">Kirim</button>
+        <textarea id="chatbot-pesan" name="pesan" rows="1" maxlength="2000" required placeholder="Tulis pertanyaan…"></textarea>
+        <button type="submit" class="tombol chatbot-kirim" id="chatbot-kirim" aria-label="Kirim" title="Kirim"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
       </form>
     </section>
   </div>

@@ -3639,6 +3639,32 @@ html { scroll-behavior: smooth; }
   padding: 0 4px;
 }
 
+.chatbot-ikon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: inherit;
+  padding: 4px 6px;
+}
+
+.chatbot-ikon svg {
+  display: block;
+}
+
+.chatbot-model-btn {
+  margin-left: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  line-height: 1.3;
+  color: var(--teks);
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+.chatbot-model-btn:hover { color: var(--toska); }
+
 .chatbot-model {
   position: relative;
 }
@@ -3682,8 +3708,8 @@ html { scroll-behavior: smooth; }
 }
 
 .chatbot-sesi-kiri {
-  flex: 0 0 50%;
-  max-width: 50%;
+  flex: 0 0 25%;
+  max-width: 25%;
   border-right: 1px solid var(--garis);
   overflow-y: auto;
   padding: 8px;
@@ -3767,12 +3793,14 @@ html { scroll-behavior: smooth; }
   gap: 10px;
 }
 
-.chatbot-isi .baris-gelembung { display: flex; }
+.chatbot-isi .baris-gelembung { display: flex; width: 100%; }
 .chatbot-isi .baris-gelembung.kanan { justify-content: flex-end; }
 .chatbot-isi .baris-gelembung.kiri { justify-content: flex-start; }
 
 .chatbot-isi .gelembung {
-  max-width: 78%;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 14px;
   border-radius: var(--radius-tombol);
   border: 1px solid var(--garis);
@@ -3796,7 +3824,7 @@ html { scroll-behavior: smooth; }
 .chatbot-form {
   display: flex;
   gap: 8px;
-  align-items: flex-end;
+  align-items: center;
   padding: 10px 14px;
   border-top: 1px solid var(--garis);
 }
@@ -3804,13 +3832,30 @@ html { scroll-behavior: smooth; }
 .chatbot-form textarea {
   flex: 1;
   resize: none;
+  height: 44px;
   min-height: 44px;
+  box-sizing: border-box;
   font: inherit;
+  line-height: 1.4;
   padding: 10px 12px;
   border: 1px solid var(--garis-teguh);
   border-radius: 10px;
   background: var(--putih);
   color: var(--teks);
+}
+
+.chatbot-form .chatbot-kirim {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chatbot-form .chatbot-kirim svg {
+  display: block;
 }
 
 .chatbot-form textarea:focus {
@@ -3848,8 +3893,8 @@ html { scroll-behavior: smooth; }
   }
 
   .chatbot-sesi-kiri {
-    flex-basis: 38%;
-    max-width: 38%;
+    flex-basis: 30%;
+    max-width: 30%;
   }
 }
 

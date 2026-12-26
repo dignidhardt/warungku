@@ -9,14 +9,6 @@
         </div>
 
         <div class="flex">
-            @if (auth()->user()->isAdmin())
-                <a href="{{ route('keuangan.pengeluaran') }}" class="tombol kecil abu">Pengeluaran</a>
-                <a href="{{ route('keuangan.pemasukan') }}" class="tombol kecil abu">Pemasukan</a>
-            @elseif (auth()->user()->isGudang())
-                {{-- Gudang hanya berhak atas pengeluaran; pemasukan khusus admin. --}}
-                <a href="{{ route('keuangan.pengeluaran') }}" class="tombol kecil abu">Pengeluaran</a>
-            @endif
-
             <a href="{{ route('stok.riwayat') }}" class="tombol abu">Riwayat Stok</a>
             <a href="{{ route('pembelian.index') }}" class="tombol abu">Riwayat Pembelian</a>
 

@@ -7,6 +7,8 @@ use App\Models\Pembelian;
 use App\Models\Stok;
 use App\Models\StokMutasi;
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\BuatMasterData;
 use Tests\TestCase;
@@ -679,7 +681,7 @@ class StokTest extends TestCase
         ]);
     }
 
-    public function test_inventaris_menautkan_ke_laman_pengeluaran_dan_pemasukan(): void
+    public function test_inventaris_tidak_menautkan_pengeluaran_dan_pemasukan_di_header(): void
     {
         $this->produk();
 
@@ -688,14 +690,21 @@ class StokTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        // Jejak navigasi (tombol) ke form yang dipindah dari Inventaris.
-        $this->assertStringContainsString('href="'.route('keuangan.pengeluaran').'"', $html);
-        $this->assertStringContainsString('href="'.route('keuangan.pemasukan').'"', $html);
-        $this->assertStringContainsString('>Pengeluaran</a>', $html);
-        $this->assertStringContainsString('>Pemasukan</a>', $html);
+        $pos = strpos($html, 'class="judul-halaman"');
+        $akhir = strpos($html, '<h2>Stok</h2>', $pos);
+        $kepala = substr($html, $pos, $akhir - $pos);
+
+        // Tombol Pengeluaran/Pemasukan sudah pindah ke sidebar, bukan header.
+        $this->assertStringNotContainsString('href="'.route('keuangan.pengeluaran').'"', $kepala);
+        $this->assertStringNotContainsString('href="'.route('keuangan.pemasukan').'"', $kepala);
+        $this->assertStringNotContainsString('>Pengeluaran</a>', $kepala);
+        $this->assertStringNotContainsString('>Pemasukan</a>', $kepala);
+        $this->assertStringContainsString('href="'.route('stok.riwayat').'"', $kepala);
+        $this->assertStringContainsString('href="'.route('pembelian.index').'"', $kepala);
+        $this->assertStringContainsString('href="'.route('stok.create').'"', $kepala);
     }
 
-    public function test_gudang_hanya_mendapat_tautan_pengeluaran_di_inventaris(): void
+    public function test_gudang_tidak_mendapat_tautan_pengeluaran_di_header_inventaris(): void
     {
         $this->produk();
         $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
@@ -705,9 +714,115 @@ class StokTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        // Pemasukan khusus admin: gudang tidak boleh diberi tautan.
-        $this->assertStringContainsString('href="'.route('keuangan.pengeluaran').'"', $html);
-        $this->assertStringNotContainsString('href="'.route('keuangan.pemasukan').'"', $html);
+        $pos = strpos($html, 'class="judul-halaman"');
+        $akhir = strpos($html, '<h2>Stok</h2>', $pos);
+        $kepala = substr($html, $pos, $akhir - $pos);
+
+        $this->assertStringNotContainsString('href="'.route('keuangan.pengeluaran').'"', $kepala);
+        $this->assertStringNotContainsString('>Pengeluaran</a>', $kepala);
+        $this->assertStringNotContainsString('href="'.route('stok.create').'"', $html);
+
+        // Gudang tetap bisa membuka Pengeluaran lewat sidebar.
+        $this->actingAs($gudang)->get(route('keuangan.pengeluaran'))->assertOk();
+    }
+
+    public function test_form_produk_satu_input_per_baris_dan_urutan_field(): void
+    {
+        $this->buatKategori('Minuman');
+        $this->buatSupplier('Toko Besar');
+        $this->buatSatuan('pcs');
+
+        $html = $this->actingAs($this->admin())->get(route('stok.create'))->assertOk()->getContent();
+
+        libxml_use_internal_errors(true);
+        $dom = new DOMDocument();
+        $dom->loadHTML($html);
+        $xpath = new DOMXPath($dom);
+        $baris = $xpath->query("//div[contains(concat(' ', normalize-space(@class), ' '), ' baris-form ')]");
+
+        $this->assertSame(10, $baris->length);
+
+        $berdua = 0;
+        foreach ($baris as $barisForm) {
+            $bidang = $xpath->query("./div[contains(concat(' ', normalize-space(@class), ' '), ' bidang ')]", $barisForm);
+            $this->assertContains($bidang->length, [1, 2]);
+
+            if ($bidang->length === 2) {
+                $berdua++;
+                $this->assertSame(1, $xpath->query('.//*[@id="satuan"]', $barisForm)->length);
+                $this->assertSame(1, $xpath->query('.//*[@id="isi_kemasan"]', $barisForm)->length);
+            }
+        }
+        $this->assertSame(1, $berdua);
+
+        $urutan = [
+            'id="barcode"', 'id="kategori_id"', 'id="nama_produk"', 'id="supplier_id"',
+            'id="harga_jual"', 'id="satuan"', 'id="isi_kemasan"', 'id="satuan_kemasan"',
+            'id="harga_beli"', 'id="stok"', 'id="stok_minimal"',
+        ];
+        $posisi = [];
+        foreach ($urutan as $penanda) {
+            $posisi[$penanda] = strpos($html, $penanda);
+            $this->assertNotFalse($posisi[$penanda], $penanda.' tidak ditemukan');
+        }
+        for ($i = 1; $i < count($urutan); $i++) {
+            $this->assertLessThan(
+                $posisi[$urutan[$i]],
+                $posisi[$urutan[$i - 1]],
+                $urutan[$i - 1].' harus sebelum '.$urutan[$i]
+            );
+        }
+    }
+
+    public function test_form_ubah_produk_memakai_susunan_sama_dengan_stok_saat_ini(): void
+    {
+        $produk = $this->produk();
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('stok.edit', $produk))
+            ->assertOk()
+            ->getContent();
+
+        $urutan = [
+            'id="barcode"', 'id="kategori_id"', 'id="nama_produk"', 'id="supplier_id"',
+            'id="harga_jual"', 'id="satuan"', 'id="isi_kemasan"', 'id="satuan_kemasan"',
+            'id="harga_beli"', 'Stok Saat Ini', 'id="stok_minimal"',
+        ];
+        $posisi = [];
+        foreach ($urutan as $penanda) {
+            $posisi[$penanda] = strpos($html, $penanda);
+            $this->assertNotFalse($posisi[$penanda], $penanda.' tidak ditemukan');
+        }
+        for ($i = 1; $i < count($urutan); $i++) {
+            $this->assertLessThan(
+                $posisi[$urutan[$i]],
+                $posisi[$urutan[$i - 1]],
+                $urutan[$i - 1].' harus sebelum '.$urutan[$i]
+            );
+        }
+
+        $this->assertStringNotContainsString('name="stok"', $html);
+
+        libxml_use_internal_errors(true);
+        $dom = new DOMDocument();
+        $dom->loadHTML($html);
+        $xpath = new DOMXPath($dom);
+        $baris = $xpath->query("//div[contains(concat(' ', normalize-space(@class), ' '), ' baris-form ')]");
+
+        $this->assertSame(10, $baris->length);
+
+        $berdua = 0;
+        foreach ($baris as $barisForm) {
+            $bidang = $xpath->query("./div[contains(concat(' ', normalize-space(@class), ' '), ' bidang ')]", $barisForm);
+            $this->assertContains($bidang->length, [1, 2]);
+
+            if ($bidang->length === 2) {
+                $berdua++;
+                $this->assertSame(1, $xpath->query('.//*[@id="satuan"]', $barisForm)->length);
+                $this->assertSame(1, $xpath->query('.//*[@id="isi_kemasan"]', $barisForm)->length);
+            }
+        }
+        $this->assertSame(1, $berdua);
     }
 
     public function test_popup_restok_menyediakan_pilihan_satuan_jual(): void

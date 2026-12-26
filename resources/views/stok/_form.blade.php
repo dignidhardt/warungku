@@ -7,6 +7,18 @@
 
     <div class="baris-form">
         <div class="bidang">
+            <label for="barcode">Kode Barang</label>
+            <input type="text" id="barcode" name="barcode" required
+                   value="{{ old('barcode', $produk->barcode ?? $kodeBarangOtomatis ?? '') }}"
+                   placeholder="otomatis dari kategori">
+            <div class="bantuan">
+                Terisi otomatis dari Kode Barang kategori (mis. AAA-001). Boleh diubah manual.
+            </div>
+        </div>
+    </div>
+
+    <div class="baris-form">
+        <div class="bidang">
             <label for="kategori_id">Kategori</label>
             <select id="kategori_id" name="kategori_id" required>
                 <option value="">— pilih kategori —</option>
@@ -27,16 +39,6 @@
                 </div>
             @endif
         </div>
-
-        <div class="bidang">
-            <label for="barcode">Kode Barang</label>
-            <input type="text" id="barcode" name="barcode" required
-                   value="{{ old('barcode', $produk->barcode ?? $kodeBarangOtomatis ?? '') }}"
-                   placeholder="otomatis dari kategori">
-            <div class="bantuan">
-                Terisi otomatis dari Kode Barang kategori (mis. AAA-001). Boleh diubah manual.
-            </div>
-        </div>
     </div>
 
     <div class="baris-form">
@@ -45,7 +47,9 @@
             <input type="text" id="nama_produk" name="nama_produk" required
                    value="{{ old('nama_produk', $produk->nama_produk) }}">
         </div>
+    </div>
 
+    <div class="baris-form">
         <div class="bidang">
             <label for="supplier_id">Supplier</label>
             <select id="supplier_id" name="supplier_id" required>
@@ -70,6 +74,16 @@
 
     <div class="baris-form">
         <div class="bidang">
+            <label for="harga_jual">Harga Jual (Rp)</label>
+            <input type="text" id="harga_jual" name="harga_jual" inputmode="numeric"
+                   data-rupiah required
+                   value="{{ old('harga_jual', $produk->harga_jual) }}">
+            <div class="bantuan">Tidak boleh lebih rendah dari harga beli.</div>
+        </div>
+    </div>
+
+    <div class="baris-form">
+        <div class="bidang">
             <label for="satuan">Satuan Beli</label>
             <select id="satuan" name="satuan" required>
                 <option value="">— pilih satuan —</option>
@@ -83,6 +97,16 @@
             </div>
         </div>
 
+        <div class="bidang">
+            <label for="isi_kemasan">Isi per Kemasan</label>
+            <input type="number" id="isi_kemasan" name="isi_kemasan" min="1"
+                   value="{{ old('isi_kemasan', $produk->isi_kemasan) }}"
+                   placeholder="mis. 25 untuk karung isi 25 kg">
+            <div class="bantuan">1 karung = berapa satuan dasar. Kosongkan kalau tanpa kemasan.</div>
+        </div>
+    </div>
+
+    <div class="baris-form">
         <div class="bidang">
             <label for="satuan_kemasan">Satuan Jual</label>
             <select id="satuan_kemasan" name="satuan_kemasan">
@@ -100,14 +124,6 @@
 
     <div class="baris-form">
         <div class="bidang">
-            <label for="isi_kemasan">Isi per Kemasan</label>
-            <input type="number" id="isi_kemasan" name="isi_kemasan" min="1"
-                   value="{{ old('isi_kemasan', $produk->isi_kemasan) }}"
-                   placeholder="mis. 25 untuk karung isi 25 kg">
-            <div class="bantuan">1 karung = berapa satuan dasar. Kosongkan kalau tanpa kemasan.</div>
-        </div>
-
-        <div class="bidang">
             <label for="harga_beli">Harga Beli (Rp)</label>
             <input type="text" id="harga_beli" name="harga_beli" inputmode="numeric"
                    data-rupiah required
@@ -116,14 +132,6 @@
     </div>
 
     <div class="baris-form">
-        <div class="bidang">
-            <label for="harga_jual">Harga Jual (Rp)</label>
-            <input type="text" id="harga_jual" name="harga_jual" inputmode="numeric"
-                   data-rupiah required
-                   value="{{ old('harga_jual', $produk->harga_jual) }}">
-            <div class="bantuan">Tidak boleh lebih rendah dari harga beli.</div>
-        </div>
-
         @if ($produk->exists)
             <div class="bidang">
                 <label>Stok Saat Ini</label>

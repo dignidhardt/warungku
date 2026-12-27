@@ -109,10 +109,7 @@
 
         <div class="pemisah"></div>
 
-        <form action="{{ route('logout') }}" method="POST">
-            @csrf
-            <button type="submit" class="keluar">Keluar</button>
-        </form>
+        <a href="{{ route('landing.home') }}" class="keluar">Keluar</a>
     </nav>
 
     {{-- Tirai gelap di belakang menu pada layar kecil. Hanya muncul

@@ -48,12 +48,13 @@ class MasterDataTest extends TestCase
             'master.supplier',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
-            'master.data-warung',
         ] as $rute) {
             $this->actingAs($kasir)
                 ->get(route($rute))
                 ->assertRedirect(route('home'));
         }
+
+        $this->actingAs($kasir)->get('/master/data-warung')->assertNotFound();
     }
 
     public function test_admin_bisa_membuka_semua_halaman_master_data(): void
@@ -67,10 +68,12 @@ class MasterDataTest extends TestCase
             'master.supplier',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
-            'master.data-warung',
         ] as $rute) {
             $this->actingAs($admin)->get(route($rute))->assertOk();
         }
+
+        $this->actingAs($admin)->get('/master/data-warung')->assertNotFound();
+        $this->actingAs($admin)->get('/users')->assertNotFound();
 
         // Rute lama tetap hidup sebagai redirect 302 ke Satuan Jual.
         $this->actingAs($admin)
@@ -845,17 +848,22 @@ class MasterDataTest extends TestCase
 
     /* ---------------- S4: Data Warung ---------------- */
 
-    public function test_laman_data_warung_menautkan_tujuh_laman_master(): void
+    public function test_menu_data_warung_menautkan_tujuh_laman_master(): void
     {
+        $this->actingAs($this->admin())->get('/master/data-warung')->assertNotFound();
+
         $html = $this->actingAs($this->admin())
-            ->get(route('master.data-warung'))
+            ->get(route('home'))
             ->assertOk()
-            ->assertSee('Data Warung')
             ->getContent();
 
-        // Satu container berpatokan ukuran + tujuh tombol menuju 7 laman.
-        $this->assertStringContainsString('kontainer-patokan', $html);
+        preg_match('/<nav class="sidebar".*?<\/nav>/s', $html, $cocok);
+        $sidebar = $cocok[0] ?? '';
+        $this->assertStringContainsString('Data Warung', $sidebar);
+        $this->assertMatchesRegularExpression('/<details class="menu-induk"\s*>/', $sidebar);
 
+        preg_match('/<details class="menu-induk"\s*>(.*?)<\/details>/s', $sidebar, $detail);
+        $isi = $detail[1] ?? '';
         $harapan = [
             ['label' => 'Kategori Produk', 'rute' => 'master.kategori'],
             ['label' => 'Kategori Pengeluaran', 'rute' => 'master.kategori-pengeluaran'],
@@ -866,9 +874,10 @@ class MasterDataTest extends TestCase
             ['label' => 'Pemasok', 'rute' => 'master.supplier'],
         ];
 
+        $this->assertSame(7, substr_count($isi, '<a '));
         foreach ($harapan as $item) {
-            $this->assertStringContainsString('>'.$item['label'].'<', $html);
-            $this->assertStringContainsString(route($item['rute']), $html);
+            $this->assertStringContainsString('>'.$item['label'].'</a>', $isi);
+            $this->assertStringContainsString('href="'.route($item['rute']).'"', $isi);
         }
     }
 
@@ -880,15 +889,22 @@ class MasterDataTest extends TestCase
         $sidebar = $cocok[0] ?? '';
 
         $this->assertStringContainsString('Data Warung', $sidebar);
-        $this->assertStringContainsString(route('master.data-warung'), $sidebar);
+        $this->assertStringContainsString('<summary', $sidebar);
+        $this->assertStringNotContainsString('href="/master/data-warung"', $sidebar);
 
-        // Entri master lama tidak lagi muncul satu per satu di sidebar.
-        foreach (['Kategori Produk', 'Kategori Pengeluaran', 'Kategori Pemasukan', 'Metode Bayar', 'Pemasok'] as $lama) {
-            $this->assertStringNotContainsString($lama, $sidebar, "Entri sidebar '{$lama}' harus digabung ke Data Warung.");
-        }
+        // Sub-laman berada di dalam <details> dan tidak tampil sebagai menu datar.
+        preg_match('/<details class="menu-induk"\s*>(.*?)<\/details>/s', $sidebar, $detail);
+        $this->assertNotEmpty($detail);
+        $this->assertStringContainsString('Kategori Produk', $detail[1]);
+
+        // Menu anggota lama sudah pindah ke Konfigurasi Warung.
+        $this->assertStringNotContainsString('>Anggota<', $sidebar);
+        $this->assertStringNotContainsString('/users', $sidebar);
 
         // Demikian pula tautan Riwayat Stok keluar dari sidebar.
         $this->assertStringNotContainsString('>Riwayat Stok<', $sidebar);
+        $this->assertStringNotContainsString('>Backup<', $sidebar);
+        $this->assertStringNotContainsString('/backup', $sidebar);
     }
 
     public function test_sidebar_data_warung_tidak_menyala_di_halaman_pemasok(): void
@@ -906,18 +922,22 @@ class MasterDataTest extends TestCase
             );
         };
 
-        // Pemasok dikelompokkan dengan Data Warung di sidebar admin lama,
-        // tetapi highlight "Data Warung" tidak boleh ikut menyala di sana.
-        foreach (['master.supplier', 'master.data-warung', 'master.kategori'] as $rute) {
+        foreach ([
+            'master.supplier' => 'Pemasok',
+            'master.kategori' => 'Kategori Produk',
+            'master.kategori-pengeluaran' => 'Kategori Pengeluaran',
+        ] as $rute => $label) {
             $html = $this->actingAs($admin)->get(route($rute))->assertOk()->getContent();
             $aktif = $menuAktif($html);
 
-            if ($rute === 'master.supplier') {
-                $this->assertNotContains('Data Warung', $aktif, 'Pemasok tidak boleh menyalakan Data Warung.');
-            } else {
-                $this->assertContains('Data Warung', $aktif, "Laman $rute harus menyalakan Data Warung.");
-            }
+            $this->assertSame([$label], $aktif, "Laman $rute harus menyalakan sub-menunya sendiri.");
+            $this->assertMatchesRegularExpression('/<details class="menu-induk"\s+open\s*>/', $html, 'Parent Data Warung harus terbuka.');
+            $this->assertStringContainsString('aktif-induk', $html);
         }
+
+        $htmlHome = $this->actingAs($admin)->get(route('home'))->assertOk()->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<details class="menu-induk"\s+open\s*>/', $htmlHome);
+        $this->assertStringNotContainsString('aktif-induk', $htmlHome);
     }
 
     public function test_form_pemasok_memakai_kontainer_patokan_dan_telepon_terformat(): void
@@ -945,7 +965,6 @@ class MasterDataTest extends TestCase
         $admin = $this->admin();
 
         foreach ([
-            'master.data-warung',
             'master.kategori',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',

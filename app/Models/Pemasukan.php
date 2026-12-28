@@ -12,6 +12,7 @@ class Pemasukan extends Model
 
     protected $table = 'pemasukans';
 
+    /** nomor_transaksi hanya diisi sistem (forceFill), tidak pernah dari form manual. */
     protected $fillable = [
         'warung_id',
         'kategori_id',

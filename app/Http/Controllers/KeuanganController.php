@@ -12,6 +12,7 @@ use App\Services\LaporanService;
 use App\Services\TutupBukuService;
 use App\Support\RentangTanggal;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
@@ -23,21 +24,46 @@ class KeuanganController extends Controller
     ) {}
 
     /**
-     * Beranda keuangan: satu laman, tiga tab (Ringkasan, Laba Rugi, Buku
-     * Kas). Data hanya dihitung untuk tab yang aktif, logikanya tetap
-     * memanggil LaporanService seperti laporan mandiri sebelumnya.
+     * Ringkasan keuangan. Query lama ?tab=laba-rugi|buku-kas diarahkan ke
+     * route kanoniknya; ?tab=ringkasan diabaikan.
      */
     public function index(Request $request)
+    {
+        $tab = $request->query('tab');
+
+        if (in_array($tab, ['laba-rugi', 'buku-kas'], true)) {
+            return redirect()->route(
+                $tab === 'laba-rugi' ? 'keuangan.laba-rugi' : 'keuangan.buku-kas',
+                $request->except('tab')
+            );
+        }
+
+        return $this->halaman($request, 'ringkasan');
+    }
+
+    /**
+     * Laman Laba Rugi mandiri.
+     */
+    public function labaRugi(Request $request)
+    {
+        return $this->halaman($request, 'laba-rugi');
+    }
+
+    /**
+     * Laman Buku Kas mandiri.
+     */
+    public function bukuKas(Request $request)
+    {
+        return $this->halaman($request, 'buku-kas');
+    }
+
+    private function halaman(Request $request, string $tab)
     {
         $rentang = RentangTanggal::putuskan($request);
         $dari = $rentang['dari'];
         $sampai = $rentang['sampai'];
         $dariInput = $rentang['dariInput'];
         $sampaiInput = $rentang['sampaiInput'];
-
-        $tab = in_array($request->input('tab'), ['ringkasan', 'laba-rugi', 'buku-kas'], true)
-            ? $request->input('tab')
-            : 'ringkasan';
 
         $data = [];
 
@@ -59,11 +85,18 @@ class KeuanganController extends Controller
                 ->latest('tanggal')->limit(5)->get();
         }
 
+        $judulHalaman = match ($tab) {
+            'laba-rugi' => 'Laba Rugi',
+            'buku-kas' => 'Buku Kas',
+            default => 'Ringkasan',
+        };
+
         return view('keuangan.index', $data + [
             'bulan' => (int) $dari->month,
             'tahun' => (int) $dari->year,
             'periode' => $dari->format('Y-m'),
             'tab' => $tab,
+            'judulHalaman' => $judulHalaman,
             'daftarTahun' => $this->laporan->daftarTahun(),
             'dari' => $dari,
             'sampai' => $sampai,
@@ -73,47 +106,71 @@ class KeuanganController extends Controller
     }
 
     /**
-     * Rute lama /keuangan/laba-rugi: kini hanya redirect ke tab Laba Rugi
-     * di laman Keuangan. Nama rute dipertahankan agar tautan lama tidak mati.
-     */
-    public function labaRugi(Request $request)
-    {
-        return redirect()->route('keuangan.index', array_merge($request->query(), ['tab' => 'laba-rugi']));
-    }
-
-    /**
-     * Rute lama /keuangan/buku-kas: redirect ke tab Buku Kas.
-     */
-    public function bukuKas(Request $request)
-    {
-        return redirect()->route('keuangan.index', array_merge($request->query(), ['tab' => 'buku-kas']));
-    }
-
-    /**
-     * Log pengeluaran + kartu baca-saja "Pembelian Barang" pada rentang sama.
-     * Pembelian sengaja tidak ditulis ke pengeluarans supaya biaya tidak
-     * terhitung dua kali di Laba Rugi (HPP + biaya operasional). Tabel
-     * default menampilkan rentang bulan berjalan, sama seperti laman
-     * Keuangan (preset dan field Dari/Sampai di partial filter-rentang).
+     * Riwayat pengeluaran gabungan (Pengeluaran + Pembelian) pada rentang
+     * sama, diurutkan terbaru dan dibagi 20 entri per halaman. Pembelian
+     * sengaja tidak ditulis ke pengeluarans supaya biaya tidak terhitung dua
+     * kali di Laba Rugi (HPP + biaya operasional); nomor_transaksi Pengeluaran
+     * hanya diisi sistem. Default rentang bulan berjalan.
      */
     public function pengeluaran(Request $request)
     {
         $rentang = RentangTanggal::putuskan($request);
+        $dariInput = $rentang['dariInput'];
+        $sampaiInput = $rentang['sampaiInput'];
+
+        $baris = Pengeluaran::with('kategoriPengeluaran')
+            ->whereBetween('tanggal', [$dariInput, $sampaiInput])
+            ->get()
+            ->map(fn ($item) => [
+                'jenis' => 'pengeluaran',
+                'model' => $item,
+                'tanggal' => $item->tanggal,
+                'created_at' => $item->created_at,
+                'id' => $item->id,
+                'nomor' => $item->nomor_transaksi,
+                'kategori' => $item->kategori,
+                'adalah_prive' => $item->adalah_prive,
+                'keterangan' => $item->keterangan,
+                'jumlah' => (int) $item->jumlah,
+            ])
+            ->concat(
+                Pembelian::query()
+                    ->whereBetween('tanggal', [$dariInput, $sampaiInput])
+                    ->get()
+                    ->map(fn ($item) => [
+                        'jenis' => 'pembelian',
+                        'model' => $item,
+                        'tanggal' => $item->tanggal,
+                        'created_at' => $item->created_at,
+                        'id' => $item->id,
+                        'nomor' => $item->nomor_pembelian,
+                        'kategori' => 'Pembelian',
+                        'adalah_prive' => false,
+                        'keterangan' => trim(($item->supplier ?: '—') . ($item->keterangan ? ' — '.$item->keterangan : '')),
+                        'jumlah' => (int) $item->total,
+                    ])
+            )
+            ->sort(function ($a, $b) {
+                $waktu = fn ($nilai) => $nilai ? $nilai->getTimestamp() : 0;
+
+                return [$waktu($b['tanggal']), $waktu($b['created_at']), $b['id'], $b['jenis']]
+                    <=> [$waktu($a['tanggal']), $waktu($a['created_at']), $a['id'], $a['jenis']];
+            })
+            ->values();
+
+        $halaman = max(1, (int) $request->query('page', 1));
+        $riwayat = new LengthAwarePaginator(
+            $baris->forPage($halaman, 20)->values(),
+            $baris->count(),
+            20,
+            $halaman,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
 
         return view('keuangan.pengeluaran', [
-            'dariInput' => $rentang['dariInput'],
-            'sampaiInput' => $rentang['sampaiInput'],
-            'pengeluarans' => Pengeluaran::with('kategoriPengeluaran')
-                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
-                ->latest('tanggal')
-                ->latest('id')
-                ->paginate(25)
-                ->withQueryString(),
-            'pembelianRentang' => Pembelian::query()
-                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
-                ->latest('tanggal')
-                ->latest('id')
-                ->get(),
+            'dariInput' => $dariInput,
+            'sampaiInput' => $sampaiInput,
+            'riwayat' => $riwayat,
             'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
         ]);
     }

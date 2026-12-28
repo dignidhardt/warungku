@@ -74,19 +74,22 @@ class PatchV3Test extends TestCase
     {
         $admin = $this->admin();
 
-        // Sejak S4 sidebar master digabung jadi "Data Warung" dan tautan
-        // Riwayat Stok keluar; semua laman master menyala di menu itu.
+        // Sejak UI lanjutan: Data Warung menjadi parent <details> dengan 7
+        // sub-laman, dan Keuangan dipecah menjadi tiga laman kanonik.
         $harapan = [
-            'master.kategori' => 'Data Warung',
-            'master.kategori-pengeluaran' => 'Data Warung',
-            'master.kategori-pemasukan' => 'Data Warung',
-            'master.metode-bayar' => 'Data Warung',
-            'master.data-warung' => 'Data Warung',
+            'master.kategori' => 'Kategori Produk',
+            'master.kategori-pengeluaran' => 'Kategori Pengeluaran',
+            'master.kategori-pemasukan' => 'Kategori Pemasukan',
+            'master.metode-bayar' => 'Metode Bayar',
+            'master.supplier' => 'Pemasok',
             'stok.index' => 'Inventaris',
             'stok.riwayat' => 'Inventaris',
             'pembelian.index' => 'Inventaris',
             'keuangan.pemasukan' => 'Pemasukan',
             'keuangan.pengeluaran' => 'Pengeluaran',
+            'keuangan.index' => 'Ringkasan',
+            'keuangan.laba-rugi' => 'Laba Rugi',
+            'keuangan.buku-kas' => 'Buku Kas',
         ];
 
         foreach ($harapan as $rute => $label) {
@@ -130,7 +133,8 @@ class PatchV3Test extends TestCase
             ->assertOk()
             ->assertSee('Simpan Pengeluaran')
             ->assertDontSee('Catat Pembelian Barang')
-            ->assertSee('Pembelian Barang')
+            ->assertDontSee('Pembelian Barang')
+            ->assertSee('No. Transaksi')
             ->assertDontSee('action="'.route('pembelian.store').'"', false)
             ->assertSee(route('stok.pengeluaran.simpan'));
 

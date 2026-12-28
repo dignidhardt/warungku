@@ -89,16 +89,25 @@
         @if (auth()->user()->isAdmin())
             <div class="pemisah"></div>
             <div class="label">Keuangan</div>
-            <a href="{{ route('keuangan.index') }}" class="{{ request()->routeIs('keuangan.index') ? 'aktif' : '' }}">Keuangan</a>
+            <a href="{{ route('keuangan.index') }}" class="{{ request()->routeIs('keuangan.index') ? 'aktif' : '' }}">Ringkasan</a>
+            <a href="{{ route('keuangan.laba-rugi') }}" class="{{ request()->routeIs('keuangan.laba-rugi') ? 'aktif' : '' }}">Laba Rugi</a>
+            <a href="{{ route('keuangan.buku-kas') }}" class="{{ request()->routeIs('keuangan.buku-kas') ? 'aktif' : '' }}">Buku Kas</a>
             <a href="{{ route('keuangan.pemasukan') }}" class="{{ request()->routeIs('keuangan.pemasukan*') ? 'aktif' : '' }}">Pemasukan</a>
             <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
 
             <div class="pemisah"></div>
             <div class="label">Administrasi</div>
-            <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'aktif' : '' }}">Anggota</a>
             <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') || request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Inventaris</a>
-            <a href="{{ route('master.data-warung') }}" class="{{ request()->routeIs('master.*') && ! request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Data Warung</a>
-            <a href="{{ route('backup.index') }}" class="{{ request()->routeIs('backup.*') ? 'aktif' : '' }}">Backup</a>
+            <details class="menu-induk" @if (request()->routeIs('master.*')) open @endif>
+                <summary class="{{ request()->routeIs('master.*') ? 'aktif-induk' : '' }}">Data Warung</summary>
+                <a href="{{ route('master.kategori') }}" class="{{ request()->routeIs('master.kategori') ? 'aktif' : '' }}">Kategori Produk</a>
+                <a href="{{ route('master.kategori-pengeluaran') }}" class="{{ request()->routeIs('master.kategori-pengeluaran') ? 'aktif' : '' }}">Kategori Pengeluaran</a>
+                <a href="{{ route('master.kategori-pemasukan') }}" class="{{ request()->routeIs('master.kategori-pemasukan') ? 'aktif' : '' }}">Kategori Pemasukan</a>
+                <a href="{{ route('master.satuan-jual') }}" class="{{ request()->routeIs('master.satuan-jual') ? 'aktif' : '' }}">Satuan Jual</a>
+                <a href="{{ route('master.satuan-beli') }}" class="{{ request()->routeIs('master.satuan-beli') ? 'aktif' : '' }}">Satuan Beli</a>
+                <a href="{{ route('master.metode-bayar') }}" class="{{ request()->routeIs('master.metode-bayar') ? 'aktif' : '' }}">Metode Bayar</a>
+                <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
+            </details>
         @elseif (auth()->user()->isGudang())
             <div class="pemisah"></div>
             <div class="label">Gudang</div>
@@ -116,9 +125,10 @@
          saat menu dibuka; tirai bisa diklik untuk menutupnya. --}}
     <div class="tirai-sidebar" id="tirai-sidebar" hidden></div>
 
-    <main class="isi @yield('kelas-isi')">
+    <main class="isi @yield('kelas-isi', '')">
         @yield('konten')
     </main>
+    @include('partials.sidebar-kanan', ['sidebarKanan' => $sidebarKanan])
 </div>
 
 @include('partials.chatbot-gelembung')

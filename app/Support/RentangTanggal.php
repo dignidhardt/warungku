@@ -24,9 +24,13 @@ class RentangTanggal
      *
      * `dari` selalu startOfDay, `sampai` selalu endOfDay.
      *
+     * Awalan `$awalan` dipakai Beranda untuk memisahkan filter tiap baris
+     * metrik (mis. `omzet_` → `omzet_rentang`, `omzet_dari`, ...). Tanpa
+     * awalan, pembacaan query identik dengan pemakaian lama.
+     *
      * @return array{dari: Carbon, sampai: Carbon, dariInput: string, sampaiInput: string}
      */
-    public static function putuskan(Request $request): array
+    public static function putuskan(Request $request, string $awalan = ''): array
     {
         $hariIni = Carbon::today();
 
@@ -38,7 +42,7 @@ class RentangTanggal
             '7-hari' => [$hariIni->copy()->subDays(7), $hariIni->copy()],
         ];
 
-        $rentang = trim((string) $request->query('rentang', ''));
+        $rentang = trim((string) $request->query($awalan.'rentang', ''));
 
         if (isset($presetRentang[$rentang])) {
             [$dari, $sampai] = $presetRentang[$rentang];
@@ -47,8 +51,8 @@ class RentangTanggal
             return self::hasil($dari->copy()->startOfDay(), $sampai);
         }
 
-        $dariInput = trim((string) $request->query('dari', ''));
-        $sampaiInput = trim((string) $request->query('sampai', ''));
+        $dariInput = trim((string) $request->query($awalan.'dari', ''));
+        $sampaiInput = trim((string) $request->query($awalan.'sampai', ''));
 
         $dariValid = self::tanggalValid($dariInput);
         $sampaiValid = self::tanggalValid($sampaiInput);
@@ -64,7 +68,7 @@ class RentangTanggal
             return self::hasil($dari, $sampai->copy()->endOfDay());
         }
 
-        $tanggal = trim((string) $request->query('tanggal', ''));
+        $tanggal = trim((string) $request->query($awalan.'tanggal', ''));
 
         if (self::tanggalValid($tanggal)) {
             $dari = Carbon::createFromFormat('Y-m-d', $tanggal)->startOfDay();
@@ -72,7 +76,7 @@ class RentangTanggal
             return self::hasil($dari, $dari->copy()->endOfDay());
         }
 
-        $periode = trim((string) $request->query('periode', ''));
+        $periode = trim((string) $request->query($awalan.'periode', ''));
 
         if (preg_match('/^(\d{4})-(\d{2})$/', $periode, $cocokPeriode)
             && (int) $cocokPeriode[2] >= 1 && (int) $cocokPeriode[2] <= 12) {
@@ -81,9 +85,9 @@ class RentangTanggal
             return self::hasil($mulai, $mulai->copy()->endOfMonth()->endOfDay());
         }
 
-        if ($request->query('bulan') !== null || $request->query('tahun') !== null) {
-            $bulanMentah = $request->query('bulan');
-            $tahunMentah = $request->query('tahun');
+        if ($request->query($awalan.'bulan') !== null || $request->query($awalan.'tahun') !== null) {
+            $bulanMentah = $request->query($awalan.'bulan');
+            $tahunMentah = $request->query($awalan.'tahun');
 
             $bulanValid = $bulanMentah === null
                 || (is_numeric($bulanMentah) && (int) $bulanMentah >= 1 && (int) $bulanMentah <= 12);

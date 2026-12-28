@@ -174,19 +174,14 @@ class PatchFixTest extends TestCase
         }
     }
 
-    public function test_tombol_mulai_transaksi_hanya_untuk_admin_dan_kasir(): void
+    public function test_tombol_mulai_transaksi_sudah_tidak_ada_di_beranda(): void
     {
-        // Gudang tidak menjual, jadi tombol pintas ke Kasir tidak ditampilkan.
-        // Dicocokkan dengan href lengkap karena URL struk juga berawalan
-        // `/transaksi/{id}/struk` (substring `/transaksi` akan menyesatkan).
-        $htmlGudang = $this->actingAs($this->gudang())->get(route('home'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('Mulai Transaksi', $htmlGudang);
-        $this->assertStringNotContainsString('href="'.route('transaksi.index').'"', $htmlGudang);
-
-        foreach ([$this->admin(), $this->kasir()] as $pengguna) {
+        foreach ([$this->gudang(), $this->kasir(), $this->admin()] as $pengguna) {
             $html = $this->actingAs($pengguna)->get(route('home'))->assertOk()->getContent();
-            $this->assertStringContainsString('Mulai Transaksi', $html);
-            $this->assertStringContainsString('href="'.route('transaksi.index').'"', $html);
+            $this->assertStringNotContainsString('Mulai Transaksi', $html);
+            preg_match('/<main[^>]*>(.*?)<\/main>/s', $html, $main);
+            $this->assertNotEmpty($main, 'Konten utama tidak ditemukan.');
+            $this->assertStringNotContainsString('href="'.route('transaksi.index').'"', $main[1]);
         }
     }
 
@@ -212,13 +207,11 @@ class PatchFixTest extends TestCase
             'keuangan.laba-rugi',
             'keuangan.buku-kas',
             'keuangan.pemasukan',
-            'users.index',
             'master.kategori',
             'master.satuan-jual',
             'master.satuan-beli',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
-            'master.data-warung',
             'stok.create',
             'laporan.index',
         ] as $rute) {
@@ -226,6 +219,9 @@ class PatchFixTest extends TestCase
                 ->get(route($rute))
                 ->assertRedirect(route('home'), "Gudang tidak boleh membuka $rute");
         }
+
+        $this->actingAs($gudang)->get('/users')->assertNotFound();
+        $this->actingAs($gudang)->get('/master/data-warung')->assertNotFound();
     }
 
     public function test_gudang_tidak_bisa_mengelola_produk(): void
@@ -282,8 +278,9 @@ class PatchFixTest extends TestCase
 
     public function test_admin_bisa_mengubah_peran_anggota_menjadi_gudang(): void
     {
-        // Kelola anggota ter-scope panel warung aktif (tanpa warung panel: 403).
-        // Peran kini disimpan di pivot anggota_warung, bukan akun panel baru.
+        // Sejak UI lanjutan: kelola anggota ada di Konfigurasi Warung (guard
+        // pengguna), bukan /users. Minimal satu admin: di sini ada admin pelaku
+        // sehingga target kasir aman diubah ke gudang.
         $warung = \App\Models\Warung::create([
             'nama' => 'Warung Uji',
             'telepon' => '6281110000001',
@@ -291,7 +288,20 @@ class PatchFixTest extends TestCase
             'password' => 'rahasia123',
             'aktif' => true,
         ]);
-        $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
+
+        $admin = \App\Models\Pengguna::create([
+            'nama' => 'Admin Uji',
+            'telepon' => '6287770000011',
+            'email' => null,
+            'password' => 'rahasia12345',
+        ]);
+        \Illuminate\Support\Facades\DB::table('anggota_warung')->insert([
+            'pengguna_id' => $admin->getKey(),
+            'warung_id' => $warung->getKey(),
+            'peran' => \App\Models\AnggotaWarung::PERAN_ADMIN,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $pengguna = \App\Models\Pengguna::create([
             'nama' => 'Budi Gudang',
@@ -307,9 +317,12 @@ class PatchFixTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)->put(route('users.peran', $keanggotaan), [
-            'peran' => \App\Models\AnggotaWarung::PERAN_GUDANG,
-        ])->assertRedirect();
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $keanggotaan,
+                'peran' => \App\Models\AnggotaWarung::PERAN_GUDANG,
+            ])
+            ->assertRedirect(route('warungku.konfigurasi', $warung));
 
         $this->assertDatabaseHas('anggota_warung', [
             'id' => $keanggotaan,
@@ -326,7 +339,20 @@ class PatchFixTest extends TestCase
             'password' => 'rahasia123',
             'aktif' => true,
         ]);
-        $admin = User::factory()->admin()->create(['warung_id' => $warung->id]);
+
+        $admin = \App\Models\Pengguna::create([
+            'nama' => 'Admin Uji',
+            'telepon' => '6287770000012',
+            'email' => null,
+            'password' => 'rahasia12345',
+        ]);
+        \Illuminate\Support\Facades\DB::table('anggota_warung')->insert([
+            'pengguna_id' => $admin->getKey(),
+            'warung_id' => $warung->getKey(),
+            'peran' => \App\Models\AnggotaWarung::PERAN_ADMIN,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $pengguna = \App\Models\Pengguna::create([
             'nama' => 'Budi Gudang',
@@ -342,8 +368,13 @@ class PatchFixTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $html = $this->actingAs($admin)->get(route('users.index'))->assertOk()->getContent();
+        $html = $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk()
+            ->getContent();
 
+        $this->assertStringContainsString('value="admin"', $html);
+        $this->assertStringContainsString('value="kasir"', $html);
         $this->assertStringContainsString('value="gudang"', $html);
         $this->assertStringContainsString('Gudang', $html);
     }

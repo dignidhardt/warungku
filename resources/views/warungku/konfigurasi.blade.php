@@ -35,21 +35,22 @@
                                 <span class="kecil redup">UID: {{ $baris['uid'] }}</span>
                             </div>
 
-                            @if ($baris['peran'] !== \App\Models\AnggotaWarung::PERAN_ADMIN)
-                                <div class="aksi-anggota">
-                                    <form action="{{ route('warungku.konfigurasi.peran', $warung) }}"
-                                          method="POST" class="form-ganti-peran">
-                                        @csrf
-                                        <input type="hidden" name="keanggotaan" value="{{ $baris['id'] }}">
-                                        <select name="peran" aria-label="Peran {{ $baris['nama'] }}">
-                                            <option value="{{ \App\Models\AnggotaWarung::PERAN_KASIR }}"
-                                                @selected($baris['peran'] === \App\Models\AnggotaWarung::PERAN_KASIR)>Kasir</option>
-                                            <option value="{{ \App\Models\AnggotaWarung::PERAN_GUDANG }}"
-                                                @selected($baris['peran'] === \App\Models\AnggotaWarung::PERAN_GUDANG)>Gudang</option>
-                                        </select>
-                                        <button type="submit" class="tombol kecil">Ganti Peran</button>
-                                    </form>
+                            <div class="aksi-anggota">
+                                <form action="{{ route('warungku.konfigurasi.peran', $warung) }}"
+                                      method="POST" class="form-ganti-peran">
+                                    @csrf
+                                    <input type="hidden" name="keanggotaan" value="{{ $baris['id'] }}">
+                                    <select name="peran" aria-label="Peran {{ $baris['nama'] }}">
+                                        @foreach ($peranTersedia as $peran)
+                                            <option value="{{ $peran }}" @selected($baris['peran'] === $peran)>
+                                                {{ \App\Models\AnggotaWarung::label($peran) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="tombol kecil">Ganti Peran</button>
+                                </form>
 
+                                @if ((int) $baris['pengguna_id'] !== (int) $pengguna->getKey())
                                     <form action="{{ route('warungku.konfigurasi.hapus', $warung) }}"
                                           method="POST" class="form-hapus-anggota"
                                           data-konfirmasi="Hapus {{ $baris['nama'] }} dari warung {{ $warung->nama }}?"
@@ -70,8 +71,8 @@
                                             </svg>
                                         </button>
                                     </form>
-                                </div>
-                            @endif
+                                @endif
+                            </div>
                         </div>
                     @empty
                         <div class="kosong">Belum ada anggota.</div>
@@ -127,6 +128,13 @@
                 </div>
             </div>
         </div>
+        <div class="judul-bagian-backup">
+            <h4 class="sub-judul">Backup</h4>
+            <span class="tanda-info" tabindex="0" role="note"
+                  aria-label="Kelola arsip, kode pemulihan, dan Google Drive."
+                  data-info="Kelola arsip, kode pemulihan, dan Google Drive.">!</span>
+        </div>
+        @include('warungku._backup')
     </div>
 
     <script>

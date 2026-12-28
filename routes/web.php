@@ -16,7 +16,6 @@ use App\Http\Controllers\QrisController;
 use App\Http\Controllers\StokController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransaksiController;
-use App\Http\Controllers\UserController;
 use App\Http\Controllers\WarungkuController;
 use App\Http\Controllers\Warung\Auth\GoogleVerifikasiController;
 use App\Http\Controllers\Warung\Auth\WarungAuthController;
@@ -218,6 +217,30 @@ Route::middleware(EnsurePengguna::class)->group(function () {
     Route::post('/warungku/{warung}/konfigurasi/hapus', [WarungkuController::class, 'hapusAnggotaKonfigurasi'])
         ->name('warungku.konfigurasi.hapus');
 
+    // Backup warung (dulu laman /backup panel) — sekarang bagian laman Konfigurasi Warung.
+    Route::post('/warungku/{warung}/konfigurasi/backup/jalankan', [BackupController::class, 'jalankan'])
+        ->middleware('throttle:5,1')->name('warungku.konfigurasi.backup.jalankan');
+    Route::post('/warungku/{warung}/konfigurasi/backup/kode/ganti', [BackupController::class, 'gantiKode'])
+        ->middleware('throttle:5,1')->name('warungku.konfigurasi.backup.kode.ganti');
+    Route::post('/warungku/{warung}/konfigurasi/backup/drive/sync', [BackupController::class, 'sinkronDrive'])
+        ->middleware('throttle:5,1')->name('warungku.konfigurasi.backup.drive.sync');
+    Route::get('/warungku/{warung}/konfigurasi/backup/drive/hubungkan', [BackupController::class, 'hubungkanDrive'])
+        ->name('warungku.konfigurasi.backup.drive.hubungkan');
+    Route::post('/warungku/{warung}/konfigurasi/backup/drive/putuskan', [BackupController::class, 'putuskanDrive'])
+        ->name('warungku.konfigurasi.backup.drive.putuskan');
+    Route::post('/warungku/{warung}/konfigurasi/backup/restore/cari', [BackupController::class, 'cariArsip'])
+        ->middleware('throttle:5,1')->name('warungku.konfigurasi.backup.restore.cari');
+    Route::post('/warungku/{warung}/konfigurasi/backup/warung', [BackupController::class, 'buatWarung'])
+        ->middleware('throttle:5,1')->name('warungku.konfigurasi.backup.warung.buat');
+    Route::post('/warungku/{warung}/konfigurasi/backup/restore', [BackupController::class, 'restore'])
+        ->middleware('throttle:3,1')->name('warungku.konfigurasi.backup.restore');
+    Route::get('/warungku/{warung}/konfigurasi/backup/{arsip}/unduh', [BackupController::class, 'unduh'])
+        ->name('warungku.konfigurasi.backup.unduh');
+    Route::get('/warungku/{warung}/konfigurasi/backup/{arsip}/unduh-drive', [BackupController::class, 'unduhDrive'])
+        ->name('warungku.konfigurasi.backup.unduh-drive');
+    Route::delete('/warungku/{warung}/konfigurasi/backup/{arsip}', [BackupController::class, 'hapus'])
+        ->name('warungku.konfigurasi.backup.hapus');
+
     // Jawab undangan tertunda lewat tombol Surat di top-bar. Hanya baris pivot
     // PENDING milik pengguna login yang diproses (lihat controller).
     Route::post('/warungku/{warung}/undangan/terima', [WarungkuController::class, 'terimaUndangan'])
@@ -334,37 +357,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
     });
 
-    // ---------- Backup (khusus admin) ----------
-    // Arsip .zip terenkripsi per warung: tujuan "Backup lokal server
-    // Warungku" + Google Drive admin warung. Rute statis wajib SEBELUM
-    // rute berparameter `/backup/{arsip}/...`.
-    Route::middleware(IsAdmin::class)->group(function () {
-        Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
-        Route::post('/backup/jalankan', [BackupController::class, 'jalankan'])
-            ->middleware('throttle:5,1')
-            ->name('backup.jalankan');
-        Route::post('/backup/kode/ganti', [BackupController::class, 'gantiKode'])
-            ->middleware('throttle:5,1')
-            ->name('backup.kode.ganti');
-        Route::post('/backup/drive/sync', [BackupController::class, 'sinkronDrive'])
-            ->middleware('throttle:5,1')
-            ->name('backup.drive.sync');
-        Route::post('/backup/restore/cari', [BackupController::class, 'cariArsip'])
-            ->middleware('throttle:5,1')
-            ->name('backup.restore.cari');
-        Route::get('/backup/drive/hubungkan', [BackupController::class, 'hubungkanDrive'])->name('backup.drive.hubungkan');
-        Route::post('/backup/drive/putuskan', [BackupController::class, 'putuskanDrive'])->name('backup.drive.putuskan');
-        Route::post('/backup/warung', [BackupController::class, 'buatWarung'])
-            ->middleware('throttle:5,1')
-            ->name('backup.warung.buat');
-        Route::post('/backup/restore', [BackupController::class, 'restore'])
-            ->middleware('throttle:3,1')
-            ->name('backup.restore');
-        Route::get('/backup/{arsip}/unduh', [BackupController::class, 'unduh'])->name('backup.unduh');
-        Route::get('/backup/{arsip}/unduh-drive', [BackupController::class, 'unduhDrive'])->name('backup.unduh-drive');
-        Route::delete('/backup/{arsip}', [BackupController::class, 'hapus'])->name('backup.hapus');
-    });
-
     // ---------- Chatbot (semua peran) ----------
     Route::get('/chatbot/sesi', [ChatbotController::class, 'sesiIndex'])->name('chatbot.sesi.index');
     Route::get('/chatbot/sesi/{id}/pesan', [ChatbotController::class, 'sesiPesan'])->name('chatbot.sesi.pesan');
@@ -466,17 +458,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/stok/{stok}', [StokController::class, 'update'])->name('stok.update');
         Route::delete('/stok/{stok}', [StokController::class, 'destroy'])->name('stok.destroy');
 
-        // Kelola anggota & peran (dulu "Manajemen Karyawan").
-        // Daftar keanggotaan warung aktif + ubah peran. Pembuatan akun dengan
-        // kata sandi manual dihentikan; anggota baru masuk lewat undangan UID.
-        Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::put('/users/{keanggotaan}/peran', [UserController::class, 'ubahPeran'])
-            ->name('users.peran');
-
         // ---------- Master data: kategori, satuan, kategori keuangan ----------
-        // Laman gabungan Data Warung (satu tombol sidebar ke 7 laman master).
-        Route::get('/master/data-warung', [MasterDataController::class, 'dataWarung'])->name('master.data-warung');
-
+        // Tidak ada lagi halaman overview Data Warung; parent menu di sidebar
+        // kiri langsung menaut ke tujuh sub-laman di bawah ini.
         Route::get('/master/kategori', [MasterDataController::class, 'kategori'])->name('master.kategori');
         Route::post('/master/kategori', [MasterDataController::class, 'simpanKategori'])->name('master.kategori.simpan');
         Route::put('/master/kategori/{kategori}', [MasterDataController::class, 'ubahKategori'])->name('master.kategori.ubah');

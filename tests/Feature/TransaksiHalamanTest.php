@@ -233,8 +233,8 @@ class TransaksiHalamanTest extends TestCase
             'stok.create' => route('stok.create'),
             'laporan.index' => route('laporan.index'),
             'keuangan.index' => route('keuangan.index'),
-            'keuangan.index (laba-rugi)' => route('keuangan.index', ['tab' => 'laba-rugi']),
-            'keuangan.index (buku-kas)' => route('keuangan.index', ['tab' => 'buku-kas']),
+            'keuangan.laba-rugi' => route('keuangan.laba-rugi'),
+            'keuangan.buku-kas' => route('keuangan.buku-kas'),
             'keuangan.pengeluaran' => route('keuangan.pengeluaran'),
             'keuangan.pemasukan' => route('keuangan.pemasukan'),
             'master.kategori-pengeluaran' => route('master.kategori-pengeluaran'),
@@ -242,10 +242,8 @@ class TransaksiHalamanTest extends TestCase
             'master.kategori' => route('master.kategori'),
             'master.supplier' => route('master.supplier'),
             'master.metode-bayar' => route('master.metode-bayar'),
-            'master.data-warung' => route('master.data-warung'),
             'master.satuan-jual' => route('master.satuan-jual'),
             'master.satuan-beli' => route('master.satuan-beli'),
-            'users.index' => route('users.index'),
         ];
 
         foreach ($halaman as $nama => $url) {

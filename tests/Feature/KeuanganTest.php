@@ -601,31 +601,31 @@ class KeuanganTest extends TestCase
     {
         $admin = $this->admin();
 
-        foreach (['ringkasan', 'laba-rugi', 'buku-kas'] as $tab) {
-            $this->actingAs($admin)
-                ->get(route('keuangan.index', ['tab' => $tab]))
-                ->assertOk("Tab $tab gagal dirender.");
-        }
+        // Sejak UI lanjutan: Ringkasan di keuangan.index; Laba Rugi dan
+        // Buku Kas dirender langsung di route kanoniknya (200), bukan ?tab=.
+        $this->actingAs($admin)->get(route('keuangan.index'))->assertOk();
+        $this->actingAs($admin)->get(route('keuangan.laba-rugi'))->assertOk();
+        $this->actingAs($admin)->get(route('keuangan.buku-kas'))->assertOk();
     }
 
-    public function test_rute_lama_laba_rugi_redirect_dengan_query_dibawa(): void
+    public function test_query_tab_lama_laba_rugi_dialihkan_ke_route_kanonik(): void
     {
         $admin = $this->admin();
 
         $this->actingAs($admin)
-            ->get(route('keuangan.laba-rugi', ['bulan' => 3, 'tahun' => 2026]))
+            ->get(route('keuangan.index', ['bulan' => 3, 'tahun' => 2026, 'tab' => 'laba-rugi']))
             ->assertStatus(302)
-            ->assertRedirect(route('keuangan.index', ['bulan' => 3, 'tahun' => 2026, 'tab' => 'laba-rugi']));
+            ->assertRedirect(route('keuangan.laba-rugi', ['bulan' => 3, 'tahun' => 2026]));
     }
 
-    public function test_rute_lama_buku_kas_redirect_dengan_query_dibawa(): void
+    public function test_query_tab_lama_buku_kas_dialihkan_ke_route_kanonik(): void
     {
         $admin = $this->admin();
 
         $this->actingAs($admin)
-            ->get(route('keuangan.buku-kas', ['bulan' => 3, 'tahun' => 2026]))
+            ->get(route('keuangan.index', ['bulan' => 3, 'tahun' => 2026, 'tab' => 'buku-kas']))
             ->assertStatus(302)
-            ->assertRedirect(route('keuangan.index', ['bulan' => 3, 'tahun' => 2026, 'tab' => 'buku-kas']));
+            ->assertRedirect(route('keuangan.buku-kas', ['bulan' => 3, 'tahun' => 2026]));
     }
 
     /* ---------------- Buku kas ---------------- */
@@ -691,7 +691,7 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
             ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString())
-            ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 1);
+            ->assertViewHas('riwayat', fn ($daftar) => $daftar->total() === 1);
     }
 
     public function test_pengeluaran_filter_tanggal_harian(): void
@@ -726,7 +726,7 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertViewHas('dariInput', $tanggalFilter)
             ->assertViewHas('sampaiInput', $tanggalFilter)
-            ->assertViewHas('pengeluarans', fn ($daftar) => $daftar->total() === 1);
+            ->assertViewHas('riwayat', fn ($daftar) => $daftar->total() === 1);
     }
 
     public function test_pemasukan_default_menampilkan_semua_entri_dan_filter_tanggal(): void
@@ -815,7 +815,7 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertViewHas('dariInput', $tanggal)
             ->assertViewHas('sampaiInput', $tanggal)
-            ->assertSee('Riwayat Pemasukan — '.now()->translatedFormat('d M Y'));
+            ->assertDontSee('Riwayat Pemasukan —');
 
         // Tanggal tidak valid tidak boleh membuat error; jatuh ke default
         // rentang bulan berjalan.
@@ -912,20 +912,18 @@ class KeuanganTest extends TestCase
             'user_id' => $admin->id,
         ]);
 
-        // Tab laba rugi: hanya biaya dalam rentang yang terhitung.
+        // Laman laba rugi: hanya biaya dalam rentang yang terhitung.
         $this->actingAs($admin)
-            ->get(route('keuangan.index', [
-                'tab' => 'laba-rugi',
+            ->get(route('keuangan.laba-rugi', [
                 'dari' => '2026-12-01',
                 'sampai' => '2026-12-31',
             ]))
             ->assertOk()
             ->assertViewHas('data', fn ($data) => $data['biaya_operasional'] === 1000);
 
-        // Tab buku kas: hanya arus dalam rentang yang muncul.
+        // Laman buku kas: hanya arus dalam rentang yang muncul.
         $this->actingAs($admin)
-            ->get(route('keuangan.index', [
-                'tab' => 'buku-kas',
+            ->get(route('keuangan.buku-kas', [
                 'dari' => '2026-12-01',
                 'sampai' => '2026-12-31',
             ]))
@@ -1034,16 +1032,14 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertDontSee('name="periode"', false);
 
-        foreach (['ringkasan', 'laba-rugi', 'buku-kas'] as $tab) {
-            $response->assertSee(
-                route('keuangan.index', ['tab' => $tab, 'dari' => $dari, 'sampai' => $sampai])
-            );
-        }
-
+        // Buku Kas adalah laman kanonik tersendiri; tautan ringkasan membawa
+        // rentang tanggal. Menu sidebar menaut ke tiap laman kanonik.
         $response->assertSee('Lihat di Buku Kas')
             ->assertSee(
-                route('keuangan.index', ['tab' => 'buku-kas', 'dari' => $dari, 'sampai' => $sampai])
-            );
+                route('keuangan.buku-kas', ['dari' => $dari, 'sampai' => $sampai])
+            )
+            ->assertSee(route('keuangan.laba-rugi'))
+            ->assertSee(route('keuangan.buku-kas'));
     }
 
     public function test_periode_bulanan_lama_tetap_diterima_keuangan(): void
@@ -1052,6 +1048,10 @@ class KeuanganTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('keuangan.index', ['periode' => '2026-11', 'tab' => 'buku-kas']))
+            ->assertRedirect(route('keuangan.buku-kas', ['periode' => '2026-11']));
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.buku-kas', ['periode' => '2026-11']))
             ->assertOk()
             ->assertViewHas('dariInput', '2026-11-01')
             ->assertViewHas('sampaiInput', '2026-11-30');
@@ -1141,19 +1141,19 @@ class KeuanganTest extends TestCase
         $this->assertLessThan(strpos($html, '7 Hari'), strpos($html, 'Minggu ini'));
 
         $this->actingAs($this->admin())
-            ->get(route('keuangan.index', ['tab' => 'laba-rugi']))
+            ->get(route('keuangan.laba-rugi'))
             ->assertOk()
             ->assertSee('aria-label="Cetak"', false);
 
         $this->actingAs($this->admin())
-            ->get(route('keuangan.index', ['tab' => 'buku-kas']))
+            ->get(route('keuangan.buku-kas'))
             ->assertOk()
             ->assertSee('aria-label="Cetak"', false);
     }
 
     /* ---------------- Relasi Pembelian / Pengeluaran ---------------- */
 
-    public function test_laman_pengeluaran_menampilkan_kartu_pembelian_tanpa_menambah_pengeluaran(): void
+    public function test_riwayat_pengeluaran_memuat_baris_pembelian_tanpa_menambah_pengeluaran(): void
     {
         $admin = $this->admin();
         $produk = $this->produk();
@@ -1171,10 +1171,219 @@ class KeuanganTest extends TestCase
         $this->actingAs($admin)
             ->get(route('keuangan.pengeluaran'))
             ->assertOk()
-            ->assertSee('Pembelian Barang')
-            ->assertSee($pembelian->nomor_pembelian);
+            ->assertSee($pembelian->nomor_pembelian)
+            ->assertSee(route('pembelian.show', $pembelian))
+            ->assertSee('Pembelian')
+            ->assertSee('Detail')
+            ->assertDontSee('Pembelian Barang')
+            ->assertDontSee('Buka Riwayat Pembelian')
+            ->assertDontSee('Total pembelian');
 
         $this->assertSame($sebelum, Pengeluaran::count());
+    }
+
+    public function test_modal_pemasukan_dan_pengeluaran_tersembunyi_default_dan_punya_tombol_tambah(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertSee('id="modal-pengeluaran" hidden', false)
+            ->assertSee('aria-label="Tambah Pengeluaran"', false)
+            ->assertSee('class="judul-halaman"', false)
+            ->assertDontSee('class="baris-tambah"', false)
+            ->assertDontSee('Riwayat Pengeluaran —');
+
+        // Tombol ＋ satu baris dengan judul halaman, sejajar kanan.
+        $html = $this->actingAs($admin)->get(route('keuangan.pengeluaran'))->getContent();
+        $this->assertLessThan(
+            strpos($html, 'id="tombol-tambah-pengeluaran"'),
+            strpos($html, '<h2>Pengeluaran</h2>')
+        );
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan'))
+            ->assertOk()
+            ->assertSee('id="modal-pemasukan" hidden', false)
+            ->assertSee('aria-label="Tambah Pemasukan"', false)
+            ->assertSee('class="judul-halaman"', false)
+            ->assertDontSee('class="baris-tambah"', false)
+            ->assertDontSee('Riwayat Pemasukan —');
+
+        $htmlPemasukan = $this->actingAs($admin)->get(route('keuangan.pemasukan'))->getContent();
+        $this->assertLessThan(
+            strpos($htmlPemasukan, 'id="tombol-tambah-pemasukan"'),
+            strpos($htmlPemasukan, '<h2>Pemasukan</h2>')
+        );
+    }
+
+    public function test_validasi_gagal_membuka_kembali_popup_dengan_isian_lama(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->from(route('keuangan.pengeluaran'))
+            ->followingRedirects()
+            ->post(route('stok.pengeluaran.simpan'), [
+                'kategori_id' => 999999,
+                'tanggal' => now()->toDateString(),
+                'jumlah' => 0,
+                'keterangan' => 'listrik lama',
+            ])
+            ->assertOk()
+            ->assertSee('id="modal-pengeluaran">', false)
+            ->assertDontSee('id="modal-pengeluaran" hidden', false)
+            ->assertSee('value="listrik lama"', false);
+
+        $this->actingAs($admin)
+            ->from(route('keuangan.pemasukan'))
+            ->followingRedirects()
+            ->post(route('stok.pemasukan.simpan'), [
+                'kategori_id' => 999999,
+                'tanggal' => now()->toDateString(),
+                'jumlah' => 0,
+                'keterangan' => 'titipan lama',
+            ])
+            ->assertOk()
+            ->assertSee('id="modal-pemasukan">', false)
+            ->assertDontSee('id="modal-pemasukan" hidden', false)
+            ->assertSee('value="titipan lama"', false);
+    }
+
+    public function test_riwayat_pengeluaran_menggabungkan_pengeluaran_dan_pembelian_terurut_tanggal(): void
+    {
+        $admin = $this->admin();
+        $kategoriListrik = $this->buatKategoriPengeluaran('Listrik');
+        $kategoriSewa = $this->buatKategoriPengeluaran('Sewa');
+
+        Pengeluaran::create([
+            'kategori_id' => $kategoriListrik->id,
+            'kategori' => 'Listrik',
+            'tanggal' => now()->startOfMonth()->addDays(4)->toDateString(),
+            'jumlah' => 1000,
+            'user_id' => $admin->id,
+        ]);
+
+        Pembelian::create([
+            'nomor_pembelian' => 'PB-GABUNG-1',
+            'supplier' => 'Toko Gabung',
+            'tanggal' => now()->startOfMonth()->addDays(6)->toDateString(),
+            'total' => 5000,
+            'user_id' => $admin->id,
+        ]);
+
+        Pengeluaran::create([
+            'kategori_id' => $kategoriSewa->id,
+            'kategori' => 'Sewa',
+            'tanggal' => now()->startOfMonth()->addDays(1)->toDateString(),
+            'jumlah' => 2000,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertViewHas('riwayat', fn ($daftar) => $daftar->total() === 3)
+            ->assertSeeInOrder(['Toko Gabung', 'Listrik', 'Sewa'])
+            ->assertSee('PB-GABUNG-1')
+            ->assertSee('lencana abu">Pembelian', false);
+    }
+
+    public function test_riwayat_pengeluaran_dua_puluh_per_halaman_dengan_paginasi_bernomor(): void
+    {
+        $admin = $this->admin();
+        $kategori = $this->buatKategoriPengeluaran('Listrik');
+
+        for ($i = 0; $i <= 20; $i++) {
+            Pengeluaran::create([
+                'kategori_id' => $kategori->id,
+                'kategori' => 'Listrik',
+                'tanggal' => now()->startOfMonth()->addDays($i)->toDateString(),
+                'jumlah' => 1000 + $i,
+                'user_id' => $admin->id,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertViewHas('riwayat', fn ($daftar) => $daftar->perPage() === 20 && $daftar->count() === 20 && $daftar->total() === 21 && $daftar->lastPage() === 2)
+            ->assertSee('class="paginasi"', false)
+            ->assertSee('page=2', false);
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran', ['page' => 2]))
+            ->assertOk()
+            ->assertViewHas('riwayat', fn ($daftar) => $daftar->count() === 1 && $daftar->currentPage() === 2);
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran', [
+                'dari' => now()->startOfMonth()->toDateString(),
+                'sampai' => now()->startOfMonth()->addDays(5)->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertDontSee('class="paginasi"', false);
+    }
+
+    public function test_nomor_transaksi_hanya_diisi_sistem_dan_tampil_di_kolom(): void
+    {
+        $admin = $this->admin();
+        $kategoriPengeluaran = $this->buatKategoriPengeluaran('Listrik');
+        $kategoriPemasukan = $this->buatKategoriPemasukan('Titipan');
+
+        $this->actingAs($admin)
+            ->post(route('stok.pengeluaran.simpan'), [
+                'kategori_id' => $kategoriPengeluaran->id,
+                'tanggal' => now()->toDateString(),
+                'jumlah' => 1000,
+                'nomor_transaksi' => 'SYS-BOCOR',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->post(route('stok.pemasukan.simpan'), [
+                'kategori_id' => $kategoriPemasukan->id,
+                'tanggal' => now()->toDateString(),
+                'jumlah' => 1000,
+                'nomor_transaksi' => 'SYS-BOCOR',
+            ])
+            ->assertRedirect();
+
+        $pengeluaran = Pengeluaran::firstOrFail();
+        $pemasukan = Pemasukan::firstOrFail();
+
+        $this->assertSame(null, $pengeluaran->nomor_transaksi);
+        $this->assertSame(null, $pemasukan->nomor_transaksi);
+
+        $pengeluaran->forceFill(['nomor_transaksi' => 'SYS-001'])->save();
+        $pemasukan->forceFill(['nomor_transaksi' => 'SYS-002'])->save();
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertSee('No. Transaksi')
+            ->assertSee('SYS-001');
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.pemasukan'))
+            ->assertOk()
+            ->assertSee('No. Transaksi')
+            ->assertSee('SYS-002');
+    }
+
+    public function test_gudang_melihat_tombol_tambah_pengeluaran_dan_tidak_bisa_buka_pemasukan(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $this->actingAs($gudang)
+            ->get(route('keuangan.pengeluaran'))
+            ->assertOk()
+            ->assertSee('aria-label="Tambah Pengeluaran"', false);
+
+        $this->actingAs($gudang)
+            ->get(route('keuangan.pemasukan'))
+            ->assertRedirect(route('home'));
     }
 
     public function test_pembelian_tidak_menambah_biaya_operasional_laba_rugi(): void

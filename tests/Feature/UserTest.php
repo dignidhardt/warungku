@@ -11,14 +11,13 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Kelola anggota & peran warung (dulu "Manajemen Karyawan").
+ * Kelola anggota & peran warung.
  *
- * Halaman /users kini mendaftar keanggotaan warung aktif (join
- * `anggota_warung` + `penggunas`) dan mengubah peran lewat
- * PUT /users/{keanggotaan}/peran. Pembuatan akun dengan kata sandi manual
- * dihentikan; akun panel dibuat otomatis saat anggota memilih warung.
- *
- * Semua aksi ter-scope ke warung panel aktif: tanpa warung panel, 403.
+ * Sejak UI lanjutan: /users dan /users/{keanggotaan}/peran dihapus (404).
+ * Semua kemampuan kelola anggota (termasuk admin/kasir/gudang, penjagaan
+ * minimal satu admin, dan sinkronisasi users.role) pindah ke Konfigurasi
+ * Warung (landing) dan hanya bisa dibuka admin warung itu lewat guard
+ * `pengguna`.
  */
 class UserTest extends TestCase
 {
@@ -49,9 +48,12 @@ class UserTest extends TestCase
         ], $atribut));
     }
 
-    private function admin(Warung $warung, array $atribut = []): User
+    private function admin(Warung $warung): Pengguna
     {
-        return User::factory()->admin()->create(array_merge(['warung_id' => $warung->id], $atribut));
+        $admin = $this->buatPengguna(['nama' => 'Admin Uji']);
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        return $admin;
     }
 
     private function lekatkan(Pengguna $pengguna, Warung $warung, string $peran): int
@@ -76,8 +78,8 @@ class UserTest extends TestCase
         $this->lekatkan($adminPengguna, $warung, AnggotaWarung::PERAN_ADMIN);
         $this->lekatkan($kasirPengguna, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $this->actingAs($admin)
-            ->get(route('users.index'))
+        $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertOk()
             ->assertSee('Bu Siti')
             ->assertSee('Pak Budi')
@@ -93,9 +95,12 @@ class UserTest extends TestCase
         $anggota = $this->buatPengguna(['nama' => 'Pak Budi']);
         $keanggotaan = $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $this->actingAs($admin)
-            ->put(route('users.peran', $keanggotaan), ['peran' => AnggotaWarung::PERAN_GUDANG])
-            ->assertRedirect();
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $keanggotaan,
+                'peran' => AnggotaWarung::PERAN_GUDANG,
+            ])
+            ->assertRedirect(route('warungku.konfigurasi', $warung));
 
         $this->assertSame(
             AnggotaWarung::PERAN_GUDANG,
@@ -122,9 +127,12 @@ class UserTest extends TestCase
             'pengguna_id' => $anggota->getKey(),
         ]);
 
-        $this->actingAs($admin)
-            ->put(route('users.peran', $keanggotaan), ['peran' => AnggotaWarung::PERAN_GUDANG])
-            ->assertRedirect();
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $keanggotaan,
+                'peran' => AnggotaWarung::PERAN_GUDANG,
+            ])
+            ->assertRedirect(route('warungku.konfigurasi', $warung));
 
         $this->assertSame(User::ROLE_GUDANG, $panel->refresh()->role);
     }
@@ -137,8 +145,11 @@ class UserTest extends TestCase
         $anggota = $this->buatPengguna();
         $keanggotaan = $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
-        $this->actingAs($admin)
-            ->put(route('users.peran', $keanggotaan), ['peran' => 'pemilik'])
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $keanggotaan,
+                'peran' => 'pemilik',
+            ])
             ->assertSessionHasErrors('peran');
 
         $this->assertSame(
@@ -152,11 +163,16 @@ class UserTest extends TestCase
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
 
-        $adminPengguna = $this->buatPengguna(['nama' => 'Admin Tunggal']);
-        $keanggotaan = $this->lekatkan($adminPengguna, $warung, AnggotaWarung::PERAN_ADMIN);
+        $keanggotaan = (int) DB::table('anggota_warung')
+            ->where('pengguna_id', $admin->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->value('id');
 
-        $this->actingAs($admin)
-            ->put(route('users.peran', $keanggotaan), ['peran' => AnggotaWarung::PERAN_KASIR])
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $keanggotaan,
+                'peran' => AnggotaWarung::PERAN_KASIR,
+            ])
             ->assertSessionHas('error');
 
         $this->assertSame(
@@ -170,15 +186,15 @@ class UserTest extends TestCase
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
 
-        $adminSatu = $this->buatPengguna();
         $adminDua = $this->buatPengguna();
-
-        $this->lekatkan($adminSatu, $warung, AnggotaWarung::PERAN_ADMIN);
         $keanggotaanDua = $this->lekatkan($adminDua, $warung, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($admin)
-            ->put(route('users.peran', $keanggotaanDua), ['peran' => AnggotaWarung::PERAN_KASIR])
-            ->assertRedirect();
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $keanggotaanDua,
+                'peran' => AnggotaWarung::PERAN_KASIR,
+            ])
+            ->assertRedirect(route('warungku.konfigurasi', $warung));
 
         $this->assertSame(
             AnggotaWarung::PERAN_KASIR,
@@ -188,11 +204,16 @@ class UserTest extends TestCase
 
     public function test_kelola_anggota_tanpa_warung_ditolak_403(): void
     {
-        $tanpaWarung = User::factory()->admin()->create(['warung_id' => null]);
+        $warung = $this->buatWarung();
+        $tanpaKeanggotaan = $this->buatPengguna();
 
-        $this->actingAs($tanpaWarung)
-            ->get(route('users.index'))
+        $this->actingAs($tanpaKeanggotaan, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertForbidden();
+
+        $this->actingAs($tanpaKeanggotaan)
+            ->get('/users')
+            ->assertNotFound();
     }
 
     public function test_admin_warung_a_tidak_bisa_mengubah_keanggotaan_warung_b(): void
@@ -204,9 +225,21 @@ class UserTest extends TestCase
         $penggunaB = $this->buatPengguna();
         $keanggotaanB = $this->lekatkan($penggunaB, $warungB, AnggotaWarung::PERAN_KASIR);
 
-        $this->actingAs($adminA)
-            ->put(route('users.peran', $keanggotaanB), ['peran' => AnggotaWarung::PERAN_ADMIN])
-            ->assertNotFound();
+        // Menembak endpoint warung B dengan identitas admin A ditolak 403.
+        $this->actingAs($adminA, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warungB), [
+                'keanggotaan' => $keanggotaanB,
+                'peran' => AnggotaWarung::PERAN_ADMIN,
+            ])
+            ->assertForbidden();
+
+        // Menembak endpoint warung A dengan id keanggotaan warung B ditolak.
+        $this->actingAs($adminA, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warungA), [
+                'keanggotaan' => $keanggotaanB,
+                'peran' => AnggotaWarung::PERAN_ADMIN,
+            ])
+            ->assertSessionHas('error');
 
         $this->assertSame(
             AnggotaWarung::PERAN_KASIR,
@@ -217,11 +250,16 @@ class UserTest extends TestCase
     public function test_kasir_tidak_bisa_membuka_kelola_anggota(): void
     {
         $warung = $this->buatWarung();
-        $kasir = User::factory()->create(['warung_id' => $warung->id]);
+        $this->admin($warung);
+        $kasir = $this->buatPengguna(['nama' => 'Kasir Uji']);
+        $this->lekatkan($kasir, $warung, AnggotaWarung::PERAN_KASIR);
+
+        $this->actingAs($kasir, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertForbidden();
 
         $this->actingAs($kasir)
-            ->get(route('users.index'))
-            ->assertRedirect(route('home'))
-            ->assertSessionHas('error');
+            ->get('/users')
+            ->assertNotFound();
     }
 }

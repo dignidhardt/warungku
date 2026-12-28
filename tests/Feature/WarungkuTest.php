@@ -505,6 +505,25 @@ class WarungkuTest extends TestCase
 
     // ---------- 14. Konfigurasi 403 untuk non-admin ----------
 
+    public function test_konfigurasi_memuat_kontainer_backup_untuk_admin(): void
+    {
+        $admin = $this->buatPengguna(['nama' => 'Admin Backup']);
+        $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Backup Konfigurasi')]);
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        $respons = $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk();
+
+        $respons->assertSee('judul-bagian-backup');
+        $respons->assertSee('Kode pemulihan');
+        $respons->assertSee('Backup lokal server Warungku');
+        $respons->assertSee('Google Drive');
+        $respons->assertSee('Daftar Arsip');
+        $respons->assertSee('Pulihkan dari arsip');
+        $respons->assertSee(route('warungku.konfigurasi.backup.jalankan', $warung));
+    }
+
     public function test_konfigurasi_403_untuk_non_admin(): void
     {
         $admin = $this->buatPengguna();
@@ -568,7 +587,7 @@ class WarungkuTest extends TestCase
         $this->assertSame(User::ROLE_GUDANG, $this->panel($anggota, $warung)->role);
     }
 
-    public function test_ganti_peran_admin_tidak_boleh(): void
+    public function test_ganti_peran_admin_bisa_bila_ada_admin_lain(): void
     {
         $admin = $this->buatPengguna();
         $admin2 = $this->buatPengguna();
@@ -582,16 +601,44 @@ class WarungkuTest extends TestCase
             ->where('warung_id', $warung->getKey())
             ->first();
 
+        // Sejak UI lanjutan: peran admin boleh diturunkan selama masih ada
+        // minimal satu admin lain di warung.
         $respons = $this->actingAs($admin, 'pengguna')
             ->post(route('warungku.konfigurasi.peran', $warung), [
                 'keanggotaan' => $pivotAdmin2->id,
                 'peran' => AnggotaWarung::PERAN_KASIR,
             ]);
 
+        $respons->assertRedirect(route('warungku.konfigurasi', $warung));
+        $respons->assertSessionHas('success');
+        $this->assertSame(
+            AnggotaWarung::PERAN_KASIR,
+            DB::table('anggota_warung')->where('id', $pivotAdmin2->id)->value('peran')
+        );
+    }
+
+    public function test_admin_terakhir_tidak_bisa_diturunkan(): void
+    {
+        $admin = $this->buatPengguna();
+        $warung = $this->buatWarung();
+
+        $this->lekatkan($admin, $warung, AnggotaWarung::PERAN_ADMIN);
+
+        $pivot = DB::table('anggota_warung')
+            ->where('pengguna_id', $admin->getKey())
+            ->where('warung_id', $warung->getKey())
+            ->first();
+
+        $respons = $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.peran', $warung), [
+                'keanggotaan' => $pivot->id,
+                'peran' => AnggotaWarung::PERAN_GUDANG,
+            ]);
+
         $respons->assertSessionHas('error');
         $this->assertSame(
             AnggotaWarung::PERAN_ADMIN,
-            DB::table('anggota_warung')->where('id', $pivotAdmin2->id)->value('peran')
+            DB::table('anggota_warung')->where('id', $pivot->id)->value('peran')
         );
     }
 

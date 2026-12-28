@@ -10,24 +10,23 @@ use App\Models\Pengguna;
 use App\Models\Warung;
 use App\Services\BackupService;
 use App\Services\GoogleDriveBackup;
+use App\Services\KonfigurasiWarungService;
 use App\Services\PembuatWarung;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Laman Backup Warungku (admin warung saja; middleware IsAdmin di rute).
+ * Aksi Backup di laman Konfigurasi Warung (admin warung saja).
  *
- * Semua arsip yang ditangani wajib milik warung aktif
- * (`currentWarung()->id`), kecuali pencarian/pemulihan lintas warung yang
+ * Semua arsip yang ditangani wajib milik warung dari parameter rute
+ * (`$warung->getKey()`), kecuali pencarian/pemulihan lintas warung yang
  * terverifikasi lewat hash kode pemulihan. Kode disimpan terenkripsi dan
  * TIDAK pernah masuk flash/session/URL/old input — yang disimpan di session
  * hanya id baris kode (`backup_restore_kode_id`).
@@ -44,73 +43,26 @@ class BackupController extends Controller
     public function __construct(
         private BackupService $backup,
         private GoogleDriveBackup $drive,
+        private KonfigurasiWarungService $konfigurasi,
     ) {}
-
-    public function index()
-    {
-        $warung = currentWarung();
-        $warungId = (int) $warung->getKey();
-
-        $arsips = BackupArsip::withoutGlobalScope('warung')
-            ->where('warung_id', $warungId)
-            ->orderByDesc('dibuat_pada')
-            ->orderByDesc('id')
-            ->get();
-
-        $drive = BackupGoogleDrive::withoutGlobalScope('warung')
-            ->where('warung_id', $warungId)
-            ->first();
-
-        $totalUkuran = $arsips->where('tujuan', BackupArsip::TUJUAN_LOKAL)
-            ->where('status', BackupArsip::STATUS_SUKSES)
-            ->sum('ukuran_byte');
-
-        $kodeAktifBaris = BackupKode::aktifUntuk($warung);
-
-        $arsipBelumSync = 0;
-        foreach ($arsips->where('tujuan', BackupArsip::TUJUAN_LOKAL)->where('status', BackupArsip::STATUS_SUKSES) as $lokal) {
-            $sudahAda = BackupArsip::withoutGlobalScope('warung')
-                ->where('warung_id', $warungId)
-                ->where('tujuan', BackupArsip::TUJUAN_GOOGLE_DRIVE)
-                ->where('status', BackupArsip::STATUS_SUKSES)
-                ->where('nama_berkas', $lokal->nama_berkas)
-                ->exists();
-
-            if (! $sudahAda) {
-                $arsipBelumSync++;
-            }
-        }
-
-        return view('backup.index', [
-            'arsips' => $arsips,
-            'drive' => $drive,
-            'driveTerhubung' => $drive !== null && $drive->terhubung(),
-            'warungKosong' => $this->warungKosongUntukAdmin(),
-            'totalUkuranLokal' => (int) $totalUkuran,
-            'kuotaLokalByte' => (int) config('backup.kuota_lokal_byte', 2 * 1024 * 1024 * 1024),
-            'kodeAktif' => (string) $kodeAktifBaris->kode,
-            'kodeSebelumnya' => BackupKode::sebelumnyaUntuk($warung),
-            'arsipBelumSync' => $arsipBelumSync,
-            'arsipHasilCari' => null,
-            'kodeCariId' => null,
-        ]);
-    }
 
     /**
      * Tombol "Backup sekarang": lokal saja, tanpa unggah Drive.
      */
-    public function jalankan()
+    public function jalankan(Warung $warung)
     {
-        $hasil = $this->backup->jalankan(currentWarung(), BackupArsip::PEMICU_MANUAL);
+        $this->konfigurasi->pastikanAdmin($warung);
+
+        $hasil = $this->backup->jalankan($warung, BackupArsip::PEMICU_MANUAL);
 
         $lokal = $hasil['lokal'] ?? null;
 
         if ($lokal !== null && $lokal->status === BackupArsip::STATUS_SUKSES) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('success', BackupService::LABEL_LOKAL.': sukses ('.$this->formatUkuran((int) $lokal->ukuran_byte).')');
         }
 
-        return redirect()->route('backup.index')
+        return redirect()->route('warungku.konfigurasi', $warung)
             ->with('error', BackupService::LABEL_LOKAL.': gagal: '.($lokal->pesan_gagal ?? 'terjadi kesalahan'));
     }
 
@@ -118,11 +70,13 @@ class BackupController extends Controller
      * Tombol "Ganti kode": arsip berikutnya memakai kode baru, arsip lama
      * tetap memakai kode lama (tidak di-re-enkripsi).
      */
-    public function gantiKode()
+    public function gantiKode(Warung $warung)
     {
-        BackupKode::ganti(currentWarung());
+        $this->konfigurasi->pastikanAdmin($warung);
 
-        return redirect()->route('backup.index')
+        BackupKode::ganti($warung);
+
+        return redirect()->route('warungku.konfigurasi', $warung)
             ->with('success', 'Kode pemulihan baru dibuat. Arsip lama tetap memakai kode sebelumnya.');
     }
 
@@ -130,15 +84,17 @@ class BackupController extends Controller
      * Tombol "Sync ke Google Drive": unggah manual arsip lokal yang belum
      * tersinkron.
      */
-    public function sinkronDrive()
+    public function sinkronDrive(Warung $warung)
     {
+        $this->konfigurasi->pastikanAdmin($warung);
+
         try {
-            $hasil = $this->backup->sinkronDrive(currentWarung());
+            $hasil = $this->backup->sinkronDrive($warung);
         } catch (RuntimeException $e) {
-            return redirect()->route('backup.index')->with('error', $e->getMessage());
+            return redirect()->route('warungku.konfigurasi', $warung)->with('error', $e->getMessage());
         }
 
-        return redirect()->route('backup.index')
+        return redirect()->route('warungku.konfigurasi', $warung)
             ->with('success', $hasil['terunggah'].' arsip diunggah, '.$hasil['dilewati'].' dilewati.');
     }
 
@@ -146,8 +102,10 @@ class BackupController extends Controller
      * Cari arsip lintas warung dengan kode pemulihan. Hanya id baris kode
      * yang disimpan di session — kode mentah tidak pernah di-flash.
      */
-    public function cariArsip(Request $request)
+    public function cariArsip(Request $request, Warung $warung)
     {
+        $pengguna = $this->konfigurasi->pastikanAdmin($warung);
+
         $request->validate(['kode' => ['required', 'string']]);
 
         $kodeBaris = BackupKode::cariDenganKode((string) $request->input('kode'));
@@ -155,7 +113,7 @@ class BackupController extends Controller
         if ($kodeBaris === null) {
             session()->forget('backup_restore_kode_id');
 
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Kode pemulihan tidak ditemukan.');
         }
 
@@ -170,27 +128,29 @@ class BackupController extends Controller
         if ($arsips->isEmpty()) {
             session()->forget('backup_restore_kode_id');
 
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Kode pemulihan tidak ditemukan.');
         }
 
         $sessionId = (int) $kodeBaris->getKey();
         session(['backup_restore_kode_id' => $sessionId]);
 
-        $view = $this->index();
-
-        return $view->with([
-            'arsipHasilCari' => $arsips,
-            'kodeCariId' => $sessionId,
-        ]);
+        return redirect()->route('warungku.konfigurasi', $warung)
+            ->with('backup_hasil_cari_ids', $arsips->pluck('id')->all())
+            ->with('backup_hasil_cari_kode_id', $sessionId);
     }
 
     /**
      * Unduh arsip lokal sebagai berkas unduhan.
      */
-    public function unduh(BackupArsip $arsip)
+    public function unduh(Warung $warung, int $arsip)
     {
-        $this->pastikanMilikWarungAktif($arsip);
+        $this->konfigurasi->pastikanAdmin($warung);
+
+        $arsip = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->whereKey($arsip)
+            ->firstOrFail();
 
         if ($arsip->tujuan !== BackupArsip::TUJUAN_LOKAL || $arsip->status !== BackupArsip::STATUS_SUKSES) {
             abort(404);
@@ -208,9 +168,14 @@ class BackupController extends Controller
     /**
      * Unduh arsip Drive lewat proxy stream (token tidak pernah ke klien).
      */
-    public function unduhDrive(BackupArsip $arsip)
+    public function unduhDrive(Warung $warung, int $arsip)
     {
-        $this->pastikanMilikWarungAktif($arsip);
+        $this->konfigurasi->pastikanAdmin($warung);
+
+        $arsip = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->whereKey($arsip)
+            ->firstOrFail();
 
         if ($arsip->tujuan !== BackupArsip::TUJUAN_GOOGLE_DRIVE
             || $arsip->status !== BackupArsip::STATUS_SUKSES
@@ -219,17 +184,17 @@ class BackupController extends Controller
             abort(404);
         }
 
-        $koneksi = $this->drive->koneksiAktif((int) currentWarung()->getKey());
+        $koneksi = $this->drive->koneksiAktif((int) $warung->getKey());
 
         if ($koneksi === null) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Akun Drive perlu dihubungkan ulang');
         }
 
         try {
             $stream = $this->drive->unduhStream($koneksi, (string) $arsip->drive_file_id);
         } catch (Throwable) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Unduh dari Google Drive gagal.');
         }
 
@@ -248,10 +213,12 @@ class BackupController extends Controller
      * session bersama warung/user pemicu supaya callback tidak bisa ditanam
      * lintas sesi.
      */
-    public function hubungkanDrive()
+    public function hubungkanDrive(Warung $warung)
     {
+        $pengguna = $this->konfigurasi->pastikanAdmin($warung);
+
         if (blank(config('services.google_drive.client_id')) || blank(config('services.google_drive.client_secret'))) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Google Drive belum diaktifkan. Hubungi admin warung.');
         }
 
@@ -260,8 +227,8 @@ class BackupController extends Controller
         session([
             self::DRIVE_STATE_SESSION => [
                 'state' => $state,
-                'warung_id' => (int) currentWarung()->getKey(),
-                'user_id' => (int) Auth::id(),
+                'warung_id' => (int) $warung->getKey(),
+                'user_id' => (int) $pengguna->getKey(),
             ],
         ]);
 
@@ -287,18 +254,22 @@ class BackupController extends Controller
         $state = (string) $request->input('state', '');
         $stateSesi = is_array($tersimpan) ? (string) ($tersimpan['state'] ?? '') : '';
 
+        $warungTujuan = is_array($tersimpan) && isset($tersimpan['warung_id'])
+            ? Warung::query()->find((int) $tersimpan['warung_id'])
+            : null;
+
         if (! str_starts_with($state, self::DRIVE_STATE_PREFIX)
             || $stateSesi === ''
             || ! hash_equals($stateSesi, $state)
             || ! is_array($tersimpan)
             || ! isset($tersimpan['warung_id'], $tersimpan['user_id'])
         ) {
-            return redirect()->route('backup.index')
-                ->with('error', 'Sesi menghubungkan Google Drive tidak valid. Coba lagi dari laman Backup.');
+            return ($warungTujuan !== null ? redirect()->route('warungku.konfigurasi', $warungTujuan) : redirect()->route('warungku.index'))
+                ->with('error', 'Sesi menghubungkan Google Drive tidak valid. Coba lagi dari laman Konfigurasi Warung.');
         }
 
         if ($request->filled('error') || blank($request->input('code'))) {
-            return redirect()->route('backup.index')
+            return ($warungTujuan !== null ? redirect()->route('warungku.konfigurasi', $warungTujuan) : redirect()->route('warungku.index'))
                 ->with('error', 'Menghubungkan Google Drive dibatalkan atau gagal. Coba lagi.');
         }
 
@@ -308,19 +279,26 @@ class BackupController extends Controller
                 (int) $tersimpan['warung_id']
             );
         } catch (Throwable) {
-            return redirect()->route('backup.index')
+            return ($warungTujuan !== null ? redirect()->route('warungku.konfigurasi', $warungTujuan) : redirect()->route('warungku.index'))
                 ->with('error', 'Gagal menghubungkan Google Drive. Coba lagi.');
         }
 
-        return redirect()->route('backup.index')
+        if ($warungTujuan === null) {
+            return redirect()->route('warungku.index')
+                ->with('error', 'Warung tujuan tidak ditemukan.');
+        }
+
+        return redirect()->route('warungku.konfigurasi', $warungTujuan)
             ->with('success', 'Google Drive terhubung: '.$koneksi->email_drive);
     }
 
-    public function putuskanDrive()
+    public function putuskanDrive(Warung $warung)
     {
-        $this->drive->putuskan((int) currentWarung()->getKey());
+        $this->konfigurasi->pastikanAdmin($warung);
 
-        return redirect()->route('backup.index')
+        $this->drive->putuskan((int) $warung->getKey());
+
+        return redirect()->route('warungku.konfigurasi', $warung)
             ->with('success', 'Google Drive diputuskan. Berkas yang sudah terunggah tidak ikut terhapus.');
     }
 
@@ -328,8 +306,10 @@ class BackupController extends Controller
      * Pulihkan dari hasil pencarian kode (`arsip_id`, diverifikasi terhadap
      * session) ATAU unggahan `.zip` + kode ke warung kosong terpilih.
      */
-    public function restore(Request $request)
+    public function restore(Request $request, Warung $warung)
     {
+        $pengguna = $this->konfigurasi->pastikanAdmin($warung);
+
         $aturan = [
             'warung_id' => ['required', 'integer'],
             'arsip_id' => ['nullable', 'integer'],
@@ -337,14 +317,20 @@ class BackupController extends Controller
             'file' => ['nullable', 'file', 'mimes:zip', 'max:'.(int) ((int) config('backup.max_upload', 200 * 1024 * 1024) / 1024)],
         ];
 
-        $request->validate($aturan);
+        $validator = validator($request->all(), $aturan);
+
+        if ($validator->fails()) {
+            return redirect()->route('warungku.konfigurasi', $warung)
+                ->withErrors($validator)
+                ->withInput();
+        }
 
         $adaFile = $request->hasFile('file');
         $arsipId = $request->input('arsip_id');
         $kodeInput = trim((string) $request->input('kode', ''));
 
         if (! $adaFile && blank($arsipId) && $kodeInput === '') {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Pilih berkas .zip atau isi Kode pemulihan terlebih dahulu.');
         }
 
@@ -360,7 +346,7 @@ class BackupController extends Controller
                 if ($kodeBaris === null) {
                     session()->forget('backup_restore_kode_id');
 
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Kode pemulihan tidak ditemukan.');
                 }
 
@@ -375,7 +361,7 @@ class BackupController extends Controller
                 if ($arsip === null) {
                     session()->forget('backup_restore_kode_id');
 
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Kode pemulihan tidak ditemukan.');
                 }
 
@@ -394,7 +380,7 @@ class BackupController extends Controller
                 ) {
                     session()->forget('backup_restore_kode_id');
 
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Kode pemulihan tidak ditemukan.');
                 }
 
@@ -403,7 +389,7 @@ class BackupController extends Controller
                 if ($kodeBaris === null) {
                     session()->forget('backup_restore_kode_id');
 
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Kode pemulihan tidak ditemukan.');
                 }
 
@@ -416,14 +402,14 @@ class BackupController extends Controller
                 $kodeBaris = BackupKode::cariDenganKode($kodeInput);
 
                 if ($kodeBaris === null) {
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Kode pemulihan tidak ditemukan.');
                 }
             } else {
                 $kodeBaris = $this->backup->kodeUntukUnggahan($file->getRealPath(), $file->getClientOriginalName());
 
                 if ($kodeBaris === null) {
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Arsip .zip tidak dikenali. Gunakan Kode pemulihan.');
                 }
             }
@@ -431,18 +417,11 @@ class BackupController extends Controller
             $kodePakai = (string) $kodeBaris->kode;
         }
 
-        $target = $this->warungTargetRestore((int) $request->input('warung_id'));
+        $target = $this->warungTargetRestore((int) $request->input('warung_id'), $pengguna);
 
         if ($target === null) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Warung tujuan restore tidak ditemukan atau bukan warung kosong milik Anda.');
-        }
-
-        $admin = $this->penggunaLogin();
-
-        if ($admin === null) {
-            return redirect()->route('backup.index')
-                ->with('error', 'Sesi pengguna tidak ditemukan. Masuk kembali lalu coba lagi.');
         }
 
         try {
@@ -450,19 +429,19 @@ class BackupController extends Controller
                 $pathZip = $this->backup->pathLokal($arsip->nama_berkas);
 
                 if (! is_file($pathZip)) {
-                    return redirect()->route('backup.index')
+                    return redirect()->route('warungku.konfigurasi', $warung)
                         ->with('error', 'Arsip lokal tidak ditemukan.');
                 }
             } else {
                 $pathZip = $request->file('file')->getRealPath();
             }
 
-            $this->backup->pulihkan($pathZip, $target, $admin, $kodePakai);
+            $this->backup->pulihkan($pathZip, $target, $pengguna, $kodePakai);
         } catch (RuntimeException $e) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', $e->getMessage());
         } catch (Throwable) {
-            return redirect()->route('backup.index')
+            return redirect()->route('warungku.konfigurasi', $warung)
                 ->with('error', 'Restore gagal. Tidak ada data yang berubah.');
         }
 
@@ -470,26 +449,28 @@ class BackupController extends Controller
             session()->forget('backup_restore_kode_id');
         }
 
-        return redirect()->route('backup.index')
+        return redirect()->route('warungku.konfigurasi', $warung)
             ->with('success', 'Restore selesai ke warung '.$target->nama.'.');
     }
 
-    public function hapus(BackupArsip $arsip)
+    public function hapus(Warung $warung, int $arsip)
     {
-        $this->pastikanMilikWarungAktif($arsip);
+        $this->konfigurasi->pastikanAdmin($warung);
+
+        $arsip = BackupArsip::withoutGlobalScope('warung')
+            ->where('warung_id', $warung->getKey())
+            ->whereKey($arsip)
+            ->firstOrFail();
+
         $this->backup->hapusArsip($arsip);
 
-        return redirect()->route('backup.index')
+        return redirect()->route('warungku.konfigurasi', $warung)
             ->with('success', 'Arsip backup dihapus.');
     }
 
-    public function buatWarung(Request $request): JsonResponse
+    public function buatWarung(Request $request, Warung $warung): JsonResponse
     {
-        $pengguna = $this->penggunaLogin();
-
-        if ($pengguna === null) {
-            return response()->json(['message' => 'Sesi pengguna tidak ditemukan. Masuk kembali lalu coba lagi.'], 403);
-        }
+        $pengguna = $this->konfigurasi->pastikanAdmin($warung);
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
@@ -530,34 +511,11 @@ class BackupController extends Controller
     }
 
     /**
-     * Daftar warung kosong milik pengguna login yang jadi admin aktif —
-     * satu-satunya tujuan restore yang sah dari UI.
-     *
-     * @return list<Warung>
-     */
-    private function warungKosongUntukAdmin(): array
-    {
-        $pengguna = $this->penggunaLogin();
-
-        if ($pengguna === null) {
-            return [];
-        }
-
-        return $this->backup->warungKosongMilik($pengguna);
-    }
-
-    /**
      * Warung target restore: milik pengguna login sebagai admin aktif DAN
      * lolos cek kosong. Null bila tidak memenuhi salah satunya.
      */
-    private function warungTargetRestore(int $warungId): ?Warung
+    private function warungTargetRestore(int $warungId, Pengguna $pengguna): ?Warung
     {
-        $pengguna = $this->penggunaLogin();
-
-        if ($pengguna === null) {
-            return null;
-        }
-
         $adminAktif = DB::table('anggota_warung')
             ->where('pengguna_id', $pengguna->getKey())
             ->where('warung_id', $warungId)
@@ -574,27 +532,6 @@ class BackupController extends Controller
         }
 
         return Warung::query()->find($warungId);
-    }
-
-    /**
-     * Akun pengguna platform di balik akun panel yang sedang login.
-     */
-    private function penggunaLogin(): ?Pengguna
-    {
-        $user = Auth::user();
-
-        if ($user === null || blank($user->pengguna_id ?? null)) {
-            return null;
-        }
-
-        return Pengguna::query()->find((int) $user->pengguna_id);
-    }
-
-    private function pastikanMilikWarungAktif(BackupArsip $arsip): void
-    {
-        if ((int) $arsip->warung_id !== (int) currentWarung()->getKey()) {
-            abort(404);
-        }
     }
 
     private function formatUkuran(int $byte): string

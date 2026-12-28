@@ -5,7 +5,6 @@
 @section('konten')
     <div class="judul-halaman">
         <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('master.data-warung'), 'label' => 'Back'])
             <div>
                 <h2>{{ $judul }}</h2>
             </div>

@@ -968,6 +968,11 @@ class ChatbotTest extends TestCase
         $sesi = $this->buatSesi($s, 'Sesi aman');
         $sql = [];
         DB::listen(function ($q) use (&$sql) {
+            foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 25) as $frame) {
+                if (($frame['class'] ?? '') === \App\Providers\AppServiceProvider::class) {
+                    return; // Query sidebar kanan (layout), bukan kode chatbot.
+                }
+            }
             $sql[] = $q->sql;
         });
 

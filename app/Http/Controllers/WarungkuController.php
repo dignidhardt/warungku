@@ -7,11 +7,11 @@ use App\Models\Notifikasi;
 use App\Models\Pengguna;
 use App\Models\User;
 use App\Models\Warung;
+use App\Services\KonfigurasiWarungService;
 use App\Services\PembuatWarung;
 use App\Services\SesiWarung;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -360,65 +360,10 @@ class WarungkuController extends Controller
      */
     public function konfigurasi(Warung $warung)
     {
-        $pengguna = Auth::guard('pengguna')->user();
+        $layanan = app(KonfigurasiWarungService::class);
+        $pengguna = $layanan->pastikanAdmin($warung);
 
-        $pivotAdmin = DB::table('anggota_warung')
-            ->where('pengguna_id', $pengguna->getKey())
-            ->where('warung_id', $warung->getKey())
-            ->where('peran', AnggotaWarung::PERAN_ADMIN)
-            ->where('status', AnggotaWarung::STATUS_AKTIF)
-            ->first();
-
-        if ($pivotAdmin === null) {
-            abort(403, 'Hanya admin warung yang bisa membuka konfigurasi.');
-        }
-
-        // Anggota AKTIF warung ini beserta UID publiknya. Diurutkan agar
-        // baris admin (pengundang & admin lain) tampil lebih dulu.
-        $anggota = DB::table('anggota_warung as aw')
-            ->join('penggunas as p', 'p.id', '=', 'aw.pengguna_id')
-            ->where('aw.warung_id', $warung->getKey())
-            ->where('aw.status', AnggotaWarung::STATUS_AKTIF)
-            ->orderByRaw("CASE WHEN aw.peran = ? THEN 0 ELSE 1 END", [AnggotaWarung::PERAN_ADMIN])
-            ->orderBy('p.nama')
-            ->get([
-                'aw.id',
-                'aw.pengguna_id',
-                'aw.peran',
-                'p.nama',
-                'p.uid',
-            ])
-            ->map(fn ($baris) => [
-                'id' => (int) $baris->id,
-                'pengguna_id' => (int) $baris->pengguna_id,
-                'peran' => (string) $baris->peran,
-                'nama' => (string) $baris->nama,
-                'uid' => (string) $baris->uid,
-            ])
-            ->all();
-
-        // Log akses warung: login_logs terbaru dulu. `user_id` bisa null
-        // (login warung lama) atau sudah terhapus (nullOnDelete).
-        $logAkses = DB::table('login_logs as ll')
-            ->leftJoin('users as u', 'u.id', '=', 'll.user_id')
-            ->where('ll.warung_id', $warung->getKey())
-            ->orderByDesc('ll.logged_in_at')
-            ->orderByDesc('ll.id')
-            ->limit(50)
-            ->get(['ll.role', 'll.logged_in_at', 'u.name'])
-            ->map(fn ($baris) => [
-                'nama' => $baris->name !== null ? (string) $baris->name : AnggotaWarung::label((string) $baris->role),
-                'waktu' => $this->formatWaktu($baris->logged_in_at),
-            ])
-            ->all();
-
-        return view('warungku.konfigurasi', [
-            'aktif' => 'warungku',
-            'pengguna' => $pengguna,
-            'warung' => $warung,
-            'anggota' => $anggota,
-            'logAkses' => $logAkses,
-        ]);
+        return view('warungku.konfigurasi', $layanan->dataHalaman($warung, $pengguna));
     }
 
     /**
@@ -435,7 +380,7 @@ class WarungkuController extends Controller
 
         $data = $request->validate([
             'keanggotaan' => ['required', 'integer'],
-            'peran' => ['required', 'string', Rule::in([AnggotaWarung::PERAN_KASIR, AnggotaWarung::PERAN_GUDANG])],
+            'peran' => ['required', 'string', Rule::in(AnggotaWarung::SEMUA_PERAN)],
         ]);
 
         $baris = DB::table('anggota_warung')
@@ -444,19 +389,38 @@ class WarungkuController extends Controller
             ->where('status', AnggotaWarung::STATUS_AKTIF)
             ->first();
 
-        if ($baris === null || $baris->peran === AnggotaWarung::PERAN_ADMIN) {
-            return back()->with('error', 'Anggota itu tidak bisa diubah perannya.');
+        if ($baris === null) {
+            return back()->with('error', 'Anggota itu tidak ditemukan.');
+        }
+
+        $peranBaru = (string) $data['peran'];
+
+        // Minimal satu admin harus tersisa di warung.
+        if ($baris->peran === AnggotaWarung::PERAN_ADMIN && $peranBaru !== AnggotaWarung::PERAN_ADMIN) {
+            $jumlahAdmin = DB::table('anggota_warung')
+                ->where('warung_id', $warung->getKey())
+                ->where('peran', AnggotaWarung::PERAN_ADMIN)
+                ->where('status', AnggotaWarung::STATUS_AKTIF)
+                ->count();
+
+            if ($jumlahAdmin <= 1) {
+                return back()->with('error', 'Minimal harus ada satu admin di warung ini.');
+            }
         }
 
         DB::table('anggota_warung')
             ->where('id', $baris->id)
-            ->update(['peran' => $data['peran'], 'updated_at' => now()]);
+            ->update(['peran' => $peranBaru, 'updated_at' => now()]);
 
         // Sinkronkan akun panel bila sudah ada (tidak membuat baru).
-        User::withoutGlobalScope('warung')
-            ->where('pengguna_id', $baris->pengguna_id)
-            ->where('warung_id', $warung->getKey())
-            ->update(['role' => $data['peran']]);
+        try {
+            User::withoutGlobalScope('warung')
+                ->where('pengguna_id', $baris->pengguna_id)
+                ->where('warung_id', $warung->getKey())
+                ->update(['role' => $peranBaru]);
+        } catch (QueryException) {
+            // Sinkron role adalah efek samping; perubahan pivot tetap sah.
+        }
 
         return redirect()
             ->route('warungku.konfigurasi', $warung)
@@ -563,30 +527,6 @@ class WarungkuController extends Controller
         if (! $admin) {
             abort(403, 'Hanya admin warung yang bisa mengelola anggota.');
         }
-    }
-
-    /**
-     * Format waktu log: "Senin, 02/12/2026 14:05:09" (hari Indonesia).
-     */
-    private function formatWaktu(mixed $waktu): string
-    {
-        if ($waktu === null || $waktu === '') {
-            return '-';
-        }
-
-        $carbon = $waktu instanceof Carbon ? $waktu : Carbon::parse((string) $waktu);
-
-        $hari = [
-            'Sunday' => 'Minggu',
-            'Monday' => 'Senin',
-            'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu',
-            'Thursday' => 'Kamis',
-            'Friday' => 'Jumat',
-            'Saturday' => 'Sabtu',
-        ][$carbon->format('l')] ?? $carbon->format('l');
-
-        return $hari.', '.$carbon->format('d/m/Y H:i:s');
     }
 
     /**

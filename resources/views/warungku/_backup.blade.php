@@ -1,20 +1,6 @@
-@extends('layouts.app')
-
-@section('judul', 'Backup')
-@section('kelas-isi', 'isi-backup')
-
-@section('konten')
-    <div class="kontainer-patokan">
-        <div class="judul-halaman">
-            <div>
-                <div class="judul-baris">
-                    <h2>Backup</h2>
-                    <span class="tanda-info" tabindex="0" role="note" aria-label="Kelola arsip, kode pemulihan, dan Google Drive." data-info="Kelola arsip, kode pemulihan, dan Google Drive.">!</span>
-                </div>
-            </div>
-        </div>
-
-        @include('partials.pesan-global')
+@if ($errors->hasAny(['warung_id', 'arsip_id', 'kode', 'file']))
+    <div class="pesan galat">{{ $errors->first('warung_id') ?: $errors->first('arsip_id') ?: $errors->first('kode') ?: $errors->first('file') }}</div>
+@endif
 
         <div class="kartu kartu-backup">
             <div class="baris-judul">
@@ -33,7 +19,7 @@
                     <button type="button" class="tombol-ikon putih" id="salin-kode" aria-label="Salin" title="Salin" aria-live="polite">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     </button>
-                    <form action="{{ route('backup.kode.ganti') }}" method="POST"
+                    <form action="{{ route('warungku.konfigurasi.backup.kode.ganti', $warung) }}" method="POST"
                         data-konfirmasi="Ganti kode? Arsip berikutnya memakai kode baru; arsip lama tetap memakai kode lama."
                         onsubmit="return confirm(this.dataset.konfirmasi)">
                         @csrf
@@ -79,7 +65,7 @@
             <div class="baris-judul baris-tunggal">
                 <h3>Backup lokal server Warungku</h3>
                 <span class="tanda-info" tabindex="0" role="note" aria-label="Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota." data-info="Arsip tersimpan di server Warungku. Terpakai {{ ukuran_berkas($totalUkuranLokal) }} dari {{ ukuran_berkas($kuotaLokalByte) }} kuota.">!</span>
-                <form action="{{ route('backup.jalankan') }}" method="POST">
+                <form action="{{ route('warungku.konfigurasi.backup.jalankan', $warung) }}" method="POST">
                     @csrf
                     <button type="submit" class="tombol-ikon" aria-label="Backup sekarang" title="Backup sekarang">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -98,13 +84,13 @@
                 @endif
                 <div class="aksi-ikon">
                     @if ($driveTerhubung)
-                        <form action="{{ route('backup.drive.sync') }}" method="POST">
+                        <form action="{{ route('warungku.konfigurasi.backup.drive.sync', $warung) }}" method="POST">
                             @csrf
                             <button type="submit" class="tombol-ikon putih" aria-label="Sync ke Google Drive" title="Sync ke Google Drive">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 19h20L12 2Z"></path><path d="M2 19h8l4-7"></path><path d="M22 19h-8l-4-7"></path></svg>
                             </button>
                         </form>
-                        <form action="{{ route('backup.drive.putuskan') }}" method="POST">
+                        <form action="{{ route('warungku.konfigurasi.backup.drive.putuskan', $warung) }}" method="POST">
                             @csrf
                             <button type="submit" class="tombol-ikon" aria-label="Putuskan" title="Putuskan">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15 15 9"></path><path d="M11 6l1-1a5 5 0 0 1 7 7l-1 1"></path><path d="M13 18l-1 1a5 5 0 0 1-7-7l1-1"></path></svg>
@@ -121,7 +107,7 @@
             @else
                 <p><span class="lencana abu">Belum terhubung</span></p>
                 <p>
-                    <a href="{{ route('backup.drive.hubungkan') }}" class="tombol kecil">Hubungkan Google Drive</a>
+                    <a href="{{ route('warungku.konfigurasi.backup.drive.hubungkan', $warung) }}" class="tombol kecil">Hubungkan Google Drive</a>
                 </p>
             @endif
         </div>
@@ -166,16 +152,16 @@
                                 <td class="sel-aksi" data-label="Aksi">
                                     <span class="aksi-baris">
                                         @if ($arsip->tujuan !== 'google_drive' && $arsip->status === 'sukses')
-                                            <a href="{{ route('backup.unduh', $arsip) }}" class="tombol-ikon kecil" aria-label="Unduh" title="Unduh">
+                                            <a href="{{ route('warungku.konfigurasi.backup.unduh', [$warung, $arsip]) }}" class="tombol-ikon kecil" aria-label="Unduh" title="Unduh">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 21h14"></path></svg>
                                             </a>
                                         @endif
                                         @if ($arsip->tujuan === 'google_drive' && $arsip->status === 'sukses')
-                                            <a href="{{ route('backup.unduh-drive', $arsip) }}" class="tombol-ikon kecil" aria-label="Unduh Drive" title="Unduh Drive">
+                                            <a href="{{ route('warungku.konfigurasi.backup.unduh-drive', [$warung, $arsip]) }}" class="tombol-ikon kecil" aria-label="Unduh Drive" title="Unduh Drive">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 21h14"></path></svg>
                                             </a>
                                         @endif
-                                        <form action="{{ route('backup.hapus', $arsip) }}" method="POST" class="form-baris"
+                                        <form action="{{ route('warungku.konfigurasi.backup.hapus', [$warung, $arsip]) }}" method="POST" class="form-baris"
                                             data-konfirmasi="Hapus arsip ini? Tindakan tidak bisa dibatalkan."
                                             onsubmit="return confirm(this.dataset.konfirmasi)">
                                             @csrf
@@ -203,7 +189,7 @@
                 <span class="tanda-info" tabindex="0" role="note" aria-label="Restore hanya ke warung baru/kosong. Unggah berkas .zip dari Google Drive, atau cari arsip dengan kode pemulihan." data-info="Restore hanya ke warung baru/kosong. Unggah berkas .zip dari Google Drive, atau cari arsip dengan kode pemulihan.">!</span>
             </div>
 
-            <form action="{{ route('backup.restore') }}" method="POST" enctype="multipart/form-data" class="form-baris" id="form-restore-zip">
+            <form action="{{ route('warungku.konfigurasi.backup.restore', $warung) }}" method="POST" enctype="multipart/form-data" class="form-baris" id="form-restore-zip">
                 @csrf
                 <input type="file" id="file-restore" name="file" accept=".zip" class="berkas-sembunyi">
                 <div class="baris-judul baris-sub">
@@ -225,7 +211,7 @@
                         <input type="text" id="kode-cari" name="kode" class="kode-pemulihan"
                             placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
                         <button type="submit" class="tombol-ikon" aria-label="Cari arsip" title="Cari arsip"
-                            formaction="{{ route('backup.restore.cari') }}" formnovalidate>
+                            formaction="{{ route('warungku.konfigurasi.backup.restore.cari', $warung) }}" formnovalidate>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         </button>
                     </div>
@@ -276,7 +262,7 @@
                                 {{ optional($arsipDitemukan->dibuat_pada)->translatedFormat('d M Y') ?? '-' }} ·
                                 {{ optional($arsipDitemukan->dibuat_pada)->format('H:i') }} ·
                                 {{ ukuran_berkas($arsipDitemukan->ukuran_byte) }}</span>
-                            <form action="{{ route('backup.restore') }}" method="POST" class="form-baris" data-ikut-warung-form>
+                            <form action="{{ route('warungku.konfigurasi.backup.restore', $warung) }}" method="POST" class="form-baris" data-ikut-warung-form>
                                 @csrf
                                 <input type="hidden" name="arsip_id" value="{{ $arsipDitemukan->getKey() }}">
                                 <input type="hidden" name="warung_id" value="" data-ikut-warung>
@@ -289,8 +275,6 @@
                 </div>
             @endif
         </div>
-    </div>
-@endsection
 
 @push('skrip')
 <script>
@@ -441,7 +425,7 @@
 
                 warungBaruSimpan.disabled = true;
 
-                fetch('{{ route('backup.warung.buat') }}', {
+                fetch('{{ route('warungku.konfigurasi.backup.warung.buat', $warung) }}', {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',

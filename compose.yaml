@@ -44,6 +44,7 @@ services:
       # kode & composer install ke image hanya membuang waktu build.
       target: base
     container_name: warungku-dev-app
+    restart: unless-stopped
     working_dir: /var/www/html
     depends_on:
       mysql:

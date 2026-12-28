@@ -4,6 +4,10 @@ namespace App\Providers;
 
 use App\Models\AnggotaWarung;
 use App\Models\Notifikasi;
+use App\Models\Stok;
+use App\Models\Transaksi;
+use App\Services\LaporanService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -74,6 +78,78 @@ class AppServiceProvider extends ServiceProvider
                 'notifikasi' => $notifikasi,
                 'notifikasiBelum' => $notifikasiBelum,
             ]);
+        });
+
+        // Data sidebar kanan sesuai jenis laman:
+        // - realtime: Stok Menipis, Terlaris Bulan Ini, Transaksi Terakhir
+        // - kasir: dua tautan aksi (Tutup Buku, Riwayat Transaksi)
+        // - inventaris: ringkasan Stok Habis & Stok Menipis
+        // - kosong: rail tetap ada tanpa isi (Data Warung & Keuangan)
+        View::composer('layouts.app', function ($view) {
+            $namaRute = (string) (request()->route()?->getName() ?? '');
+
+            $mode = match (true) {
+                $namaRute === 'transaksi.index' => 'kasir',
+                $namaRute === 'stok.index' => 'inventaris',
+                str_starts_with($namaRute, 'keuangan.'),
+                str_starts_with($namaRute, 'master.') => 'kosong',
+                default => 'realtime',
+            };
+
+            $sidebar = ['mode' => $mode];
+
+            if ($mode === 'kasir' || $mode === 'kosong') {
+                $view->with(['sidebarKanan' => $sidebar]);
+
+                return;
+            }
+
+            if ($mode === 'inventaris') {
+                if (currentWarung() !== null) {
+                    $sidebar['stokHabis'] = Stok::where('stok', '<=', 0)->count();
+                    $sidebar['stokMenipis'] = Stok::where('stok', '>', 0)
+                        ->whereColumn('stok', '<=', 'stok_minimal')
+                        ->count();
+                } else {
+                    $sidebar['stokHabis'] = 0;
+                    $sidebar['stokMenipis'] = 0;
+                }
+
+                $view->with(['sidebarKanan' => $sidebar]);
+
+                return;
+            }
+
+            if (currentWarung() === null) {
+                $sidebar += [
+                    'stokMenipis' => collect(),
+                    'terlarisBulanIni' => collect(),
+                    'transaksiTerakhir' => collect(),
+                ];
+
+                $view->with(['sidebarKanan' => $sidebar]);
+
+                return;
+            }
+
+            $laporan = app(LaporanService::class);
+
+            $sidebar += [
+                'stokMenipis' => Stok::whereColumn('stok', '<=', 'stok_minimal')
+                    ->orderBy('stok')
+                    ->orderBy('nama_produk')
+                    ->get(),
+                'terlarisBulanIni' => $laporan->produkTerlaris(
+                    $laporan->transaksiRentang(
+                        now()->startOfMonth()->startOfDay(),
+                        Carbon::today()->endOfDay()
+                    ),
+                    5
+                ),
+                'transaksiTerakhir' => Transaksi::aktif()->orderByDesc('created_at')->orderByDesc('id')->limit(10)->get(),
+            ];
+
+            $view->with(['sidebarKanan' => $sidebar]);
         });
 
         // Paksa skema https HANYA kalau diminta eksplisit lewat env FORCE_HTTPS.

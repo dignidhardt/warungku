@@ -631,18 +631,28 @@ class BackupTest extends TestCase
         $skenario = $this->skenarioWarungSumber();
         $warung = $skenario['warung'];
         $kasir = $skenario['kasir'];
-        $akunKasir = $skenario['akunKasir'];
 
-        // IsAdmin mengembalikan redirect ke home + session error (bukan 403).
-        $respons = $this->actingAs($akunKasir, 'web')->get(route('backup.index'));
-        $respons->assertRedirect(route('home'));
-        $respons->assertSessionHas('error', 'Anda tidak memiliki akses ke halaman tersebut.');
+        // Konfigurasi & aksi backup: 403 untuk kasir (anggota non-admin).
+        $this->actingAs($kasir, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertForbidden();
 
-        $respons2 = $this->actingAs($akunKasir, 'web')->post(route('backup.jalankan'));
-        $respons2->assertRedirect(route('home'));
-        $respons2->assertSessionHas('error', 'Anda tidak memiliki akses ke halaman tersebut.');
+        $this->actingAs($kasir, 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.jalankan', $warung))
+            ->assertForbidden();
 
-        // Lintas-warung: arsip warung lain -> 404.
+        // Bukan anggota juga 403.
+        $bukanAnggota = $this->buatPengguna(['nama' => 'Bukan Anggota']);
+        $this->actingAs($bukanAnggota, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertForbidden();
+
+        // Admin warung ini boleh membuka Konfigurasi.
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk();
+
+        // Lintas-warung: admin warung lain mengunduh arsip warung ini -> 404.
         $hasil = $this->service()->jalankan($warung, 'manual');
         $lokal = $hasil['lokal'];
         $this->assertSame(BackupArsip::STATUS_SUKSES, $lokal->status);
@@ -650,36 +660,33 @@ class BackupTest extends TestCase
         $orangLain = $this->buatPengguna(['nama' => 'Admin Lain']);
         $warungLain = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Lain')]);
         $this->lekatkan($orangLain, $warungLain, AnggotaWarung::PERAN_ADMIN);
-        $akunLain = $this->buatAkunPanel($orangLain, $warungLain, 'admin');
 
-        $this->actingAs($akunLain, 'web')
-            ->get(route('backup.unduh', $lokal))
+        $this->actingAs($orangLain, 'pengguna')
+            ->get(route('warungku.konfigurasi.backup.unduh', [$warungLain, $lokal]))
             ->assertNotFound();
+    }
 
-        $this->actingAs($akunLain, 'web')
-            ->delete(route('backup.hapus', $lokal))
-            ->assertNotFound();
+    public function test_rute_backup_lama_mati_404(): void
+    {
+        $this->get('/backup')->assertNotFound();
+        $this->post('/backup/jalankan')->assertNotFound();
     }
 
     // ---------- 8. Tidak ada string Maine-S01; label persis ----------
 
     public function test_tidak_ada_string_maine_s01(): void
     {
-        $view = file_get_contents(resource_path('views/backup/index.blade.php'));
+        $berkas = [
+            resource_path('views/warungku/konfigurasi.blade.php'),
+            resource_path('views/warungku/_backup.blade.php'),
+        ];
 
-        $this->assertFalse(str_contains($view, 'Maine-S01'));
-        $this->assertStringContainsString('Backup lokal server Warungku', $view);
-
-        $semuaView = File::allFiles(resource_path('views/backup'));
-        $this->assertNotEmpty($semuaView);
-
-        foreach ($semuaView as $berkas) {
-            $isi = file_get_contents($berkas->getPathname());
-            $this->assertFalse(
-                str_contains($isi, 'Maine-S01'),
-                'String terlarang ditemukan di '.$berkas->getPathname()
-            );
+        foreach ($berkas as $path) {
+            $isi = file_get_contents($path);
+            $this->assertFalse(str_contains($isi, 'Maine-S01'), 'String terlarang ditemukan di '.$path);
         }
+
+        $this->assertStringContainsString('Backup lokal server Warungku', file_get_contents($berkas[1]));
     }
 
     // ---------- 9. Unduh arsip lokal ----------
@@ -693,7 +700,7 @@ class BackupTest extends TestCase
         $lokal = $hasil['lokal'];
         $this->assertSame(BackupArsip::STATUS_SUKSES, $lokal->status);
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.unduh', $lokal));
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')->get(route('warungku.konfigurasi.backup.unduh', [$warung, $lokal]));
         $respons->assertOk();
         $this->assertStringContainsString($lokal->nama_berkas, (string) $respons->headers->get('content-disposition'));
         $this->assertNotEmpty($respons->streamedContent());
@@ -702,10 +709,9 @@ class BackupTest extends TestCase
         $orangLain = $this->buatPengguna(['nama' => 'Admin Lain Unduh']);
         $warungLain = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Lain Unduh')]);
         $this->lekatkan($orangLain, $warungLain, AnggotaWarung::PERAN_ADMIN);
-        $akunLain = $this->buatAkunPanel($orangLain, $warungLain, 'admin');
 
-        $this->actingAs($akunLain, 'web')
-            ->get(route('backup.unduh', $lokal))
+        $this->actingAs($orangLain, 'pengguna')
+            ->get(route('warungku.konfigurasi.backup.unduh', [$warungLain, $lokal]))
             ->assertNotFound();
     }
 
@@ -797,7 +803,7 @@ class BackupTest extends TestCase
 
         $this->assertDatabaseCount('backup_kodes', 0);
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')->get(route('warungku.konfigurasi', $warung));
         $respons->assertOk();
 
         $baris = BackupKode::withoutGlobalScope('warung')->where('warung_id', $warung->getKey())->first();
@@ -823,9 +829,9 @@ class BackupTest extends TestCase
         $barisA = BackupKode::aktifUntuk($warung);
         $this->assertSame($barisA->getKey(), $arsipLama->kode_id);
 
-        $this->actingAs($skenario['akunAdmin'], 'web')
-            ->post(route('backup.kode.ganti'))
-            ->assertRedirect(route('backup.index'));
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.kode.ganti', $warung))
+            ->assertRedirect(route('warungku.konfigurasi', $warung));
 
         $kodeB = $this->kodeAktif($warung);
         $this->assertNotSame($kodeA, $kodeB, 'Kode baru harus berbeda dari kode lama.');
@@ -843,7 +849,7 @@ class BackupTest extends TestCase
         $this->service()->pulihkan($this->pathArsipLokal($arsipLama), $target, $admin, $kodeA);
         $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')->get(route('warungku.konfigurasi', $warung));
         $respons->assertOk();
         $respons->assertSee(BackupKode::format($kodeA));
     }
@@ -851,6 +857,7 @@ class BackupTest extends TestCase
     public function test_restore_lintas_warung_dengan_kode_pemulihan(): void
     {
         $sumber = $this->skenarioWarungSumber();
+        $warung = $sumber['warung'];
         $warungSumber = $sumber['warung'];
         $hasil = $this->service()->jalankan($warungSumber, 'manual');
         $arsip = $hasil['lokal'];
@@ -861,10 +868,14 @@ class BackupTest extends TestCase
         $admin2 = $this->buatPengguna(['nama' => 'Admin Warung Dua']);
         $warung2 = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Dua')]);
         $this->lekatkan($admin2, $warung2, AnggotaWarung::PERAN_ADMIN);
-        $akun2 = $this->buatAkunPanel($admin2, $warung2, 'admin');
 
-        $this->actingAs($akun2, 'web')
-            ->post(route('backup.restore.cari'), ['kode' => BackupKode::format($kode)])
+        $this->actingAs($admin2, 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.restore.cari', $warung2), ['kode' => BackupKode::format($kode)])
+            ->assertRedirect(route('warungku.konfigurasi', $warung2))
+            ->assertSessionHas('backup_hasil_cari_ids', [$arsip->getKey()]);
+
+        $this->actingAs($admin2, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung2))
             ->assertOk()
             ->assertSee($arsip->nama_berkas);
 
@@ -876,10 +887,10 @@ class BackupTest extends TestCase
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+        $this->actingAs($admin2, 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $target), [
             'arsip_id' => $arsip->getKey(),
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'));
+        ])->assertRedirect(route('warungku.konfigurasi', $target));
 
         $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
         $this->assertNull(session('backup_restore_kode_id'), 'Session kode harus dihapus setelah restore sukses.');
@@ -888,12 +899,13 @@ class BackupTest extends TestCase
     public function test_kode_tidak_dikenal_pesan_seragam(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $namaSumber = $skenario['warung']->nama;
         $arsip = $this->service()->jalankan($skenario['warung'], 'manual')['lokal'];
 
-        $this->actingAs($skenario['akunAdmin'], 'web')
-            ->post(route('backup.restore.cari'), ['kode' => str_repeat('Z', 52)])
-            ->assertRedirect(route('backup.index'))
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.restore.cari', $warung), ['kode' => str_repeat('Z', 52)])
+            ->assertRedirect(route('warungku.konfigurasi', $warung))
             ->assertSessionHas('error', 'Kode pemulihan tidak ditemukan.');
 
         $this->assertNull(session('backup_restore_kode_id'));
@@ -919,9 +931,9 @@ class BackupTest extends TestCase
             ->get();
         $this->assertCount(2, $lokal);
 
-        $this->actingAs($skenario['akunAdmin'], 'web')
-            ->post(route('backup.drive.sync'))
-            ->assertRedirect(route('backup.index'))
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.drive.sync', $warung))
+            ->assertRedirect(route('warungku.konfigurasi', $warung))
             ->assertSessionHas('success', '2 arsip diunggah, 0 dilewati.');
 
         $drive = BackupArsip::withoutGlobalScope('warung')
@@ -939,9 +951,9 @@ class BackupTest extends TestCase
             $this->assertSame($arsipLokal->kode_id, $pasangan->kode_id);
         }
 
-        $this->actingAs($skenario['akunAdmin'], 'web')
-            ->post(route('backup.drive.sync'))
-            ->assertRedirect(route('backup.index'))
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.drive.sync', $warung))
+            ->assertRedirect(route('warungku.konfigurasi', $warung))
             ->assertSessionHas('success', '0 arsip diunggah, 2 dilewati.');
 
         $this->assertSame(2, BackupArsip::withoutGlobalScope('warung')
@@ -1078,9 +1090,10 @@ class BackupTest extends TestCase
     public function test_halaman_menampilkan_kode_tombol_sync_dan_input_kode(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $this->hubungkanDriveUji($skenario['warung']);
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')->get(route('warungku.konfigurasi', $warung));
         $respons->assertOk();
         $respons->assertSee('Kode pemulihan');
         $respons->assertSee('Backup sekarang');
@@ -1111,6 +1124,7 @@ class BackupTest extends TestCase
     public function test_halaman_backup_tata_letak_enam_kolom_dan_kelas_baru(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $warungId = (int) $skenario['warung']->getKey();
 
         BackupArsip::withoutGlobalScope('warung')->create([
@@ -1128,9 +1142,9 @@ class BackupTest extends TestCase
             'dibuat_pada' => Carbon::parse('2026-12-25 10:59:00'),
         ]);
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')->get(route('warungku.konfigurasi', $warung));
         $respons->assertOk();
-        $respons->assertSee('isi-backup');
+        $respons->assertSee('judul-bagian-backup');
         $respons->assertSee('kartu-backup');
         $respons->assertSee('tabel-arsip');
         $respons->assertSee('aksi-baris');
@@ -1162,6 +1176,7 @@ class BackupTest extends TestCase
     public function test_unggah_zip_tanpa_kode_dipulihkan_lewat_sha256(): void
     {
         $sumber = $this->skenarioWarungSumber();
+        $warung = $sumber['warung'];
         $warungSumber = $sumber['warung'];
         $arsip = $this->service()->jalankan($warungSumber, BackupArsip::PEMICU_MANUAL)['lokal'];
         $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
@@ -1171,14 +1186,13 @@ class BackupTest extends TestCase
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target SHA')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
-        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
 
         $berkas = new UploadedFile($pathArsip, basename($pathArsip), 'application/zip', null, true);
 
-        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+        $this->actingAs($admin2, 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $target), [
             'file' => $berkas,
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))->assertSessionHas('success');
+        ])->assertRedirect(route('warungku.konfigurasi', $target))->assertSessionHas('success');
 
         $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
     }
@@ -1186,13 +1200,13 @@ class BackupTest extends TestCase
     public function test_unggah_zip_asing_ditolak(): void
     {
         $sumber = $this->skenarioWarungSumber();
+        $warung = $sumber['warung'];
         $this->service()->jalankan($sumber['warung'], BackupArsip::PEMICU_MANUAL);
 
         $admin2 = $this->buatPengguna(['nama' => 'Admin Target Asing']);
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Asing')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
-        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
 
         $pathAsing = $this->dirUji.'/arsip-asing.zip';
         $zip = new ZipArchive();
@@ -1202,10 +1216,10 @@ class BackupTest extends TestCase
 
         $berkas = new UploadedFile($pathAsing, basename($pathAsing), 'application/zip', null, true);
 
-        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+        $this->actingAs($admin2, 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $target), [
             'file' => $berkas,
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))
+        ])->assertRedirect(route('warungku.konfigurasi', $target))
             ->assertSessionHas('error', 'Arsip .zip tidak dikenali. Gunakan Kode pemulihan.');
 
         $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
@@ -1214,6 +1228,7 @@ class BackupTest extends TestCase
     public function test_unggah_zip_cadangan_nama_berkas(): void
     {
         $sumber = $this->skenarioWarungSumber();
+        $warung = $sumber['warung'];
         $arsip = $this->service()->jalankan($sumber['warung'], BackupArsip::PEMICU_MANUAL)['lokal'];
         $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
 
@@ -1221,7 +1236,6 @@ class BackupTest extends TestCase
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Nama')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
-        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
 
         $pathLain = $this->dirUji.'/'.basename($arsip->nama_berkas);
         $crypto = (new ArchiveCrypto(str_repeat('B', 52)))->buat($pathLain);
@@ -1231,10 +1245,10 @@ class BackupTest extends TestCase
 
         $berkas = new UploadedFile($pathLain, basename($arsip->nama_berkas), 'application/zip', null, true);
 
-        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+        $this->actingAs($admin2, 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $target), [
             'file' => $berkas,
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))
+        ])->assertRedirect(route('warungku.konfigurasi', $target))
             ->assertSessionHas('error', 'Sandi arsip tidak cocok');
 
         $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
@@ -1243,6 +1257,7 @@ class BackupTest extends TestCase
     public function test_kode_input_tetap_diterima_untuk_unggahan(): void
     {
         $sumber = $this->skenarioWarungSumber();
+        $warung = $sumber['warung'];
         $arsip = $this->service()->jalankan($sumber['warung'], BackupArsip::PEMICU_MANUAL)['lokal'];
         $this->assertSame(BackupArsip::STATUS_SUKSES, $arsip->status);
         $pathArsip = $this->pathArsipLokal($arsip);
@@ -1251,15 +1266,14 @@ class BackupTest extends TestCase
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Kode')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($admin2, $target, AnggotaWarung::PERAN_ADMIN);
-        $akun2 = $this->buatAkunPanel($admin2, $target, 'admin');
 
         $berkas = new UploadedFile($pathArsip, basename($pathArsip), 'application/zip', null, true);
 
-        $this->actingAs($akun2, 'web')->post(route('backup.restore'), [
+        $this->actingAs($admin2, 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $target), [
             'file' => $berkas,
             'kode' => $this->kodeAktif($sumber['warung']),
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))->assertSessionHas('success');
+        ])->assertRedirect(route('warungku.konfigurasi', $target))->assertSessionHas('success');
 
         $this->assertSame(1, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
     }
@@ -1267,11 +1281,12 @@ class BackupTest extends TestCase
     public function test_buat_warung_baru_dari_halaman_backup(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $admin = $skenario['admin'];
         $namaBaru = $this->namaWarungUnik('Warung Baru Panel');
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')
-            ->postJson(route('backup.warung.buat'), [
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')
+            ->postJson(route('warungku.konfigurasi.backup.warung.buat', $warung), [
                 'nama' => $namaBaru,
                 'password' => 'Rahasia123',
             ])->assertStatus(201)->assertJson(['nama' => $namaBaru]);
@@ -1292,8 +1307,8 @@ class BackupTest extends TestCase
             'status' => AnggotaWarung::STATUS_AKTIF,
         ]);
 
-        $this->actingAs($skenario['akunAdmin'], 'web')
-            ->get(route('backup.index'))
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertOk()
             ->assertSee($namaBaru);
     }
@@ -1301,10 +1316,11 @@ class BackupTest extends TestCase
     public function test_buat_warung_nama_duplikat_422(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $namaDuplikat = mb_strtoupper($skenario['warung']->nama);
 
-        $this->actingAs($skenario['akunAdmin'], 'web')
-            ->postJson(route('backup.warung.buat'), [
+        $this->actingAs($skenario['admin'], 'pengguna')
+            ->postJson(route('warungku.konfigurasi.backup.warung.buat', $warung), [
                 'nama' => $namaDuplikat,
                 'password' => 'Rahasia123',
             ])->assertStatus(422)->assertJsonValidationErrors('nama');
@@ -1313,6 +1329,7 @@ class BackupTest extends TestCase
     public function test_badge_gagal_tanpa_prefiks_pesan(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
 
         BackupArsip::withoutGlobalScope('warung')->create([
             'warung_id' => $skenario['warung']->getKey(),
@@ -1329,7 +1346,7 @@ class BackupTest extends TestCase
             'dibuat_pada' => Carbon::now(),
         ]);
 
-        $respons = $this->actingAs($skenario['akunAdmin'], 'web')->get(route('backup.index'));
+        $respons = $this->actingAs($skenario['admin'], 'pengguna')->get(route('warungku.konfigurasi', $warung));
         $respons->assertOk();
         $respons->assertSee('>Gagal<', false);
         $respons->assertSee('title="Unggah ke Google Drive gagal."', false);
@@ -1339,10 +1356,11 @@ class BackupTest extends TestCase
     public function test_kartu_kode_tombol_salin_dan_ganti_di_luar_kotak_abu(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $this->hubungkanDriveUji($skenario['warung']);
 
-        $html = $this->actingAs($skenario['akunAdmin'], 'web')
-            ->get(route('backup.index'))
+        $html = $this->actingAs($skenario['admin'], 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertOk()
             ->getContent();
 
@@ -1368,6 +1386,7 @@ class BackupTest extends TestCase
     public function test_patch_tiga_status_polos_hapus_ikon_berkas_dan_warung_per_baris(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $warungId = (int) $skenario['warung']->getKey();
         $this->hubungkanDriveUji($skenario['warung']);
 
@@ -1391,8 +1410,8 @@ class BackupTest extends TestCase
             ]);
         }
 
-        $html = $this->actingAs($skenario['akunAdmin'], 'web')
-            ->get(route('backup.index'))
+        $html = $this->actingAs($skenario['admin'], 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertOk()
             ->getContent();
 
@@ -1421,6 +1440,7 @@ class BackupTest extends TestCase
     public function test_backup_lokal_dan_drive_satu_baris_dan_ikon_aksi_right_align(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $warungId = (int) $skenario['warung']->getKey();
         $this->hubungkanDriveUji($skenario['warung']);
 
@@ -1441,8 +1461,8 @@ class BackupTest extends TestCase
             ]);
         }
 
-        $html = $this->actingAs($skenario['akunAdmin'], 'web')
-            ->get(route('backup.index'))
+        $html = $this->actingAs($skenario['admin'], 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertOk()
             ->getContent();
 
@@ -1462,12 +1482,13 @@ class BackupTest extends TestCase
     public function test_restore_warung_tujuan_bersama_di_bawah_kode_dan_pemisah_tebal(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Restore')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
 
-        $html = $this->actingAs($skenario['akunAdmin'], 'web')
-            ->get(route('backup.index'))
+        $html = $this->actingAs($skenario['admin'], 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
             ->assertOk()
             ->getContent();
 
@@ -1485,7 +1506,7 @@ class BackupTest extends TestCase
         $this->assertLessThan($posPulihkan, $posWarung);
         $this->assertSame(1, substr_count($html, 'id="warung-tujuan"'));
         $this->assertStringContainsString('formnovalidate', $html);
-        $this->assertStringContainsString('formaction="'.route('backup.restore.cari').'"', $html);
+        $this->assertStringContainsString('formaction="'.route('warungku.konfigurasi.backup.restore.cari', $warung).'"', $html);
         $this->assertStringContainsString('data-ikut-warung', $html);
         $this->assertStringContainsString('sinkronWarung', $html);
     }
@@ -1493,6 +1514,7 @@ class BackupTest extends TestCase
     public function test_restore_kode_tanpa_file_memulihkan_arsip_sukses_terbaru(): void
     {
         $sumber = $this->skenarioWarungSumber();
+        $warung = $sumber['warung'];
         $warungSumber = $sumber['warung'];
 
         $arsipA = $this->service()->jalankan($warungSumber, 'manual')['lokal'];
@@ -1511,10 +1533,10 @@ class BackupTest extends TestCase
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($sumber['admin'], $target, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($sumber['akunAdmin'], 'web')->post(route('backup.restore'), [
+        $this->actingAs($sumber['admin'], 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $warung), [
             'kode' => BackupKode::format($kodeMentah),
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))
+        ])->assertRedirect(route('warungku.konfigurasi', $warung))
             ->assertSessionHas('success', 'Restore selesai ke warung '.$target->nama.'.');
 
         $this->assertGreaterThan(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
@@ -1524,13 +1546,14 @@ class BackupTest extends TestCase
     public function test_restore_tanpa_file_dan_tanpa_kode_ditolak(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Kosong')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($skenario['akunAdmin'], 'web')->post(route('backup.restore'), [
+        $this->actingAs($skenario['admin'], 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $warung), [
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))
+        ])->assertRedirect(route('warungku.konfigurasi', $warung))
             ->assertSessionHas('error', 'Pilih berkas .zip atau isi Kode pemulihan terlebih dahulu.');
 
         $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
@@ -1539,17 +1562,41 @@ class BackupTest extends TestCase
     public function test_restore_kode_tak_dikenal_tanpa_file_pesan_seragam(): void
     {
         $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
         $target = $this->buatWarung(['nama' => $this->namaWarungUnik('Target Tak Dikenal')]);
         app(SeedMasterWarung::class)->untuk($target);
         $this->lekatkan($skenario['admin'], $target, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($skenario['akunAdmin'], 'web')->post(route('backup.restore'), [
+        $this->actingAs($skenario['admin'], 'pengguna')->post(route('warungku.konfigurasi.backup.restore', $warung), [
             'kode' => str_repeat('Z', 52),
             'warung_id' => $target->getKey(),
-        ])->assertRedirect(route('backup.index'))
+        ])->assertRedirect(route('warungku.konfigurasi', $warung))
             ->assertSessionHas('error', 'Kode pemulihan tidak ditemukan.');
 
         $this->assertSame(0, DB::table('transaksis')->where('warung_id', $target->getKey())->count());
         $this->assertNull(session('backup_restore_kode_id'));
+    }
+
+    public function test_restore_tanpa_warung_tujuan_setelah_cari_dialihkan_ke_konfigurasi(): void
+    {
+        $skenario = $this->skenarioWarungSumber();
+        $warung = $skenario['warung'];
+        $admin = $skenario['admin'];
+
+        $this->service()->jalankan($warung, 'manual');
+
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.restore.cari', $warung), ['kode' => BackupKode::format($this->kodeAktif($warung))])
+            ->assertRedirect(route('warungku.konfigurasi', $warung));
+
+        $this->actingAs($admin, 'pengguna')
+            ->post(route('warungku.konfigurasi.backup.restore', $warung), ['warung_id' => ''])
+            ->assertRedirect(route('warungku.konfigurasi', $warung))
+            ->assertSessionHasErrors('warung_id');
+
+        $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->assertOk()
+            ->assertSee('pesan galat', false);
     }
 }

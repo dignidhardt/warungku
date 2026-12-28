@@ -64,10 +64,6 @@
         <div>
             <h2>Kasir</h2>
         </div>
-        <div class="flex">
-            <a href="{{ route('keuangan.tutup-buku') }}" class="tombol">Tutup Buku</a>
-            <a href="{{ route('transaksi.riwayat') }}" class="tombol abu">Riwayat Transaksi</a>
-        </div>
     </div>
 
     @include('partials.pesan-global')

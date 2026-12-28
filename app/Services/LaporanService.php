@@ -161,6 +161,95 @@ class LaporanService
     }
 
     /**
+     * Seri harian satu bulan kalender untuk grafik Beranda.
+     *
+     * @return array{
+     *     bulan: string,
+     *     jumlah_hari: int,
+     *     harian: array<int, array<string, int>|null>
+     * }
+     */
+    public function seriHarianBulan(Carbon $awalBulan): array
+    {
+        $mulai = $awalBulan->copy()->startOfMonth()->startOfDay();
+        $selesai = $mulai->copy()->endOfMonth()->endOfDay();
+        $jumlahHari = (int) $mulai->daysInMonth;
+        $hariIni = Carbon::today();
+
+        $harian = [];
+        for ($hari = 1; $hari <= 31; $hari++) {
+            if ($hari > $jumlahHari || $mulai->copy()->day($hari)->greaterThan($hariIni)) {
+                $harian[$hari] = null;
+
+                continue;
+            }
+
+            $harian[$hari] = [
+                'penjualan' => 0,
+                'retur' => 0,
+                'omzet_bersih' => 0,
+                'hpp' => 0,
+                'laba_kotor' => 0,
+                'biaya_operasional' => 0,
+                'prive' => 0,
+                'laba_bersih' => 0,
+                'jumlah_transaksi' => 0,
+            ];
+        }
+
+        foreach ($this->transaksiRentang($mulai, $selesai) as $row) {
+            $hari = (int) $row->created_at->day;
+
+            if (! is_array($harian[$hari] ?? null)) {
+                continue;
+            }
+
+            $harian[$hari]['penjualan'] += (int) $row->grand_total;
+            $harian[$hari]['retur'] += (int) $row->dikembalikan;
+            $harian[$hari]['jumlah_transaksi']++;
+
+            foreach ($row->items as $item) {
+                $harian[$hari]['hpp'] += (int) ($item['harga_beli'] ?? 0) * (int) ($item['qty'] ?? 0);
+            }
+        }
+
+        $pengeluaran = Pengeluaran::query()
+            ->with('kategoriPengeluaran')
+            ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            ->get(['tanggal', 'jumlah', 'kategori_id']);
+
+        foreach ($pengeluaran as $row) {
+            $hari = (int) $row->tanggal->day;
+
+            if (! is_array($harian[$hari] ?? null)) {
+                continue;
+            }
+
+            if ($row->adalah_prive) {
+                $harian[$hari]['prive'] += (int) $row->jumlah;
+            } else {
+                $harian[$hari]['biaya_operasional'] += (int) $row->jumlah;
+            }
+        }
+
+        foreach ($harian as $hari => $data) {
+            if ($data === null) {
+                continue;
+            }
+
+            $harian[$hari]['omzet_bersih'] = $data['penjualan'] - $data['retur'];
+            $harian[$hari]['laba_kotor'] = $harian[$hari]['omzet_bersih'] - $data['hpp'];
+            $harian[$hari]['laba_bersih'] = $harian[$hari]['laba_kotor'] - $data['biaya_operasional'];
+        }
+
+        return [
+            'bulan' => $mulai->format('Y-m'),
+            'jumlah_hari' => $jumlahHari,
+            'harian' => $harian,
+        ];
+    }
+
+    /**
      * Buku kas: seluruh uang masuk dan keluar pada satu periode, urut waktu.
      *
      * @return Collection<int, array{tanggal:string, keterangan:string, masuk:int, keluar:int, jenis:string}>

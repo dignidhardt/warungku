@@ -26,17 +26,6 @@
     <div class="kartu">
         <h2>Stok</h2>
 
-        <div class="baris-statistik">
-            <div class="statistik merah">
-                <div class="label">Stok Habis</div>
-                <div class="nilai">{{ $totalHabis }} <span class="satuan">produk</span></div>
-            </div>
-            <div class="statistik kuning">
-                <div class="label">Stok Menipis</div>
-                <div class="nilai">{{ $totalMenipis }} <span class="satuan">produk</span></div>
-            </div>
-        </div>
-
         <form action="{{ route('stok.index') }}" method="GET" class="baris-filter filter-produk" style="margin-bottom:18px;">
             <div class="bidang bidang-cari">
                 <label for="cari">Cari produk</label>

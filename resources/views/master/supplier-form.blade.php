@@ -5,7 +5,6 @@
 @section('konten')
     <div class="judul-halaman">
         <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('master.supplier'), 'label' => 'Kembali'])
             <div>
                 <h2>{{ $supplier->exists ? 'Ubah Supplier' : 'Tambah Supplier' }}</h2>
                 <p>

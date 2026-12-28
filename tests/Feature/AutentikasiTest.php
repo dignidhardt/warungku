@@ -61,8 +61,7 @@ class AutentikasiTest extends TestCase
 
         $this->actingAs($kasir)
             ->get('/users')
-            ->assertRedirect(route('home'))
-            ->assertSessionHas('error');
+            ->assertNotFound();
     }
 
     public function test_logout_mengakhiri_sesi(): void

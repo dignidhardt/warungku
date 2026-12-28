@@ -2,86 +2,64 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Pengeluaran;
-use App\Models\Stok;
-use App\Models\TutupBuku;
 use App\Services\LaporanService;
-use App\Services\TutupBukuService;
+use App\Support\GrafikMetrik;
+use App\Support\RentangTanggal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __invoke(
-        Request $request,
-        LaporanService $laporan,
-        TutupBukuService $tutupBuku
-    ) {
-        $hariIni = $laporan->transaksiHariIni();
-        $ringkasanHariIni = $laporan->ringkasan($hariIni);
+    public function __invoke(Request $request, LaporanService $laporan)
+    {
+        $rentang = RentangTanggal::putuskan($request);
+        $dari = $rentang['dari'];
+        $sampai = $rentang['sampai'];
 
-        // Angka bulan berjalan, bukan cuma hari ini. Pemilik warung jarang
-        // hanya tertarik omzet harian — yang penting kondisi usaha sebulan.
-        $labaRugi = $laporan->labaRugi(now()->month, now()->year);
+        $labaRugi = $laporan->labaRugiRentang($dari, $sampai);
 
-        // Nilai persediaan dihitung dari harga beli: itu uang yang tertahan
-        // di rak, bukan yang sudah jadi untung.
-        $nilaiPersediaan = (int) Stok::query()->sum(
-            DB::raw('stok * harga_beli')
-        );
+        $awalBulan = $dari->copy()->startOfMonth();
+        $seri = $laporan->seriHarianBulan($awalBulan);
+        $hariIni = Carbon::today();
 
-        $stokMenipis = Stok::whereColumn('stok', '<=', 'stok_minimal')
-            ->where('stok', '>', 0)
-            ->orderBy('stok')
-            ->get();
+        $definisi = [
+            'omzet' => ['judul' => 'Omzet', 'kolom' => 'penjualan'],
+            'omzet_bersih' => ['judul' => 'Omzet Bersih', 'kolom' => 'omzet_bersih'],
+            'laba_kotor' => ['judul' => 'Laba Kotor', 'kolom' => 'laba_kotor'],
+            'laba_bersih' => ['judul' => 'Laba Bersih', 'kolom' => 'laba_bersih'],
+        ];
 
-        $stokHabis = Stok::where('stok', '<=', 0)->orderBy('nama_produk')->get();
+        $info = [
+            'omzet' => null,
+            'omzet_bersih' => $labaRugi['jumlah_transaksi'].' nota',
+            'laba_kotor' => 'HPP '.uang($labaRugi['hpp']),
+            'laba_bersih' => 'Setelah biaya operasional',
+        ];
 
-        // Saran pembelian: barang yang stoknya menipis, diurutkan berdasarkan
-        // seberapa sering terjual. Ini yang membantu pemilik memutuskan
-        // apa yang perlu dibeli kembali.
-        $produkTerlaris = $laporan->produkTerlaris(
-            $laporan->transaksiPeriode(now()->month, now()->year),
-            100
-        );
-        $terlarisMap = $produkTerlaris->keyBy('nama');
+        $metrik = [];
 
-        $saranPembelian = $stokMenipis
-            ->map(function ($produk) use ($terlarisMap) {
-                $terlaris = $terlarisMap->get($produk->nama_produk);
+        foreach ($definisi as $kunci => $baris) {
+            $seriMetrik = [];
+            foreach ($seri['harian'] as $hari => $dataHari) {
+                $seriMetrik[$hari] = $dataHari === null ? null : (int) $dataHari[$baris['kolom']];
+            }
 
-                return [
-                    'produk' => $produk,
-                    'terjual' => $terlaris['qty'] ?? 0,
-                    'saran' => max($produk->stok_minimal * 2, 10),
-                ];
-            })
-            ->sortByDesc('terjual')
-            ->values();
-
-        $tutupBukuTerakhir = TutupBuku::latest('tanggal')->first();
+            $metrik[] = [
+                'kunci' => $kunci,
+                'judul' => $baris['judul'],
+                'nilai' => (int) $labaRugi[$baris['kolom']],
+                'rupiah' => true,
+                'info' => $info[$kunci],
+                'seri' => $seriMetrik,
+                'grafik' => GrafikMetrik::susun($seriMetrik, $awalBulan, $hariIni),
+            ];
+        }
 
         return view('home', [
-            'totalProduk' => Stok::count(),
-            'transaksiHariIni' => $ringkasanHariIni['jumlah_transaksi'],
-            'totalPendapatanHariIni' => $ringkasanHariIni['omzet'],
-            'labaHariIni' => $ringkasanHariIni['laba'],
-            'stokMenipis' => $stokMenipis->take(5),
-            'stokHabis' => $stokHabis,
-            'totalStokMenipis' => $stokMenipis->count(),
-            'transaksiTerakhir' => $hariIni->take(5),
-            'produkTerlaris' => $laporan->produkTerlaris($hariIni, 5),
-            'labaRugi' => $labaRugi,
-            'nilaiPersediaan' => $nilaiPersediaan,
-            'saranPembelian' => $saranPembelian,
-            'pengeluaranBulanIni' => (int) Pengeluaran::whereBetween('tanggal', [
-                now()->startOfMonth()->toDateString(),
-                now()->endOfMonth()->toDateString(),
-            ])->sum('jumlah'),
-            'kasSeharusnyaHariIni' => $tutupBuku->kasSeharusnya(Carbon::today()),
-            'tutupBukuTerakhir' => $tutupBukuTerakhir,
-            'totalTransaksiBulanIni' => $labaRugi['jumlah_transaksi'],
+            'metrik' => $metrik,
+            'bulanGrafik' => $seri['bulan'],
+            'dariInput' => $rentang['dariInput'],
+            'sampaiInput' => $rentang['sampaiInput'],
         ]);
     }
 }

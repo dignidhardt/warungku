@@ -4297,3 +4297,592 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
   .baris-judul.baris-drive > .status-drive { justify-content: center; }
   .baris-drive .status-drive > strong { flex: 1 1 auto; min-width: 24px; }
 }
+
+/* ===== Dashboard 5 baris metrik + sidebar kanan realtime ===== */
+.sidebar-kanan {
+  width: 210px;
+  flex: 0 0 210px;
+  background: var(--putih);
+  border-left: 1px solid var(--garis);
+  padding: 14px 0;
+  position: sticky;
+  top: 60px;
+  height: calc(100vh - 60px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sidebar-kanan .judul-blok-kanan {
+  padding: 6px 16px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--abu);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sidebar-kanan .blok-kanan + .blok-kanan {
+  border-top: 1px solid var(--garis);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.entri-kanan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+}
+
+.entri-kanan .nama {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--teks);
+}
+
+.entri-kanan .teks-kanan {
+  font-size: 12px;
+  color: var(--teks-lembut);
+  white-space: nowrap;
+}
+
+.entri-kanan p.teks-kanan {
+  margin: 0;
+  white-space: normal;
+}
+
+.entri-kanan a {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
+.baris-dashboard {
+  background: var(--putih);
+  border: 1px solid var(--garis);
+  border-radius: var(--radius);
+  box-shadow: var(--bayang);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.baris-dashboard .informasi-baris {
+  flex: 0 0 auto;
+  min-width: 180px;
+}
+
+.baris-dashboard .judul-baris {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--abu);
+  font-weight: 700;
+}
+
+.baris-dashboard .nilai-besar {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--toska-gelap);
+  margin-top: 6px;
+}
+
+.baris-dashboard .nilai-besar.negatif {
+  color: var(--merah-teks);
+}
+
+.baris-dashboard .baris-nilai {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.baris-dashboard .baris-nilai .nilai-besar {
+  margin-top: 0;
+}
+
+.baris-dashboard > .filter-rentang {
+  flex: 1 1 420px;
+  justify-content: flex-end;
+}
+
+.baris-dashboard .filter-rentang .bidang-tetap .tanggal-field {
+  width: 138px;
+}
+
+.baris-dashboard .filter-rentang .pemisah-preset {
+  gap: 4px;
+}
+
+.baris-dashboard .filter-rentang .tombol.kecil {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.baris-dashboard .filter-rentang .tombol-lensa {
+  flex: 0 0 42px;
+  width: 42px;
+}
+
+@media (max-width: 1220px) {
+  .baris-dashboard > .filter-rentang {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  .kerangka { flex-direction: column; }
+  .sidebar-kanan {
+    width: auto;
+    flex: 0 0 auto;
+    position: static;
+    height: auto;
+    border-left: 0;
+    border-top: 1px solid var(--garis);
+    margin: 0 14px 16px;
+  }
+  .baris-dashboard { flex-direction: column; }
+  .baris-dashboard > .filter-rentang {
+    flex: 1 1 auto;
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* Judul bagian Backup di laman Konfigurasi Warung */
+.judul-bagian-backup { display: flex; align-items: center; gap: 8px; margin: 26px 0 10px; }
+.judul-bagian-backup .sub-judul { margin: 0; }
+
+.sidebar-kanan { padding-bottom: 84px; }
+.sidebar-kanan .entri-kanan .isi-entri { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sidebar-kanan .entri-kanan .isi-entri .nama { width: 100%; }
+.sidebar-kanan .entri-kanan .isi-entri .teks-kanan { font-size: 11px; }
+.baris-dashboard > .filter-rentang { flex: 1 1 100%; justify-content: flex-start; }
+
+/* ============================================================
+   UI Lanjutan 27 Des 2026 — Beranda, sidebar fixed, Kasir,
+   Inventaris, Data Warung. Semua aturan baru ber-scope; aturan
+   global lama tidak diubah untuk halaman lain.
+   ============================================================ */
+
+/* ---------- Sidebar kiri & kanan fixed pada desktop > 720 px ---------- */
+@media (min-width: 721px) {
+    .kerangka { padding-left: 210px; padding-right: 210px; }
+    .kerangka:has(.sidebar.tutup) { padding-left: 0; }
+
+    .sidebar {
+        position: fixed;
+        top: 60px;
+        bottom: 0;
+        left: 0;
+        width: 210px;
+        height: auto;
+        z-index: 15;
+    }
+
+    .sidebar.tutup { width: 0; padding: 0; border-right: 0; }
+
+    .sidebar-kanan {
+        position: fixed;
+        top: 60px;
+        right: 0;
+        bottom: 0;
+        width: 210px;
+        height: auto;
+        flex: none;
+        z-index: 15;
+        border-left: 0;
+        box-shadow: inset 1px 0 0 var(--garis);
+        padding: 14px 0 24px;
+    }
+
+    .sidebar-kanan .blok-kanan + .blok-kanan {
+        border-top: 0;
+        margin-top: 0;
+        padding-top: 0;
+    }
+}
+
+.sidebar-kanan .pemisah-kanan {
+    height: 1px;
+    background: var(--garis);
+    margin: 8px 14px;
+    flex: 0 0 auto;
+}
+
+.sidebar-kanan-kasir {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 14px;
+}
+
+.sidebar-kanan-kasir .tombol {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+}
+
+.sidebar-kanan-inventaris { padding-top: 16px; }
+
+.sidebar-kanan-inventaris .angka-blok-kanan {
+    padding: 2px 16px 12px;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--teks);
+}
+
+.sidebar-kanan-inventaris .angka-blok-kanan span {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--abu);
+}
+
+.sidebar-kanan-inventaris .angka-habis { color: var(--merah-teks); }
+.sidebar-kanan-inventaris .angka-menipis { color: #b45309; }
+
+@media (max-width: 720px) {
+    .sidebar-kanan-kosong { display: none; }
+}
+
+/* ---------- Data Warung jadi parent menu <details> ---------- */
+.sidebar details.menu-induk { margin: 0; }
+
+.sidebar details.menu-induk > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 20px;
+    color: var(--teks-lembut);
+    font-size: 14px;
+    cursor: pointer;
+    list-style: none;
+    border-left: 3px solid transparent;
+    white-space: nowrap;
+}
+
+.sidebar details.menu-induk > summary::-webkit-details-marker { display: none; }
+
+.sidebar details.menu-induk > summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform .15s ease;
+}
+
+.sidebar details.menu-induk[open] > summary::after {
+    transform: rotate(-135deg);
+}
+
+.sidebar details.menu-induk > summary:hover { background: var(--latar); }
+
+.sidebar details.menu-induk > summary.aktif-induk {
+    background: var(--tint);
+    border-left-color: var(--toska);
+    color: var(--toska-gelap);
+    font-weight: 600;
+}
+
+.sidebar details.menu-induk > a {
+    padding: 9px 20px 9px 30px;
+    font-size: 13px;
+}
+
+/* ---------- Inventaris: Cari produk melebar penuh ---------- */
+.baris-filter.filter-produk .bidang-cari {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+
+.baris-filter.filter-produk .bidang-cari input { width: 100%; }
+
+/* ---------- Kasir: keranjang setinggi kolom kiri ---------- */
+.kasir-grid { align-items: stretch; }
+
+.kasir-kiri {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.kasir-kiri > .kartu { margin-bottom: 0; }
+.kasir-kiri > .kartu:last-child { flex: 1 1 auto; }
+
+.kasir-kanan {
+    position: static;
+    align-self: stretch;
+    min-width: 0;
+    display: flex;
+}
+
+.kasir-kanan > .kartu {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.kasir-kanan .keranjang-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+    .kasir-grid { align-items: start; }
+    .kasir-kiri > .kartu:last-child { flex: 0 0 auto; }
+    .kasir-kanan { display: block; }
+    .kasir-kanan > .kartu { display: block; }
+    .kasir-kanan .keranjang-list { overflow-y: visible; }
+}
+
+/* ---------- Beranda: dasar di bawah, kartu tertumpuk, grafik ---------- */
+.isi-beranda {
+    height: auto;
+    min-height: calc(100vh - 60px);
+    min-height: calc(100dvh - 60px);
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    --grafik-ungu: #7C3AED;
+    --grafik-biru: #2563EB;
+    --grafik-hitam: #111827;
+}
+
+.dasar-beranda {
+    margin-top: auto;
+    flex: 0 0 auto;
+    min-height: 0;
+}
+
+.filter-beranda {
+    margin-bottom: 14px;
+    position: relative;
+    z-index: 6;
+}
+
+.filter-beranda .baris-filter {
+    margin: 0;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.filter-beranda .bidang-tetap {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.filter-beranda .bidang-tetap input { width: 100%; }
+
+.filter-beranda .pemisah-preset {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.filter-beranda .tombol-segitiga {
+    flex: 0 0 40px;
+    width: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filter-beranda .tombol-segitiga svg {
+    width: 18px;
+    height: 18px;
+}
+
+.tumpukan-dashboard {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-height: 0;
+}
+
+.tumpukan-dashboard .baris-dashboard {
+    display: block;
+    flex: none;
+    position: relative;
+    z-index: 1;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    margin: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: height .18s ease;
+}
+
+.tumpukan-dashboard .baris-dashboard + .baris-dashboard { margin-top: -12px; }
+
+.tumpukan-dashboard .baris-dashboard.terbuka {
+    height: 169px;
+    min-height: 169px;
+    max-height: 169px;
+    z-index: 5;
+}
+
+.kepala-dashboard {
+    width: 100%;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 18px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--teks);
+    text-align: left;
+}
+
+.kepala-dashboard:hover { background: var(--latar); }
+.kepala-dashboard:focus-visible { outline: 2px solid var(--toska); outline-offset: -2px; }
+
+.panah-dashboard {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: var(--abu);
+    transition: transform .15s ease;
+}
+
+.baris-dashboard.terbuka .panah-dashboard { transform: rotate(180deg); }
+
+.isi-dashboard {
+    display: flex;
+    align-items: stretch;
+    gap: 18px;
+    height: calc(100% - 38px);
+    padding: 0 18px 10px;
+    overflow: hidden;
+}
+
+.isi-dashboard[hidden] { display: none; }
+
+.isi-dashboard .informasi-baris {
+    flex: 0 0 185px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0;
+}
+
+.isi-dashboard .baris-nilai {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.isi-dashboard .nilai-besar {
+    margin-top: 0;
+    font-size: 26px;
+    line-height: 1.15;
+}
+
+.isi-dashboard .grafik-metrik {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 100%;
+    max-height: 100%;
+    display: block;
+    overflow: hidden;
+}
+
+.grafik-metrik { font-family: inherit; }
+
+.grafik-metrik .kisi-garis,
+.grafik-metrik .sumbu-x,
+.grafik-metrik .tick-x {
+    stroke: var(--garis);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.grafik-metrik .label-y {
+    fill: var(--abu);
+    font-size: 7px;
+}
+
+.grafik-metrik .teks-x {
+    fill: var(--abu);
+    font-size: 6.5px;
+}
+
+.grafik-metrik .label-y,
+.grafik-metrik .teks-x { user-select: none; }
+
+.grafik-metrik .segmen {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.grafik-metrik .segmen-hari-ini { stroke: var(--grafik-ungu); }
+.grafik-metrik .segmen-lewat { stroke: var(--grafik-biru); }
+.grafik-metrik .segmen-lama { stroke: var(--grafik-hitam); }
+
+.grafik-metrik .titik {
+    stroke-width: 3.2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.grafik-metrik .titik-data { stroke: var(--grafik-hitam); }
+.grafik-metrik .titik-lewat { stroke: var(--grafik-biru); }
+.grafik-metrik .titik-hari-ini { stroke: var(--grafik-ungu); stroke-width: 6.5; }
+
+@media (max-width: 720px) {
+    .isi-beranda {
+        height: auto;
+        min-height: calc(100vh - 60px);
+        overflow: visible;
+    }
+
+    .isi-dashboard {
+        flex-direction: column;
+        gap: 10px;
+        height: auto;
+        overflow: visible;
+    }
+
+    .isi-dashboard .informasi-baris { flex: 0 0 auto; }
+
+    .isi-dashboard .grafik-metrik {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 150px;
+    }
+
+    .tumpukan-dashboard .baris-dashboard.terbuka {
+        height: auto;
+        min-height: 169px;
+        max-height: none;
+    }
+}

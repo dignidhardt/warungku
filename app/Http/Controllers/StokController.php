@@ -58,8 +58,6 @@ class StokController extends Controller
             'produk' => $produk,
             'keyword' => $keyword,
             'status' => $status,
-            'totalHabis' => Stok::where('stok', '<=', 0)->count(),
-            'totalMenipis' => Stok::whereColumn('stok', '<=', 'stok_minimal')->where('stok', '>', 0)->count(),
             // Pilihan satuan untuk popup restok: satuan dasar tiap produk plus
             // satuan jual (kemasan) bila ada, supaya konversi "2 karung" bisa
             // dipakai dari UI. Dikelompokkan per id produk untuk JavaScript.

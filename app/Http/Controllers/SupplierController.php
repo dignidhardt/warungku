@@ -112,8 +112,7 @@ class SupplierController extends Controller
         ]);
 
         return redirect()
-            ->route('master.supplier')
-            ->with('success', "Supplier '{$supplier->nama}' ({$supplier->kode}) berhasil ditambahkan.");
+            ->route('master.supplier');
     }
 
     public function edit(Supplier $supplier)
@@ -137,8 +136,7 @@ class SupplierController extends Controller
         ]);
 
         return redirect()
-            ->route('master.supplier')
-            ->with('success', "Supplier '{$supplier->nama}' berhasil diperbarui.");
+            ->route('master.supplier');
     }
 
     /**
@@ -203,28 +201,18 @@ class SupplierController extends Controller
         }
 
         return redirect()
-            ->route('master.supplier')
-            ->with('success', $pesan);
+            ->route('master.supplier');
     }
 
     public function destroy(Supplier $supplier)
     {
-        $nama = $supplier->nama;
-
         // Produk yang memakai supplier ini TIDAK ikut terhapus. Foreign
         // key-nya nullOnDelete, jadi produk tetap ada tapi suppliernya
         // kosong — lebih baik daripada produk ikut hilang.
-        $jumlahProduk = $supplier->produk()->count();
-
         $supplier->delete();
 
-        $catatan = $jumlahProduk > 0
-            ? " {$jumlahProduk} produk yang memakainya jadi tanpa supplier."
-            : '';
-
         return redirect()
-            ->route('master.supplier')
-            ->with('success', "Supplier '{$nama}' berhasil dihapus.{$catatan}");
+            ->route('master.supplier');
     }
 
     /**

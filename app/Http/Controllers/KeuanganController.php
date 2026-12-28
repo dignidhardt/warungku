@@ -70,19 +70,43 @@ class KeuanganController extends Controller
         if ($tab === 'laba-rugi') {
             $data['data'] = $this->laporan->labaRugiRentang($dari, $sampai);
         } elseif ($tab === 'buku-kas') {
-            $baris = $this->laporan->bukuKasRentang($dari, $sampai);
-            $data['baris'] = $baris;
-            $data['totalMasuk'] = (int) $baris->sum('masuk');
-            $data['totalKeluar'] = (int) $baris->sum('keluar');
+            $jenis = (string) $request->query('jenis', 'semua');
+            $jenis = in_array($jenis, ['semua', 'pemasukan', 'pengeluaran'], true) ? $jenis : 'semua';
+            $cari = trim((string) $request->query('cari', ''));
+
+            $data['jenisBukuKas'] = $jenis;
+            $data['cari'] = $cari;
+
+            if ($jenis === 'pemasukan') {
+                $data['pemasukans'] = Pemasukan::query()
+                    ->whereBetween('tanggal', [$dariInput, $sampaiInput])
+                    ->when($cari !== '', fn ($q) => $q->where(function ($q) use ($cari) {
+                        $q->where('kategori', 'like', '%'.$cari.'%')
+                            ->orWhere('keterangan', 'like', '%'.$cari.'%')
+                            ->orWhere('nomor_transaksi', 'like', '%'.$cari.'%');
+                    }))
+                    ->latest('tanggal')
+                    ->latest('id')
+                    ->paginate(25)
+                    ->withQueryString();
+                $data['kategori'] = KategoriPemasukan::orderBy('nama')->get();
+            } elseif ($jenis === 'pengeluaran') {
+                $data['riwayat'] = $this->riwayatPengeluaranGabungan($request, $dariInput, $sampaiInput, $cari);
+                $data['kategori'] = KategoriPengeluaran::orderBy('nama')->get();
+            } else {
+                $baris = $this->laporan->bukuKasRentang($dari, $sampai);
+                if ($cari !== '') {
+                    $baris = $baris->filter(fn ($row) => str_contains(
+                        mb_strtolower((string) ($row['keterangan'] ?? '')),
+                        mb_strtolower($cari)
+                    ))->values();
+                }
+                $data['baris'] = $baris;
+            }
         } else {
-            $data['labaRugi'] = $this->laporan->labaRugiRentang($dari, $sampai);
-            $data['pengeluaranTerbaru'] = Pengeluaran::with('kategoriPengeluaran')
-                ->whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
-                ->latest('tanggal')
-                ->limit(5)
-                ->get();
-            $data['pembelianTerbaru'] = Pembelian::whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
-                ->latest('tanggal')->limit(5)->get();
+            $hasilMetrik = $this->laporan->metrikDashboard($dari, $sampai);
+            $data['metrik'] = $hasilMetrik['metrik'];
+            $data['bulanGrafik'] = $hasilMetrik['bulanGrafik'];
         }
 
         $judulHalaman = match ($tab) {
@@ -112,12 +136,8 @@ class KeuanganController extends Controller
      * kali di Laba Rugi (HPP + biaya operasional); nomor_transaksi Pengeluaran
      * hanya diisi sistem. Default rentang bulan berjalan.
      */
-    public function pengeluaran(Request $request)
+    private function riwayatPengeluaranGabungan(Request $request, string $dariInput, string $sampaiInput, string $cari)
     {
-        $rentang = RentangTanggal::putuskan($request);
-        $dariInput = $rentang['dariInput'];
-        $sampaiInput = $rentang['sampaiInput'];
-
         $baris = Pengeluaran::with('kategoriPengeluaran')
             ->whereBetween('tanggal', [$dariInput, $sampaiInput])
             ->get()
@@ -158,21 +178,24 @@ class KeuanganController extends Controller
             })
             ->values();
 
+        if ($cari !== '') {
+            $cariRendah = mb_strtolower($cari);
+            $baris = $baris->filter(function ($row) use ($cariRendah) {
+                return str_contains(mb_strtolower((string) ($row['keterangan'] ?? '')), $cariRendah)
+                    || str_contains(mb_strtolower((string) ($row['nomor'] ?? '')), $cariRendah)
+                    || str_contains(mb_strtolower((string) ($row['kategori'] ?? '')), $cariRendah);
+            })->values();
+        }
+
         $halaman = max(1, (int) $request->query('page', 1));
-        $riwayat = new LengthAwarePaginator(
+
+        return new LengthAwarePaginator(
             $baris->forPage($halaman, 20)->values(),
             $baris->count(),
             20,
             $halaman,
             ['path' => $request->url(), 'query' => $request->query()]
         );
-
-        return view('keuangan.pengeluaran', [
-            'dariInput' => $dariInput,
-            'sampaiInput' => $sampaiInput,
-            'riwayat' => $riwayat,
-            'kategori' => KategoriPengeluaran::orderBy('nama')->get(),
-        ]);
     }
 
     public function hapusPengeluaran(Pengeluaran $pengeluaran)
@@ -180,29 +203,6 @@ class KeuanganController extends Controller
         $pengeluaran->delete();
 
         return back()->with('success', 'Pengeluaran dihapus.');
-    }
-
-    /**
-     * Pemasukan hanya mencatat uang masuk di luar penjualan. Sengaja tidak
-     * diintegrasikan ke laba rugi/buku kas pada tahap ini. Sama seperti
-     * pengeluaran: default rentang bulan berjalan, filter Dari/Sampai
-     * lewat partial filter-rentang.
-     */
-    public function pemasukan(Request $request)
-    {
-        $rentang = RentangTanggal::putuskan($request);
-
-        return view('keuangan.pemasukan', [
-            'dariInput' => $rentang['dariInput'],
-            'sampaiInput' => $rentang['sampaiInput'],
-            'pemasukans' => Pemasukan::query()
-                ->whereBetween('tanggal', [$rentang['dariInput'], $rentang['sampaiInput']])
-                ->latest('tanggal')
-                ->latest('id')
-                ->paginate(25)
-                ->withQueryString(),
-            'kategori' => KategoriPemasukan::orderBy('nama')->get(),
-        ]);
     }
 
     public function hapusPemasukan(Pemasukan $pemasukan)

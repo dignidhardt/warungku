@@ -201,7 +201,7 @@ Route::middleware(EnsurePengguna::class)->group(function () {
     Route::post('/warungku/{warung}/undang', [WarungkuController::class, 'undang'])
         ->middleware('throttle:10,1')
         ->name('warungku.undang');
-    Route::post('/warungku/{warung}/pilih', [WarungkuController::class, 'pilih'])->name('warungku.pilih');
+    Route::post('/warungku/{warung}/pilih', [WarungkuController::class, 'pilih'])->name('warungku.pilih')->middleware('throttle:10,1');
 
     // Keluar dari warung rekan (hapus baris pivot AKTIF milik pengguna login)
     // + notifikasi ANGGOTA_KELUAR ke para admin warung.
@@ -349,10 +349,10 @@ Route::middleware('auth')->group(function () {
     // Riwayat: semua peran boleh melihat, hanya admin yang boleh mengoreksi.
     Route::get('/riwayat', [TransaksiController::class, 'riwayat'])->name('transaksi.riwayat');
 
-    // ---------- Laporan penjualan (khusus admin) ----------
-    // Berisi data penjualan seluruh usaha; gudang & kasir tidak boleh.
+    // ---------- Ekspor laporan penjualan (khusus admin) ----------
+    // Laman Laporan dihapus; tombolnya kini di Laba Rugi. Isinya tetap
+    // laporan penjualan seluruh usaha; gudang & kasir tidak boleh.
     Route::middleware(IsAdmin::class)->group(function () {
-        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
         Route::get('/laporan/export-excel', [LaporanController::class, 'exportExcel'])->name('laporan.excel');
         Route::get('/laporan/export-pdf', [LaporanController::class, 'exportPdf'])->name('laporan.pdf');
     });
@@ -394,8 +394,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])
             ->name('pembelian.batal');
 
-        // ---------- Pengeluaran (log + input di lamannya sendiri) ----------
-        Route::get('/keuangan/pengeluaran', [KeuanganController::class, 'pengeluaran'])->name('keuangan.pengeluaran');
+        // ---------- Pengeluaran (log + input lewat Buku Kas tab Pengeluaran) ----------
         Route::post('/stok/pengeluaran', [StokController::class, 'simpanPengeluaran'])
             ->name('stok.pengeluaran.simpan');
         Route::delete('/keuangan/pengeluaran/{pengeluaran}', [KeuanganController::class, 'hapusPengeluaran'])
@@ -422,6 +421,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/stok/{stok}/tambah', [StokController::class, 'tambah'])->name('stok.tambah');
     });
 
+    // ---------- Buku Kas (admin & gudang) ----------
+    // Memuat tab Semua/Pemasukan/Pengeluaran; gudang perlu bisa mencatat
+    // pengeluaran (dulu laman Pengeluaran sendiri), Pemasukan tetap khusus
+    // admin lewat tombol ＋ di partial tabnya.
+    Route::middleware(IsAdminOrGudang::class)->group(function () {
+        Route::get('/keuangan/buku-kas', [KeuanganController::class, 'bukuKas'])->name('keuangan.buku-kas');
+    });
+
     // ---------- Khusus admin ----------
     Route::middleware(IsAdmin::class)->group(function () {
 
@@ -435,13 +442,11 @@ Route::middleware('auth')->group(function () {
             ->name('transaksi.retur.simpan');
 
         // ---------- Keuangan ----------
-        // Laba rugi & buku kas kini tab di /keuangan (LabaRugi/BukuKas
-        // hanya redirect 302; nama rute dipertahankan agar tautan lama hidup).
+        // Laba rugi kini route mandiri; buku kas pindah ke grup
+        // IsAdminOrGudang di bawah karena memuat tab Pengeluaran.
         Route::get('/keuangan', [KeuanganController::class, 'index'])->name('keuangan.index');
         Route::get('/keuangan/laba-rugi', [KeuanganController::class, 'labaRugi'])->name('keuangan.laba-rugi');
-        Route::get('/keuangan/buku-kas', [KeuanganController::class, 'bukuKas'])->name('keuangan.buku-kas');
-        // ---------- Pemasukan (khusus admin) ----------
-        Route::get('/keuangan/pemasukan', [KeuanganController::class, 'pemasukan'])->name('keuangan.pemasukan');
+        // ---------- Pemasukan (khusus admin; tulis via tab Buku Kas) ----------
         Route::post('/stok/pemasukan', [StokController::class, 'simpanPemasukan'])
             ->name('stok.pemasukan.simpan');
         Route::delete('/keuangan/pemasukan/{pemasukan}', [KeuanganController::class, 'hapusPemasukan'])

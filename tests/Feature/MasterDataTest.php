@@ -522,16 +522,11 @@ class MasterDataTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $posJudul = strpos($html, 'class="judul-halaman"');
-        $posPesan = strpos($html, 'pesan sukses');
-        $posKontainer = strpos($html, 'class="kontainer-patokan"');
-
-        $this->assertNotFalse($posJudul);
-        $this->assertNotFalse($posPesan);
-        $this->assertNotFalse($posKontainer);
-        // Notifikasi di bawah baris judul, sebelum kartu konten: baris judul
-        // tidak ikut terdorong saat pesan muncul.
-        $this->assertTrue($posJudul < $posPesan && $posPesan < $posKontainer);
+        // Pesan sukses master kini SENYAP: tidak ada flash yang ditampilkan
+        // di halaman tujuan (redirect polos).
+        $this->assertStringContainsString('class="judul-halaman"', $html);
+        $this->assertStringNotContainsString('pesan sukses', $html);
+        $this->assertStringContainsString('class="kontainer-patokan"', $html);
     }
 
     public function test_pesan_sukses_laman_kategori_di_bawah_baris_judul(): void
@@ -552,9 +547,9 @@ class MasterDataTest extends TestCase
 
         $resp->assertOk();
         $html = $resp->getContent();
-        $posJudul = strpos($html, 'class="judul-halaman"');
-        $posPesan = strpos($html, 'pesan sukses');
-        $this->assertTrue($posJudul !== false && $posPesan !== false && $posJudul < $posPesan);
+        // Kini senyap: halaman tujuan tidak menampilkan pesan sukses.
+        $this->assertStringContainsString('class="judul-halaman"', $html);
+        $this->assertStringNotContainsString('pesan sukses', $html);
     }
 
     public function test_edit_per_field_supplier_mengubah_satu_kolom_saja(): void

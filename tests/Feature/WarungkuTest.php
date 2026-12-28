@@ -245,7 +245,7 @@ class WarungkuTest extends TestCase
         $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
 
         $respons = $this->actingAs($pengguna, 'pengguna')
-            ->post(route('warungku.pilih', $warung));
+            ->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         // Redirect ke Beranda panel, bukan laman login staff.
         $respons->assertRedirect(route('home'));
@@ -279,7 +279,7 @@ class WarungkuTest extends TestCase
         $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         $respons = $this->actingAs($anggota, 'pengguna')
-            ->post(route('warungku.pilih', $warung));
+            ->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         $respons->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($warung, 'warung');
@@ -296,7 +296,7 @@ class WarungkuTest extends TestCase
         $warung = $this->buatWarung(['nama' => $this->namaWarungUnik('Warung Sinkron')]);
         $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
 
-        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung));
+        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
         $panel = $this->panel($pengguna, $warung);
 
         // Peran pivot diubah jadi gudang, pilih lagi → role panel ikut sinkron,
@@ -306,7 +306,7 @@ class WarungkuTest extends TestCase
             ->where('warung_id', $warung->getKey())
             ->update(['peran' => AnggotaWarung::PERAN_GUDANG]);
 
-        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung));
+        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         $panelBaru = $this->panel($pengguna, $warung);
         $this->assertSame($panel->getKey(), $panelBaru->getKey(), 'Tidak boleh membuat akun panel kedua.');
@@ -327,7 +327,7 @@ class WarungkuTest extends TestCase
 
         $respons = $this->actingAs($pengguna, 'pengguna')
             ->from(route('warungku.index'))
-            ->post(route('warungku.pilih', $warung));
+            ->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         $respons->assertRedirect(route('warungku.index'));
         $respons->assertSessionHas('error', 'Kamu tidak punya akses ke warung ini.');
@@ -356,7 +356,7 @@ class WarungkuTest extends TestCase
         // Pilih warung B: sesi web warung A ter-evict, guard warung = B, dan
         // guard web kini akun panel pengguna untuk B (bukan staf lama A).
         $respons = $this->actingAs($pengguna, 'pengguna')
-            ->post(route('warungku.pilih', $warungB));
+            ->post(route('warungku.pilih', $warungB), ['password' => 'rahasia123']);
 
         $respons->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($warungB, 'warung');
@@ -380,7 +380,7 @@ class WarungkuTest extends TestCase
 
         $respons = $this->actingAs($pengguna, 'pengguna')
             ->from(route('warungku.index'))
-            ->post(route('warungku.pilih', $warung));
+            ->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         $respons->assertRedirect(route('warungku.index'));
         $respons->assertSessionHas('error', 'Warung ini tidak aktif.');
@@ -431,7 +431,14 @@ class WarungkuTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('daftar-anggota-konfig', $html);
+        // Tabel anggota kini tiga kolom (UID + Nama | Peran | Aksi) dengan
+        // baris admin tetap dan dropdown langsung ganti untuk selain admin.
+        $this->assertStringContainsString('tabel-anggota', $html);
+        $this->assertStringContainsString('UID + Nama', $html);
+        $this->assertStringContainsString('>Peran<', $html);
+        $this->assertStringContainsString('>Aksi<', $html);
+        $this->assertStringNotContainsString('Ganti Peran', $html);
+        $this->assertStringNotContainsString('daftar-anggota-konfig', $html);
         $this->assertStringContainsString('Admin Sendiri', $html);
         $this->assertStringContainsString('Anggota Lain', $html);
     }
@@ -562,7 +569,7 @@ class WarungkuTest extends TestCase
         $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         // Provision akun panel agar sinkronisasi role teruji.
-        $this->actingAs($anggota, 'pengguna')->post(route('warungku.pilih', $warung));
+        $this->actingAs($anggota, 'pengguna')->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
         $panel = $this->panel($anggota, $warung);
         $this->assertSame(User::ROLE_KASIR, $panel->role);
 
@@ -587,7 +594,7 @@ class WarungkuTest extends TestCase
         $this->assertSame(User::ROLE_GUDANG, $this->panel($anggota, $warung)->role);
     }
 
-    public function test_ganti_peran_admin_bisa_bila_ada_admin_lain(): void
+    public function test_ganti_peran_admin_selalu_ditolak_admin_tetap(): void
     {
         $admin = $this->buatPengguna();
         $admin2 = $this->buatPengguna();
@@ -601,20 +608,27 @@ class WarungkuTest extends TestCase
             ->where('warung_id', $warung->getKey())
             ->first();
 
-        // Sejak UI lanjutan: peran admin boleh diturunkan selama masih ada
-        // minimal satu admin lain di warung.
+        // Peran admin kini TETAP: tidak ada jalan menurunkan admin mana pun,
+        // walau masih ada admin lain.
         $respons = $this->actingAs($admin, 'pengguna')
+            ->from(route('warungku.konfigurasi', $warung))
             ->post(route('warungku.konfigurasi.peran', $warung), [
                 'keanggotaan' => $pivotAdmin2->id,
                 'peran' => AnggotaWarung::PERAN_KASIR,
             ]);
 
         $respons->assertRedirect(route('warungku.konfigurasi', $warung));
-        $respons->assertSessionHas('success');
+        $respons->assertSessionHas('error', 'Peran admin tetap.');
         $this->assertSame(
-            AnggotaWarung::PERAN_KASIR,
+            AnggotaWarung::PERAN_ADMIN,
             DB::table('anggota_warung')->where('id', $pivotAdmin2->id)->value('peran')
         );
+
+        // UI: baris admin tanpa select dan tanpa tombol Ganti Peran.
+        $html = $this->actingAs($admin, 'pengguna')
+            ->get(route('warungku.konfigurasi', $warung))
+            ->getContent();
+        $this->assertStringNotContainsString('Ganti Peran', $html);
     }
 
     public function test_admin_terakhir_tidak_bisa_diturunkan(): void
@@ -654,7 +668,7 @@ class WarungkuTest extends TestCase
         $this->lekatkan($anggota, $warung, AnggotaWarung::PERAN_KASIR);
 
         // Provision akun panel anggota.
-        $this->actingAs($anggota, 'pengguna')->post(route('warungku.pilih', $warung));
+        $this->actingAs($anggota, 'pengguna')->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
         $this->assertNotNull($this->panel($anggota, $warung));
 
         $pivot = DB::table('anggota_warung')
@@ -708,7 +722,7 @@ class WarungkuTest extends TestCase
         $this->lekatkan($pengguna, $warung, AnggotaWarung::PERAN_ADMIN);
 
         // Masuk panel → listener CatatLogin menulis login_logs.
-        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung));
+        $this->actingAs($pengguna, 'pengguna')->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         $html = $this->actingAs($pengguna, 'pengguna')
             ->get(route('warungku.konfigurasi', $warung))

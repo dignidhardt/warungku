@@ -491,9 +491,8 @@ class TransaksiTest extends TestCase
         $this->actingAs($admin)->post(route('transaksi.batal', $trx));
 
         $this->actingAs($admin)
-            ->get(route('laporan.index'))
-            ->assertOk()
-            ->assertSee('Rp 0,00', false);
+            ->get('/laporan')
+            ->assertNotFound();
     }
 
     public function test_riwayat_transaksi_bisa_difilter_nomor_nota(): void

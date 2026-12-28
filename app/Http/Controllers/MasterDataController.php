@@ -495,8 +495,7 @@ class MasterDataController extends Controller
         ]);
 
         return redirect()
-            ->route('master.metode-bayar')
-            ->with('success', "Metode bayar '{$data['nama']}' berhasil ditambahkan.");
+            ->route('master.metode-bayar');
     }
 
     public function ubahMetodeBayar(Request $request, MetodeBayar $metodeBayar)
@@ -530,8 +529,7 @@ class MasterDataController extends Controller
         $metodeBayar->update($perubahan);
 
         return redirect()
-            ->route('master.metode-bayar')
-            ->with('success', "Metode bayar '{$metodeBayar->nama}' berhasil diperbarui.");
+            ->route('master.metode-bayar');
     }
 
     public function toggleMetodeBayar(MetodeBayar $metodeBayar)
@@ -544,11 +542,8 @@ class MasterDataController extends Controller
 
         $metodeBayar->update(['aktif' => ! $metodeBayar->aktif]);
 
-        $status = $metodeBayar->aktif ? 'diaktifkan' : 'dinonaktifkan';
-
         return redirect()
-            ->route('master.metode-bayar')
-            ->with('success', "Metode bayar '{$metodeBayar->nama}' {$status}.");
+            ->route('master.metode-bayar');
     }
 
     public function hapusMetodeBayar(MetodeBayar $metodeBayar)
@@ -566,13 +561,11 @@ class MasterDataController extends Controller
                 ->with('error', 'Metode Tunai tidak bisa dihapus.');
         }
 
-        $nama = $metodeBayar->nama;
         $this->hapusGambar($metodeBayar->gambar);
         $metodeBayar->delete();
 
         return redirect()
-            ->route('master.metode-bayar')
-            ->with('success', "Metode bayar '{$nama}' berhasil dihapus. Transaksi lama tetap terbaca.");
+            ->route('master.metode-bayar');
     }
 
     /**
@@ -591,7 +584,7 @@ class MasterDataController extends Controller
             ], $data));
         }
 
-        return redirect()->route($rute)->with('success', $pesan);
+        return redirect()->route($rute);
     }
 
     /**

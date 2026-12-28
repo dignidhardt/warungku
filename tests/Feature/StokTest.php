@@ -695,8 +695,8 @@ class StokTest extends TestCase
         $kepala = substr($html, $pos, $akhir - $pos);
 
         // Tombol Pengeluaran/Pemasukan sudah pindah ke sidebar, bukan header.
-        $this->assertStringNotContainsString('href="'.route('keuangan.pengeluaran').'"', $kepala);
-        $this->assertStringNotContainsString('href="'.route('keuangan.pemasukan').'"', $kepala);
+        $this->assertStringNotContainsString('href="'.route('keuangan.buku-kas', ['jenis' => 'pengeluaran']).'"', $kepala);
+        $this->assertStringNotContainsString('href="'.route('keuangan.buku-kas', ['jenis' => 'pemasukan']).'"', $kepala);
         $this->assertStringNotContainsString('>Pengeluaran</a>', $kepala);
         $this->assertStringNotContainsString('>Pemasukan</a>', $kepala);
         $this->assertStringContainsString('href="'.route('stok.riwayat').'"', $kepala);
@@ -718,12 +718,12 @@ class StokTest extends TestCase
         $akhir = strpos($html, '<h2>Stok</h2>', $pos);
         $kepala = substr($html, $pos, $akhir - $pos);
 
-        $this->assertStringNotContainsString('href="'.route('keuangan.pengeluaran').'"', $kepala);
+        $this->assertStringNotContainsString('href="'.route('keuangan.buku-kas', ['jenis' => 'pengeluaran']).'"', $kepala);
         $this->assertStringNotContainsString('>Pengeluaran</a>', $kepala);
         $this->assertStringNotContainsString('href="'.route('stok.create').'"', $html);
 
         // Gudang tetap bisa membuka Pengeluaran lewat sidebar.
-        $this->actingAs($gudang)->get(route('keuangan.pengeluaran'))->assertOk();
+        $this->actingAs($gudang)->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))->assertOk();
     }
 
     public function test_form_produk_satu_input_per_baris_dan_urutan_field(): void
@@ -903,7 +903,7 @@ class StokTest extends TestCase
         $this->buatKategoriPemasukan('Titipan');
 
         $pengeluaran = $this->actingAs($admin)
-            ->get(route('keuangan.pengeluaran'))
+            ->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))
             ->assertOk()
             ->assertSee('Simpan Pengeluaran')
             ->getContent();
@@ -911,7 +911,7 @@ class StokTest extends TestCase
         $this->assertStringContainsString(route('stok.pengeluaran.simpan'), $pengeluaran);
 
         $pemasukan = $this->actingAs($admin)
-            ->get(route('keuangan.pemasukan'))
+            ->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))
             ->assertOk()
             ->assertSee('Simpan Pemasukan')
             ->getContent();

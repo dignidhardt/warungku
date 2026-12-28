@@ -52,7 +52,7 @@
 
         @php
             // Menu utama berbeda per peran:
-            // - Admin: Beranda, Kasir, Laporan (Laporan khusus admin).
+            // - Admin: Beranda, Kasir (ekspor laporan kini di Laba Rugi).
             // - Kasir: Beranda, Kasir.
             // - Gudang: hanya Beranda di menu umum, sisanya di blok Gudang.
             if (auth()->user()->isGudang()) {
@@ -63,7 +63,6 @@
                 $menuUmum = [
                     ['route' => 'home', 'label' => 'Beranda'],
                     ['route' => 'transaksi.index', 'label' => 'Kasir'],
-                    ['route' => 'laporan.index', 'label' => 'Laporan'],
                 ];
             } else {
                 $menuUmum = [
@@ -81,7 +80,7 @@
         @endforeach
 
         {{-- Menu "Keuangan" & "Administrasi" hanya untuk admin. Gudang punya
-             menu sendiri (Inventaris, Pengeluaran, Pemasok).
+             menu sendiri (Inventaris, Buku Kas, Pemasok).
 
              Pencocokan rute dibuat seketat mungkin: wildcard di satu entri
              bisa menelan entri lain (mis. `master.kategori*` menangkap
@@ -92,8 +91,6 @@
             <a href="{{ route('keuangan.index') }}" class="{{ request()->routeIs('keuangan.index') ? 'aktif' : '' }}">Ringkasan</a>
             <a href="{{ route('keuangan.laba-rugi') }}" class="{{ request()->routeIs('keuangan.laba-rugi') ? 'aktif' : '' }}">Laba Rugi</a>
             <a href="{{ route('keuangan.buku-kas') }}" class="{{ request()->routeIs('keuangan.buku-kas') ? 'aktif' : '' }}">Buku Kas</a>
-            <a href="{{ route('keuangan.pemasukan') }}" class="{{ request()->routeIs('keuangan.pemasukan*') ? 'aktif' : '' }}">Pemasukan</a>
-            <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
 
             <div class="pemisah"></div>
             <div class="label">Administrasi</div>
@@ -112,7 +109,7 @@
             <div class="pemisah"></div>
             <div class="label">Gudang</div>
             <a href="{{ route('stok.index') }}" class="{{ request()->routeIs('stok.index') || request()->routeIs('stok.riwayat') || request()->routeIs('pembelian.*') ? 'aktif' : '' }}">Inventaris</a>
-            <a href="{{ route('keuangan.pengeluaran') }}" class="{{ request()->routeIs('keuangan.pengeluaran*') ? 'aktif' : '' }}">Pengeluaran</a>
+            <a href="{{ route('keuangan.buku-kas') }}" class="{{ request()->routeIs('keuangan.buku-kas') ? 'aktif' : '' }}">Buku Kas</a>
             <a href="{{ route('master.supplier') }}" class="{{ request()->routeIs('master.supplier*') ? 'aktif' : '' }}">Pemasok</a>
         @endif
 

@@ -4,7 +4,7 @@
     Dipakai oleh Satuan Jual, Satuan Beli, Kategori Pengeluaran, dan
     Kategori Pemasukan supaya keempat laman punya kontrol yang sama:
 
-    - Kolom "No." paling kiri = ID database (stabil walau nama berubah).
+    - Kolom "No." paling kiri = nomor urut tampil pada halaman ini.
     - Kolom "Nama" = nilai sekarang.
     - Kolom "Edit" = input inline berisi nilai sekarang; Enter menyimpan
       (AJAX) dan langsung mengganti nama.
@@ -65,10 +65,10 @@
                     <th class="tengah kolom-hapus">Hapus</th>
                 </tr>
             </thead>
-            <tbody id="isi-tabel">
+            <tbody id="isi-tabel" data-awal-nomor="{{ ($daftar->firstItem() ?? 1) - 1 }}">
                 @foreach ($daftar as $item)
                     <tr data-id="{{ $item->id }}">
-                        <td class="kolom-no">{{ $item->id }}</td>
+                        <td class="kolom-no">{{ ($daftar->firstItem() ?? 1) + $loop->index }}</td>
                         <td class="kolom-nama">
                             <strong class="teks-nama">{{ $item->nama }}</strong>
                             @if ($pakaiPrive && strtolower($item->nama) === 'prive')
@@ -200,6 +200,27 @@
         }
     }
 
+    /* Tulis ulang kolom "No." dengan nomor urut 1..n ditambah basis
+       halaman (`data-awal-nomor`). Baris kosong (＋) dilewati. */
+    function renumber() {
+        const awal = parseInt(isi.dataset.awalNomor || '0', 10) || 0;
+        let nomor = awal;
+
+        isi.querySelectorAll('tr').forEach(function (baris) {
+            if (baris.classList.contains('baris-baru')) {
+                return;
+            }
+
+            const sel = baris.querySelector('.kolom-no');
+            if (!sel) {
+                return;
+            }
+
+            nomor += 1;
+            sel.textContent = nomor;
+        });
+    }
+
     function pesan(teks, galat) {
         if (!kotakNotif) {
             return;
@@ -289,7 +310,7 @@
                 selNama.appendChild(lencana);
             }
 
-            pesan(hasil.message);
+            renumber();
         } catch (galat) {
             pesan(galat.message, true);
         } finally {
@@ -322,9 +343,9 @@
         kunciBaris(baris);
 
         try {
-            const hasil = await kirim('DELETE', ruteHapus.replace('__ID__', id), {});
+            await kirim('DELETE', ruteHapus.replace('__ID__', id), {});
             baris.remove();
-            pesan(hasil.message);
+            renumber();
         } catch (galat) {
             pesan(galat.message, true);
         } finally {
@@ -407,7 +428,7 @@
             const selProduk = pakaiProduk ? '<td class="tengah kolom-produk">0</td>' : '';
 
             baris.innerHTML =
-                '<td class="kolom-no">' + hasil.item.id + '</td>' +
+                '<td class="kolom-no"></td>' +
                 '<td class="kolom-nama"><strong class="teks-nama"></strong></td>' +
                 selKode +
                 selProduk +
@@ -415,6 +436,7 @@
                 '<td class="tengah kolom-hapus"><button type="button" class="tombol-minus" aria-label="Hapus" title="Hapus">−</button></td>';
 
             tulisSelBaris(baris, hasil.item);
+            renumber();
             // Kategori pengeluaran menandai baris "Prive" dengan lencana;
             // baris baru yang baru tersimpan harus ikut menampilkannya.
             if (hasil.item.prive) {
@@ -423,7 +445,6 @@
                 lencana.textContent = 'Prive';
                 baris.querySelector('.kolom-nama').appendChild(lencana);
             }
-            pesan(hasil.message);
         } catch (galat) {
             pesan(galat.message, true);
         } finally {

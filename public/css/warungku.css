@@ -299,6 +299,11 @@ a:hover { text-decoration: underline; }
     margin-top: 3px;
 }
 
+.judul-halaman.sambutan-beranda {
+    justify-content: center;
+    text-align: center;
+}
+
 /* Kartu statistik: flat tanpa blok warna per kartu; angka toska. */
 .baris-statistik {
     display: grid;
@@ -1200,14 +1205,16 @@ table.tabel tfoot td {
 
 /* Kotak metode bayar: simetris, rata kiri, sudut halus. */
 .metode-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    display: flex;
     gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 4px;
     margin-bottom: 4px;
 }
 
 .kotak-metode {
     display: flex;
+    flex: 0 0 calc((100% - 30px) / 4);
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
@@ -1775,6 +1782,15 @@ table.tabel tfoot td {
 }
 
 .tombol-ikon.email:hover { background: #1e293b; }
+
+/* Aksi pemasok: keempat tombol 30x30 seperti tombol hapus; logo WA/Gmail
+   berwarna di atas latar transparan. */
+.aksi-pemasok .tombol-ikon { width: 30px; height: 30px; }
+.aksi-pemasok .tombol-ikon img { width: 18px; height: 18px; }
+.aksi-pemasok .tombol-ikon.wa,
+.aksi-pemasok .tombol-ikon.email { background: transparent; border-color: var(--garis); }
+.aksi-pemasok .tombol-ikon.wa:hover,
+.aksi-pemasok .tombol-ikon.email:hover { background: var(--latar-lembut); }
 
 /* ---------- Popup detail pemasok (25 Des 2026) ---------- */
 .modal-detail-pemasok { max-width: 480px; }
@@ -4859,6 +4875,8 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
 .grafik-metrik .titik-hari-ini { stroke: var(--grafik-ungu); stroke-width: 6.5; }
 
 @media (max-width: 720px) {
+    .kotak-metode { flex-basis: calc((100% - 10px) / 2); }
+
     .isi-beranda {
         height: auto;
         min-height: calc(100vh - 60px);

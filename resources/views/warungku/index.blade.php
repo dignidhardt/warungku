@@ -2,6 +2,16 @@
 
 @section('judul', 'Warungku')
 
+@push('gaya')
+    <style>
+        .form-pilih-warung .sandi-warung {
+            display: block;
+            width: 100%;
+            margin-top: 8px;
+        }
+    </style>
+@endpush
+
 @section('konten')
     {{-- Container PATOKAN yang sama dengan laman Pengaturan/Tutup Buku. --}}
     <div class="kontainer-patokan kontainer-warungku">
@@ -75,6 +85,10 @@
                         <form action="{{ route('warungku.pilih', $warung) }}" method="POST"
                               class="form-pilih-warung">
                             @csrf
+                            <input type="password" name="password" required autocomplete="current-password"
+                                   class="sandi-warung"
+                                   aria-label="Kata sandi warung {{ $warung->nama }}"
+                                   placeholder="Kata sandi warung">
                             <button type="submit"
                                     class="item-warung kartu-pilih-warung"
                                     @disabled(! $warung->aktif)
@@ -126,6 +140,10 @@
                         <form action="{{ route('warungku.pilih', $warung) }}" method="POST"
                               class="form-pilih-warung">
                             @csrf
+                            <input type="password" name="password" required autocomplete="current-password"
+                                   class="sandi-warung"
+                                   aria-label="Kata sandi warung {{ $warung->nama }}"
+                                   placeholder="Kata sandi warung">
                             <button type="submit"
                                     class="item-warung kartu-pilih-warung"
                                     @disabled(! $warung->aktif || $pending)

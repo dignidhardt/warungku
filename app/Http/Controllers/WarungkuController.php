@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -143,6 +144,12 @@ class WarungkuController extends Controller
 
         if (! $warung->aktif) {
             return back()->with('error', 'Warung ini tidak aktif.');
+        }
+
+        $sandi = (string) $request->input('password', '');
+
+        if ($sandi === '' || ! Hash::check($sandi, (string) $warung->password)) {
+            return back()->with('error', 'Kata sandi warung salah.')->withInput($request->except('password'));
         }
 
         $peran = (string) $keanggotaan->pivot->peran;
@@ -394,6 +401,11 @@ class WarungkuController extends Controller
         }
 
         $peranBaru = (string) $data['peran'];
+
+        // Peran admin tidak bisa diturunkan lewat laman konfigurasi.
+        if ($baris->peran === AnggotaWarung::PERAN_ADMIN && $peranBaru !== AnggotaWarung::PERAN_ADMIN) {
+            return back()->with('error', 'Peran admin tetap.');
+        }
 
         // Minimal satu admin harus tersisa di warung.
         if ($baris->peran === AnggotaWarung::PERAN_ADMIN && $peranBaru !== AnggotaWarung::PERAN_ADMIN) {

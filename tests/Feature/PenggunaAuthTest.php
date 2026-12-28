@@ -910,7 +910,7 @@ class PenggunaAuthTest extends TestCase
         $pengguna->warungs()->attach($warung->getKey(), ['peran' => \App\Models\AnggotaWarung::PERAN_KASIR]);
 
         $this->actingAs($pengguna, 'pengguna')
-            ->post(route('warungku.pilih', $warung))
+            ->post(route('warungku.pilih', $warung), ['password' => 'rahasia123'])
             ->assertRedirect(route('home'));
 
         $panel = User::withoutGlobalScope('warung')

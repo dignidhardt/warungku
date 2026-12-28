@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Stok;
 use App\Models\Transaksi;
+use App\Services\LaporanService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -38,15 +39,22 @@ class LaporanTest extends TestCase
         $this->jual($admin, $produk, 4);
         $this->jual($admin, $produk, 6);
 
-        $response = $this->actingAs($admin)->get(route('laporan.index'))->assertOk();
+        $rentang = [
+            'dari' => now()->startOfMonth()->toDateString(),
+            'sampai' => now()->toDateString(),
+        ];
+
+        $response = $this->actingAs($admin)
+            ->get(route('keuangan.laba-rugi', $rentang))
+            ->assertOk();
 
         // 10 pcs x 3.000 = 30.000 omzet; laba (3000-2000) x 10 = 10.000.
-        $response->assertViewHas('ringkasan', function (array $ringkasan) {
-            return $ringkasan['omzet'] === 30000
-                && $ringkasan['laba'] === 10000
-                && $ringkasan['jumlah_transaksi'] === 2
-                && $ringkasan['jumlah_item'] === 10;
-        });
+        // Omzet & laba kini tampil di laman Laba Rugi, bukan Laporan.
+        $response->assertSee('Rp 30.000,00', false)
+            ->assertSee('Rp 10.000,00', false)
+            ->assertSee('Penjualan')
+            ->assertSee('Harga pokok penjualan')
+            ->assertSee('Laba kotor');
     }
 
     public function test_export_excel_menghasilkan_file_xlsx(): void
@@ -114,12 +122,23 @@ class LaporanTest extends TestCase
         $this->jual($admin, $teh, 8);
         $this->jual($admin, $kopi, 2);
 
-        $this->actingAs($admin)
-            ->get(route('laporan.index'))
-            ->assertViewHas('produkTerlaris', function ($terlaris) {
-                return $terlaris->first()['nama'] === 'Teh'
-                    && $terlaris->first()['qty'] === 8;
-            });
+        // Produk terlaris kini hanya di laporan ekspor PDF. Teks PDF
+        // terkompresi tidak bisa dicari mentah, jadi urutannya dibuktikan
+        // lewat service yang sama persis dengan yang memberi makan PDF.
+        $transaksi = Transaksi::query()->get();
+        $terlaris = app(LaporanService::class)->produkTerlaris($transaksi);
+
+        $this->assertSame('Teh', $terlaris->first()['nama']);
+        $this->assertSame(8, (int) $terlaris->first()['qty']);
+        $this->assertSame('Kopi', $terlaris->last()['nama']);
+
+        $resp = $this->actingAs($admin)->get(route('laporan.pdf'));
+
+        $resp->assertOk();
+        $this->assertStringContainsString(
+            'application/pdf',
+            (string) $resp->headers->get('content-type')
+        );
     }
 
     public function test_filter_bulan_dan_tahun_di_luar_rentang_dinormalkan(): void
@@ -129,7 +148,7 @@ class LaporanTest extends TestCase
         // ?bulan=99&tahun=1 tidak boleh membuat halaman error; keduanya
         // diabaikan dan rentang jatuh ke awal–akhir bulan berjalan.
         $this->actingAs($admin)
-            ->get(route('laporan.index', ['bulan' => 99, 'tahun' => 1]))
+            ->get(route('keuangan.laba-rugi', ['bulan' => 99, 'tahun' => 1]))
             ->assertOk()
             ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
             ->assertViewHas('sampaiInput', now()->endOfMonth()->toDateString());
@@ -158,19 +177,19 @@ class LaporanTest extends TestCase
 
         // dari=sampai=hari ini: omzet hanya transaksi hari ini.
         $this->actingAs($admin)
-            ->get(route('laporan.index', [
+            ->get(route('keuangan.laba-rugi', [
                 'dari' => now()->toDateString(),
                 'sampai' => now()->toDateString(),
             ]))
             ->assertOk()
-            ->assertViewHas('ringkasan', function (array $ringkasan) {
-                return $ringkasan['omzet'] === 4000
-                    && $ringkasan['jumlah_transaksi'] === 1;
+            ->assertViewHas('data', function (array $data) {
+                return $data['penjualan'] === 4000
+                    && $data['jumlah_transaksi'] === 1;
             });
 
         // Preset bulan-ini: dari tgl 1 bulan berjalan s.d. hari ini.
         $this->actingAs($admin)
-            ->get(route('laporan.index', ['rentang' => 'bulan-ini']))
+            ->get(route('keuangan.laba-rugi', ['rentang' => 'bulan-ini']))
             ->assertOk()
             ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
             ->assertViewHas('sampaiInput', now()->toDateString());
@@ -179,15 +198,15 @@ class LaporanTest extends TestCase
         $bulanLaluCarbon = now()->subMonthNoOverflow();
 
         $this->actingAs($admin)
-            ->get(route('laporan.index', [
+            ->get(route('keuangan.laba-rugi', [
                 'bulan' => $bulanLaluCarbon->month,
                 'tahun' => $bulanLaluCarbon->year,
             ]))
             ->assertOk()
             ->assertViewHas('dariInput', $bulanLaluTanggal)
-            ->assertViewHas('ringkasan', function (array $ringkasan) {
-                return $ringkasan['omzet'] === 8000
-                    && $ringkasan['jumlah_transaksi'] === 1;
+            ->assertViewHas('data', function (array $data) {
+                return $data['penjualan'] === 8000
+                    && $data['jumlah_transaksi'] === 1;
             });
     }
 
@@ -243,11 +262,15 @@ class LaporanTest extends TestCase
         $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
 
         foreach ([$gudang, $kasir] as $pengguna) {
-            foreach (['laporan.index', 'laporan.excel', 'laporan.pdf'] as $rute) {
+            foreach (['laporan.excel', 'laporan.pdf'] as $rute) {
                 $this->actingAs($pengguna)
                     ->get(route($rute))
                     ->assertRedirect(route('home'), "Peran {$pengguna->role} tidak boleh membuka $rute");
             }
         }
+
+        // /laporan tidak ada lagi (404 untuk semua peran).
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->get('/laporan')->assertNotFound();
     }
 }

@@ -110,7 +110,7 @@
                                             <a href="{{ $tautanWa }}" target="_blank" rel="noopener"
                                                class="tombol-ikon wa"
                                                aria-label="Kirim WhatsApp ke {{ $item->nama }}"
-                                               title="Minta restok via WhatsApp">WA</a>
+                                               title="Minta restok via WhatsApp"><img src="{{ asset('images/whatsapp.svg') }}" alt="" width="18" height="18"></a>
                                         @endif
 
                                         @if ($item->email)
@@ -119,7 +119,7 @@
                                                     data-subjek="{{ $subjekEmail }}"
                                                     data-isi="{{ $isiPesan }}"
                                                     aria-label="Kirim email ke {{ $item->nama }}"
-                                                    title="Minta restok via Email">✉</button>
+                                                    title="Minta restok via Email"><img src="{{ asset('images/gmail.svg') }}" alt="" width="18" height="18"></button>
                                         @endif
 
                                         <form action="{{ route('master.supplier.hapus', $item) }}" method="POST"
@@ -355,7 +355,6 @@
                         el.textContent = hasil.value || '—';
                     });
                 }
-                pesan(hasil.message);
             } catch (galat) {
                 // Gagal: kembalikan nilai lama, jangan tinggalkan input setengah jadi.
                 teks.textContent = nilaiLama || '—';

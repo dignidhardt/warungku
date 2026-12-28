@@ -75,7 +75,7 @@ class KonfigurasiWarungService
             ->where('ll.warung_id', $warung->getKey())
             ->orderByDesc('ll.logged_in_at')
             ->orderByDesc('ll.id')
-            ->limit(50)
+            ->limit(10)
             ->get(['ll.role', 'll.logged_in_at', 'u.name'])
             ->map(fn ($baris) => [
                 'nama' => $baris->name !== null ? (string) $baris->name : AnggotaWarung::label((string) $baris->role),

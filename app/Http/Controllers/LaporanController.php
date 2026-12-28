@@ -11,26 +11,6 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class LaporanController extends Controller
 {
-    public function index(Request $request, LaporanService $laporan)
-    {
-        $rentang = RentangTanggal::putuskan($request);
-        $dari = $rentang['dari'];
-        $sampai = $rentang['sampai'];
-
-        $transaksi = $laporan->transaksiRentang($dari, $sampai);
-
-        return view('laporan.index', [
-            'transaksi' => $transaksi,
-            'ringkasan' => $laporan->ringkasan($transaksi),
-            'hariIni' => $laporan->ringkasan($laporan->transaksiHariIni()),
-            'produkTerlaris' => $laporan->produkTerlaris($transaksi),
-            'dariInput' => $rentang['dariInput'],
-            'sampaiInput' => $rentang['sampaiInput'],
-            'dari' => $dari,
-            'sampai' => $sampai,
-        ]);
-    }
-
     public function exportExcel(Request $request)
     {
         $rentang = RentangTanggal::putuskan($request);

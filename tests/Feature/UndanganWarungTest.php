@@ -445,7 +445,7 @@ class UndanganWarungTest extends TestCase
 
         $respons = $this->actingAs($target, 'pengguna')
             ->from(route('warungku.index'))
-            ->post(route('warungku.pilih', $warung));
+            ->post(route('warungku.pilih', $warung), ['password' => 'rahasia123']);
 
         $respons->assertRedirect(route('warungku.index'));
         $respons->assertSessionHas('error', 'Terima undangan ini dulu lewat tombol Surat.');

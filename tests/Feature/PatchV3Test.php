@@ -76,6 +76,8 @@ class PatchV3Test extends TestCase
 
         // Sejak UI lanjutan: Data Warung menjadi parent <details> dengan 7
         // sub-laman, dan Keuangan dipecah menjadi tiga laman kanonik.
+        // Pemasukan & Pengeluaran kini tab dalam Buku Kas (bukan laman
+        // mandiri); ketiganya menyalakan menu yang sama: Buku Kas.
         $harapan = [
             'master.kategori' => 'Kategori Produk',
             'master.kategori-pengeluaran' => 'Kategori Pengeluaran',
@@ -85,8 +87,6 @@ class PatchV3Test extends TestCase
             'stok.index' => 'Inventaris',
             'stok.riwayat' => 'Inventaris',
             'pembelian.index' => 'Inventaris',
-            'keuangan.pemasukan' => 'Pemasukan',
-            'keuangan.pengeluaran' => 'Pengeluaran',
             'keuangan.index' => 'Ringkasan',
             'keuangan.laba-rugi' => 'Laba Rugi',
             'keuangan.buku-kas' => 'Buku Kas',
@@ -99,6 +99,17 @@ class PatchV3Test extends TestCase
             $this->assertCount(1, $aktif, "Menu aktif di $rute harus tepat satu: ".implode(', ', $aktif));
             $this->assertSame($label, $aktif[0], "Menu yang menyala di $rute salah.");
         }
+
+        foreach (['pemasukan', 'pengeluaran', 'semua'] as $jenis) {
+            $html = $this->actingAs($admin)
+                ->get(route('keuangan.buku-kas', ['jenis' => $jenis]))
+                ->assertOk()
+                ->getContent();
+            $aktif = $this->menuAktif($html);
+
+            $this->assertCount(1, $aktif, "Menu aktif di buku-kas?jenis=$jenis harus tepat satu: ".implode(', ', $aktif));
+            $this->assertSame('Buku Kas', $aktif[0], "Menu yang menyala di buku-kas?jenis=$jenis salah.");
+        }
     }
 
     public function test_laman_pemasukan_memuat_form_simpan_dan_tetap_log(): void
@@ -108,19 +119,20 @@ class PatchV3Test extends TestCase
         // Sejak S4 form "Simpan Pemasukan" pindah dari Inventaris ke laman
         // ini, jadi laman Pemasukan sekarang log + pintu input.
         $this->actingAs($admin)
-            ->get(route('keuangan.pemasukan'))
+            ->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))
             ->assertOk()
             ->assertSee('Simpan Pemasukan')
             ->assertSee(route('stok.pemasukan.simpan'));
 
-        // Pintu lama (POST ke /keuangan/pemasukan) tetap mati.
+        // Pintu lama (POST ke /keuangan/pemasukan) mati total: route laman
+        // Pemasukan dihapus, jadi 404 (bukan 405).
         $this->actingAs($admin)
             ->post('/keuangan/pemasukan', [
                 'kategori_id' => 1,
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 1000,
             ])
-            ->assertStatus(405);
+            ->assertNotFound();
     }
 
     public function test_laman_pengeluaran_memuat_form_simpan_dan_tetap_log(): void
@@ -129,7 +141,7 @@ class PatchV3Test extends TestCase
 
         // Sejak S4 form "Simpan Pengeluaran" pindah dari Inventaris ke sini.
         $this->actingAs($admin)
-            ->get(route('keuangan.pengeluaran'))
+            ->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))
             ->assertOk()
             ->assertSee('Simpan Pengeluaran')
             ->assertDontSee('Catat Pembelian Barang')
@@ -144,7 +156,7 @@ class PatchV3Test extends TestCase
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 1000,
             ])
-            ->assertStatus(405);
+            ->assertNotFound();
     }
 
     public function test_riwayat_stok_dan_riwayat_pembelian_punya_laman_sendiri(): void

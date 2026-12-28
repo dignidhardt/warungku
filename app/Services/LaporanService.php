@@ -7,6 +7,7 @@ use App\Models\Pengeluaran;
 use App\Models\Retur;
 use App\Models\Stok;
 use App\Models\Transaksi;
+use App\Support\GrafikMetrik;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -246,6 +247,61 @@ class LaporanService
             'bulan' => $mulai->format('Y-m'),
             'jumlah_hari' => $jumlahHari,
             'harian' => $harian,
+        ];
+    }
+
+    /**
+     * Metrik ringkas untuk grafik Beranda pada satu rentang tanggal.
+     *
+     * @return array{
+     *     metrik: list<array{kunci:string, judul:string, nilai:int, rupiah:bool, info:string|null, seri:array<int, int|null>, grafik:array}>,
+     *     bulanGrafik: string
+     * }
+     */
+    public function metrikDashboard(Carbon $dari, Carbon $sampai): array
+    {
+        $labaRugi = $this->labaRugiRentang($dari, $sampai);
+
+        $awalBulan = $dari->copy()->startOfMonth();
+        $seri = $this->seriHarianBulan($awalBulan);
+        $hariIni = Carbon::today();
+
+        $definisi = [
+            'omzet' => ['judul' => 'Omzet', 'kolom' => 'penjualan'],
+            'omzet_bersih' => ['judul' => 'Omzet Bersih', 'kolom' => 'omzet_bersih'],
+            'laba_kotor' => ['judul' => 'Laba Kotor', 'kolom' => 'laba_kotor'],
+            'laba_bersih' => ['judul' => 'Laba Bersih', 'kolom' => 'laba_bersih'],
+        ];
+
+        $info = [
+            'omzet' => null,
+            'omzet_bersih' => $labaRugi['jumlah_transaksi'].' nota',
+            'laba_kotor' => 'HPP '.uang($labaRugi['hpp']),
+            'laba_bersih' => 'Setelah biaya operasional',
+        ];
+
+        $metrik = [];
+
+        foreach ($definisi as $kunci => $baris) {
+            $seriMetrik = [];
+            foreach ($seri['harian'] as $hari => $dataHari) {
+                $seriMetrik[$hari] = $dataHari === null ? null : (int) $dataHari[$baris['kolom']];
+            }
+
+            $metrik[] = [
+                'kunci' => $kunci,
+                'judul' => $baris['judul'],
+                'nilai' => (int) $labaRugi[$baris['kolom']],
+                'rupiah' => true,
+                'info' => $info[$kunci],
+                'seri' => $seriMetrik,
+                'grafik' => GrafikMetrik::susun($seriMetrik, $awalBulan, $hariIni),
+            ];
+        }
+
+        return [
+            'metrik' => $metrik,
+            'bulanGrafik' => $seri['bulan'],
         ];
     }
 

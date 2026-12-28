@@ -76,7 +76,7 @@ class PatchFixTest extends TestCase
             'stok_minimal' => 2,
         ]);
 
-        foreach (['transaksi.index', 'transaksi.riwayat', 'stok.index', 'laporan.index'] as $rute) {
+        foreach (['transaksi.index', 'transaksi.riwayat', 'stok.index'] as $rute) {
             $html = $this->actingAs($admin)->get(route($rute))->assertOk()->getContent();
 
             // Tidak boleh ada format lama tanpa desimal.
@@ -165,13 +165,16 @@ class PatchFixTest extends TestCase
 
         foreach ([
             'stok.index',
-            'keuangan.pengeluaran',
             'master.supplier',
             'master.supplier.create',
             'home',
         ] as $rute) {
             $this->actingAs($gudang)->get(route($rute))->assertOk("Gudang harus bisa membuka $rute");
         }
+
+        $this->actingAs($gudang)
+            ->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))
+            ->assertOk();
     }
 
     public function test_tombol_mulai_transaksi_sudah_tidak_ada_di_beranda(): void
@@ -205,20 +208,23 @@ class PatchFixTest extends TestCase
         foreach ([
             'keuangan.index',
             'keuangan.laba-rugi',
-            'keuangan.buku-kas',
-            'keuangan.pemasukan',
             'master.kategori',
             'master.satuan-jual',
             'master.satuan-beli',
             'master.kategori-pengeluaran',
             'master.kategori-pemasukan',
             'stok.create',
-            'laporan.index',
         ] as $rute) {
             $this->actingAs($gudang)
                 ->get(route($rute))
                 ->assertRedirect(route('home'), "Gudang tidak boleh membuka $rute");
         }
+
+        // Gudang boleh membuka Buku Kas, tetapi tombol tambah pemasukan khusus admin.
+        $this->actingAs($gudang)
+            ->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))
+            ->assertOk()
+            ->assertDontSee('id="tombol-tambah-pemasukan"', false);
 
         $this->actingAs($gudang)->get('/users')->assertNotFound();
         $this->actingAs($gudang)->get('/master/data-warung')->assertNotFound();
@@ -381,11 +387,13 @@ class PatchFixTest extends TestCase
 
     public function test_sidebar_gudang_sesuai_hak_akses(): void
     {
-        // Gudang: Beranda, Inventaris, Pengeluaran, Pemasok. Tidak ada Kasir /
+        // Gudang: Beranda, Inventaris, Buku Kas, Pemasok. Tidak ada Kasir /
         // Laporan / Tutup Buku. Tautan "Riwayat Stok" dan "Riwayat Pembelian"
         // tidak ada di sidebar (akses lewat tombol di Inventaris), dan master
         // data hanya lewat "Data Warung" (admin). Pemasok TETAP ada karena
-        // `master.supplier` memang boleh untuk gudang.
+        // `master.supplier` memang boleh untuk gudang. Buku Kas memuat tab
+        // Pengeluaran (laman Pengeluaran mandiri sudah dihapus); label menu
+        // gudang kini "Buku Kas", bukan "Pengeluaran".
         $gudang = $this->gudang();
 
         $html = $this->actingAs($gudang)->get(route('home'))->assertOk()->getContent();
@@ -404,7 +412,7 @@ class PatchFixTest extends TestCase
             $m2[1]
         );
 
-        foreach (['Beranda', 'Inventaris', 'Pengeluaran', 'Pemasok'] as $menu) {
+        foreach (['Beranda', 'Inventaris', 'Buku Kas', 'Pemasok'] as $menu) {
             $this->assertContains($menu, $menuTersedia, "Menu {$menu} harus ada untuk Gudang.");
         }
 

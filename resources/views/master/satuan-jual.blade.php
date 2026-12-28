@@ -9,10 +9,6 @@
                 <h2>Satuan Jual</h2>
             </div>
         </div>
-
-        <div class="flex">
-            <a href="{{ route('master.satuan-beli') }}" class="tombol abu">Satuan Beli</a>
-        </div>
     </div>
 
     @include('partials.pesan-global')

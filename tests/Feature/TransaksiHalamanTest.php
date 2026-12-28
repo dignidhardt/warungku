@@ -28,10 +28,16 @@ class TransaksiHalamanTest extends TestCase
     {
         $kasir = User::factory()->create(['role' => User::ROLE_KASIR]);
 
-        $this->actingAs($kasir)
+        $html = $this->actingAs($kasir)
             ->get(route('transaksi.index'))
             ->assertOk()
-            ->assertSee('Keranjang');
+            ->assertSee('Keranjang')
+            ->assertSee('qty-naik')
+            ->assertSee('qty-turun')
+            ->assertSee('popup-kasir')
+            ->getContent();
+
+        $this->assertStringNotContainsString(' data-rupiah data-rupiah-asli', $html);
     }
 
     public function test_halaman_kasir_rusak_jika_produk_kosong(): void
@@ -43,7 +49,7 @@ class TransaksiHalamanTest extends TestCase
         $this->actingAs($kasir)
             ->get(route('transaksi.index'))
             ->assertOk()
-            ->assertSee('Belum ada produk yang stoknya tersedia');
+            ->assertDontSee('Belum ada produk yang stoknya tersedia');
     }
 
     public function test_halaman_kasir_dua_kolom_dengan_keranjang_di_kanan(): void
@@ -114,7 +120,6 @@ class TransaksiHalamanTest extends TestCase
             'transaksi.index' => route('transaksi.index'),
             'transaksi.riwayat' => route('transaksi.riwayat'),
             'stok.index' => route('stok.index'),
-            'laporan.index' => route('laporan.index'),
             'keuangan.index' => route('keuangan.index'),
         ];
 
@@ -231,12 +236,11 @@ class TransaksiHalamanTest extends TestCase
             'transaksi.riwayat' => route('transaksi.riwayat'),
             'stok.index' => route('stok.index'),
             'stok.create' => route('stok.create'),
-            'laporan.index' => route('laporan.index'),
             'keuangan.index' => route('keuangan.index'),
             'keuangan.laba-rugi' => route('keuangan.laba-rugi'),
             'keuangan.buku-kas' => route('keuangan.buku-kas'),
-            'keuangan.pengeluaran' => route('keuangan.pengeluaran'),
-            'keuangan.pemasukan' => route('keuangan.pemasukan'),
+            'keuangan.pengeluaran' => route('keuangan.buku-kas', ['jenis' => 'pengeluaran']),
+            'keuangan.pemasukan' => route('keuangan.buku-kas', ['jenis' => 'pemasukan']),
             'master.kategori-pengeluaran' => route('master.kategori-pengeluaran'),
             'master.kategori-pemasukan' => route('master.kategori-pemasukan'),
             'master.kategori' => route('master.kategori'),

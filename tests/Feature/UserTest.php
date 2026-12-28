@@ -181,7 +181,7 @@ class UserTest extends TestCase
         );
     }
 
-    public function test_admin_bisa_diturunkan_bila_ada_admin_lain(): void
+    public function test_admin_tidak_bisa_diturunkan(): void
     {
         $warung = $this->buatWarung();
         $admin = $this->admin($warung);
@@ -189,15 +189,18 @@ class UserTest extends TestCase
         $adminDua = $this->buatPengguna();
         $keanggotaanDua = $this->lekatkan($adminDua, $warung, AnggotaWarung::PERAN_ADMIN);
 
+        // Peran admin kini tetap: POST penurunan ditolak.
         $this->actingAs($admin, 'pengguna')
+            ->from(route('warungku.konfigurasi', $warung))
             ->post(route('warungku.konfigurasi.peran', $warung), [
                 'keanggotaan' => $keanggotaanDua,
                 'peran' => AnggotaWarung::PERAN_KASIR,
             ])
-            ->assertRedirect(route('warungku.konfigurasi', $warung));
+            ->assertRedirect(route('warungku.konfigurasi', $warung))
+            ->assertSessionHas('error', 'Peran admin tetap.');
 
         $this->assertSame(
-            AnggotaWarung::PERAN_KASIR,
+            AnggotaWarung::PERAN_ADMIN,
             DB::table('anggota_warung')->where('id', $keanggotaanDua)->value('peran')
         );
     }

@@ -22,6 +22,21 @@
     .tambah-produk input { height: 38px; }
     .tambah-produk .tombol { height: 38px; flex: 0 0 auto; }
 
+    /* Stepper jumlah: dua tombol segitiga menumpuk setinggi input (17+4+17). */
+    .stepper-qty { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+    .stepper-qty .stepper-tombol {
+        width: 44px;
+        height: 17px;
+        min-height: 17px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    #qty-produk { -moz-appearance: textfield; appearance: textfield; }
+    #qty-produk::-webkit-outer-spin-button,
+    #qty-produk::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
     /* Saran pencarian produk: replaces datalist, which is awkward on a phone.
        Dipakai `position: fixed` supaya tidak ikut terpotong kotak tabel. */
     .saran-produk {
@@ -56,6 +71,23 @@
 
     /* Papan total di kartu Transaksi (kolom kiri). */
     .papan-total { margin-bottom: 16px; }
+
+    /* Popup top-layer di atas halaman, tidak menangkap klik. */
+    .popup-kasir {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 200;
+        pointer-events: none;
+        background: var(--merah, #c0392b);
+        color: #fff;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-weight: 600;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, .25);
+    }
+    .popup-kasir[hidden] { display: none; }
 </style>
 @endpush
 
@@ -70,6 +102,7 @@
 
     {{-- Tempat pesan dari JS: satu wadah, bukan alert() yang memblokir. --}}
     <div id="pesan-kasir"></div>
+    <div id="popup-kasir" class="popup-kasir" hidden></div>
 
     <div class="kasir-grid">
         <div class="kasir-kiri">
@@ -89,15 +122,21 @@
                         <label for="qty-produk">Jumlah</label>
                         <input type="number" id="qty-produk" value="1" min="1" step="1">
                     </div>
+                    <div class="stepper-qty">
+                        <button type="button" id="qty-naik" class="tombol hijau stepper-tombol" aria-label="Tambah jumlah">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+                                <path d="M12 7l6 9H6z"/>
+                            </svg>
+                        </button>
+                        <button type="button" id="qty-turun" class="tombol hijau stepper-tombol" aria-label="Kurangi jumlah">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+                                <path d="M12 17L6 8h12z"/>
+                            </svg>
+                        </button>
+                    </div>
 
                     <button type="button" id="btn-tambah" class="tombol">+ Tambah</button>
                 </div>
-
-                @if ($produk->isEmpty())
-                    <div class="pesan galat" style="margin-top:16px; margin-bottom:0;">
-                        Belum ada produk yang stoknya tersedia. Tambahkan produk di menu Inventaris.
-                    </div>
-                @endif
             </div>
 
             {{-- ---------- Transaksi: grand total & pembayaran ---------- --}}
@@ -160,7 +199,7 @@
 
                 <div class="baris-bayar">
                     <label for="input-bayar">Uang Diterima</label>
-                    <input type="text" id="input-bayar" inputmode="numeric" data-rupiah
+                    <input type="text" id="input-bayar" inputmode="numeric"
                            data-rupiah-asli="bayar" placeholder="0">
                 </div>
 
@@ -798,6 +837,7 @@
     const elMetodeGrid = document.getElementById('metode-grid');
     const btnSimpan = document.getElementById('btn-simpan');
     const wadahPesan = document.getElementById('pesan-kasir');
+    const elPopup = document.getElementById('popup-kasir');
     const wadahSaran = document.getElementById('daftar-saran');
 
     const modalQris = document.getElementById('modal-qris');
@@ -890,6 +930,17 @@
         div.className = 'pesan ' + (jenis || 'galat') + ' pesan-kasir';
         div.textContent = teks;
         wadahPesan.appendChild(div);
+    }
+
+    let timerPopup = null;
+
+    function tampilkanPopup(teks) {
+        elPopup.textContent = teks;
+        elPopup.hidden = false;
+        clearTimeout(timerPopup);
+        timerPopup = setTimeout(function () {
+            elPopup.hidden = true;
+        }, 5000);
     }
 
     /* ---------- Pencarian dengan saran ---------- */
@@ -1618,7 +1669,7 @@
             });
 
             if (!cocok) {
-                tampilkanPesan('Produk tidak dikenali. Pilih dari daftar yang muncul saat mengetik.');
+                tampilkanPopup('Produk tidak dikenali. Pilih dari daftar yang muncul saat mengetik.');
                 elCari.focus();
                 return;
             }
@@ -1654,6 +1705,55 @@
     });
 
     elBayar.addEventListener('input', hitungKembalian);
+
+    // Uang Diterima diformat langsung di sini (bukan oleh rupiah.js, yang
+    // sudah dilepas dari input ini lewat hilangnya atribut data-rupiah).
+    // Angka mentah disimpan terpisah dari tampilan. Membaca semua digit dari
+    // tampilan terformat ikut membawa dua nol desimal (",00"), sehingga
+    // setiap ketikan mengalikan nilai dengan 100. Karena itu yang dibaca
+    // hanya bagian sebelum koma desimal; posisi kursor dipertahankan dari
+    // jumlah digit integer di kirinya.
+    let bayarMentah = '';
+    elBayar.addEventListener('input', function () {
+        const bagianInteger = elBayar.value.split(',')[0];
+        const posisiLama = elBayar.selectionStart || 0;
+        const digitKiri = elBayar.value.slice(0, posisiLama).split(',')[0].replace(/\D/g, '').length;
+
+        bayarMentah = bagianInteger.replace(/\D/g, '');
+        const angka = bayarMentah === '' ? 0 : parseInt(bayarMentah, 10);
+
+        elBayar.value = angka > 0 ? rupiah(angka) : '';
+        elBayarHidden.value = String(angka);
+        hitungKembalian();
+
+        if (digitKiri > 0 && document.activeElement === elBayar) {
+            let hitung = 0;
+            let posisiBaru = elBayar.value.length;
+            for (let i = 0; i < elBayar.value.length; i++) {
+                if (elBayar.value[i] === ',') {
+                    break;
+                }
+                if (/\d/.test(elBayar.value[i])) {
+                    hitung++;
+                    if (hitung === digitKiri) {
+                        posisiBaru = i + 1;
+                        break;
+                    }
+                }
+            }
+            elBayar.setSelectionRange(posisiBaru, posisiBaru);
+        }
+    });
+
+    document.getElementById('qty-naik').addEventListener('click', function () {
+        elQty.value = (parseInt(elQty.value, 10) || 0) + 1;
+        elQty.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    document.getElementById('qty-turun').addEventListener('click', function () {
+        elQty.value = Math.max(1, (parseInt(elQty.value, 10) || 0) - 1);
+        elQty.dispatchEvent(new Event('input', { bubbles: true }));
+    });
 
     // Tombol Batal di popup gateway: tutup tanpa efek, keranjang dipertahankan.
     document.getElementById('btn-tutup-qris').addEventListener('click', tutupModalQris);

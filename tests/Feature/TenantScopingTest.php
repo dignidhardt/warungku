@@ -308,7 +308,7 @@ class TenantScopingTest extends TestCase
         $this->app['auth']->shouldUse('web');
 
         $this->actingAs($penggunaB, 'pengguna')
-            ->post(route('warungku.pilih', $warungB))
+            ->post(route('warungku.pilih', $warungB), ['password' => 'rahasia123'])
             ->assertRedirect(route('home'));
 
         $panel = User::withoutGlobalScope('warung')
@@ -343,7 +343,7 @@ class TenantScopingTest extends TestCase
 
         $this->actingAs($pengguna, 'pengguna')
             ->from(route('warungku.index'))
-            ->post(route('warungku.pilih', $warungA))
+            ->post(route('warungku.pilih', $warungA), ['password' => 'rahasia123'])
             ->assertRedirect(route('warungku.index'));
 
         $this->assertGuest('web');

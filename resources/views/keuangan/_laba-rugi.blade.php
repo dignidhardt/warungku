@@ -60,50 +60,20 @@
                 <text x="12" y="17" text-anchor="middle" font-size="6.5" font-weight="700" fill="currentColor" stroke="none">PDF</text>
             </svg>
         </button>
-    </div>
-</div>
-
-<div class="baris-statistik">
-    <div class="kartu mb-0" style="min-width: 340px;">
-        <h3>Catatan</h3>
-        <ul class="daftar-catatan">
-            <li>
-                <strong>Harga pokok</strong> memakai harga beli yang tersimpan di tiap nota, bukan
-                harga beli produk saat ini. Jadi laporan bulan lalu tidak berubah kalau harga kulakan naik.
-            </li>
-            <li>
-                <strong>Prive {{ uang($data['prive']) }}</strong> tidak dihitung
-                biaya usaha — itu pengambilan uang pribadi pemilik, bukan ongkos menjalankan warung.
-            </li>
-            <li>
-                <strong>Pembelian {{ uang($data['pembelian']) }}</strong> juga
-                tidak muncul di sini: pembelian menambah persediaan (aset), sedangkan yang jadi biaya
-                adalah harga pokok barang yang benar-benar terjual.
-            </li>
-        </ul>
-    </div>
-
-    <div class="kartu mb-0" style="min-width: 300px;">
-        <h3>Ringkas</h3>
-        <div class="baris-data">
-            <div>Omzet bersih</div>
-            <div class="angka">{{ uang($data['omzet_bersih']) }}</div>
-        </div>
-        <div class="baris-data">
-            <div>Margin kotor</div>
-            <div class="angka">
-                {{ $data['omzet_bersih'] > 0 ? round($data['laba_kotor'] / $data['omzet_bersih'] * 100, 1) : 0 }}%
-            </div>
-        </div>
-        <div class="baris-data">
-            <div>Margin bersih</div>
-            <div class="angka">
-                {{ $data['omzet_bersih'] > 0 ? round($data['laba_bersih'] / $data['omzet_bersih'] * 100, 1) : 0 }}%
-            </div>
-        </div>
-        <div class="baris-data">
-            <div>Jumlah nota</div>
-            <div class="angka">{{ $data['jumlah_transaksi'] }}</div>
-        </div>
+        <a href="{{ route('laporan.excel', ['dari' => $dariInput, 'sampai' => $sampaiInput]) }}" class="tombol hijau tombol-ekspor" aria-label="Export Excel" title="Export Excel">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
+                <path d="M14 2v4h4"></path>
+                <path d="M8 10.5h8v9H8z"></path>
+                <path d="M12 10.5v9M8 15h8"></path>
+            </svg>
+        </a>
+        <a href="{{ route('laporan.pdf', ['dari' => $dariInput, 'sampai' => $sampaiInput]) }}" class="tombol merah tombol-ekspor" aria-label="Export PDF" title="Export PDF">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 2h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
+                <path d="M14 2v4h4"></path>
+                <text x="12" y="17" text-anchor="middle" font-size="6.5" font-weight="700" fill="currentColor" stroke="none">PDF</text>
+            </svg>
+        </a>
     </div>
 </div>

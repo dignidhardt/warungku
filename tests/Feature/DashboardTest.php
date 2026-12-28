@@ -62,7 +62,7 @@ class DashboardTest extends TestCase
         $xpath = new DOMXPath($dom);
         $judul = [];
 
-        foreach ($xpath->query("//article[contains(@class,'baris-dashboard')]/button[contains(@class,'kepala-dashboard')]/span") as $span) {
+        foreach ($xpath->query("//article[contains(@class,'baris-dashboard')]/h3[contains(@class,'judul-baris')]") as $span) {
             $judul[] = trim($span->textContent);
         }
 
@@ -74,10 +74,13 @@ class DashboardTest extends TestCase
         $warung = $this->buatWarung();
         $admin = $this->buatUser($warung, User::ROLE_ADMIN);
 
-        $html = $this->actingAs($admin)->get(route('home'))->assertOk()->getContent();
+        // Empat metrik kini di Ringkasan (/keuangan), terbuka semua tanpa
+        // toggle; Beranda hanya sambutan.
+        $html = $this->actingAs($admin)->get(route('keuangan.index'))->assertOk()->getContent();
         $judul = $this->ambilJudulBaris($html);
 
         $this->assertSame(['Omzet', 'Omzet Bersih', 'Laba Kotor', 'Laba Bersih'], $judul);
+        $this->assertStringNotContainsString('kepala-dashboard', $html);
         $this->assertStringNotContainsString('>Transaksi<', $html);
 
         foreach ($judul as $teks) {
@@ -111,7 +114,7 @@ class DashboardTest extends TestCase
         $dari = now()->startOfMonth()->toDateString();
         $sampai = now()->endOfMonth()->toDateString();
 
-        $this->actingAs($admin)->get(route('home'))
+        $this->actingAs($admin)->get(route('keuangan.index'))
             ->assertOk()
             ->assertViewHas('dariInput', $dari)
             ->assertViewHas('sampaiInput', $sampai)
@@ -140,7 +143,7 @@ class DashboardTest extends TestCase
         $trx = $this->jual($admin, $produk, 2);
         Transaksi::whereKey($trx->id)->update(['created_at' => $bulanLalu]);
 
-        $respons = $this->actingAs($admin)->get(route('home', [
+        $respons = $this->actingAs($admin)->get(route('keuangan.index', [
             'dari' => $bulanLalu->toDateString(),
             'sampai' => $bulanLalu->copy()->endOfMonth()->toDateString(),
         ]))->assertOk();
@@ -163,7 +166,7 @@ class DashboardTest extends TestCase
 
         $this->jual($admin, $produk, 2);
 
-        $this->actingAs($admin)->get(route('home', ['dari' => '0000-13-45']))
+        $this->actingAs($admin)->get(route('keuangan.index', ['dari' => '0000-13-45']))
             ->assertOk()
             ->assertViewHas('dariInput', now()->startOfMonth()->toDateString())
             ->assertViewHas('metrik', function (array $metrik) {
@@ -178,7 +181,8 @@ class DashboardTest extends TestCase
         $warung = $this->buatWarung();
         $admin = $this->buatUser($warung, User::ROLE_ADMIN);
 
-        $html = $this->actingAs($admin)->get(route('home'))->assertOk()->getContent();
+        // Ringkasan kini memuat filter bersama + empat metrik terbuka.
+        $html = $this->actingAs($admin)->get(route('keuangan.index'))->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, 'class="baris-filter filter-rentang'));
         $this->assertStringContainsString('name="dari"', $html);
@@ -193,7 +197,15 @@ class DashboardTest extends TestCase
         $this->assertNotFalse($posFilter);
         $this->assertNotFalse($posOmzet);
         $this->assertLessThan($posOmzet, $posFilter);
-        $this->assertGreaterThan(strpos($html, 'class="dasar-beranda"'), $posFilter);
+        $this->assertStringNotContainsString('tumpukan-dashboard', $html);
+        $this->assertStringNotContainsString('dasar-beranda', $html);
+
+        // Beranda kini hanya sambutan terpusat: tanpa filter & tanpa metrik.
+        $beranda = $this->actingAs($admin)->get(route('home'))->assertOk()->getContent();
+        $this->assertStringContainsString('Selamat Datang', $beranda);
+        $this->assertStringContainsString('sambutan-beranda', $beranda);
+        $this->assertStringNotContainsString('filter-rentang', $beranda);
+        $this->assertStringNotContainsString('tumpukan-dashboard', $beranda);
     }
 
     public function test_sidebar_kanan_stok_menipis_kondisional_dan_tanpa_lencana(): void
@@ -312,14 +324,23 @@ class DashboardTest extends TestCase
             $user = $this->buatUser($warung, $peran);
             $html = $this->actingAs($user)->get(route('home'))->assertOk()->getContent();
 
-            $this->assertSame(
-                ['Omzet', 'Omzet Bersih', 'Laba Kotor', 'Laba Bersih'],
-                $this->ambilJudulBaris($html),
-                "Empat baris harus tampil untuk {$peran}."
-            );
             $this->assertStringContainsString('id="sidebar-kanan"', $html);
             $this->assertStringContainsString('Stok Menipis', $html);
             $this->assertStringContainsString('Roti', $html);
+
+            if ($peran === User::ROLE_ADMIN) {
+                // Empat metrik kini di Ringkasan (khusus admin).
+                $ringkasan = $this->actingAs($user)->get(route('keuangan.index'))->assertOk()->getContent();
+                $this->assertSame(
+                    ['Omzet', 'Omzet Bersih', 'Laba Kotor', 'Laba Bersih'],
+                    $this->ambilJudulBaris($ringkasan),
+                    'Empat baris harus tampil untuk admin di Ringkasan.'
+                );
+            } else {
+                // Kasir/gudang: Beranda hanya sambutan, tanpa metrik.
+                $this->assertStringContainsString('Selamat Datang', $html);
+                $this->assertStringNotContainsString('baris-dashboard', $html);
+            }
         }
     }
 

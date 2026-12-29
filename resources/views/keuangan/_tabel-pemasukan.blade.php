@@ -5,12 +5,6 @@
 @endpush
 
 <div class="kartu">
-    @if (auth()->user()->isAdmin())
-        <div class="flex" style="margin-bottom:18px;">
-            <button type="button" class="tombol-tambah-baris" id="tombol-tambah-pemasukan"
-                    aria-label="Tambah Pemasukan" title="Tambah Pemasukan">＋</button>
-        </div>
-    @endif
 
     <div class="tabel-bungkus">
         <table class="tabel">
@@ -65,7 +59,6 @@
         return;
     }
 
-    const tombolTambah = document.getElementById('tombol-tambah-pemasukan');
     const btnTutup = document.getElementById('btn-tutup-pemasukan');
     const btnBatal = document.getElementById('btn-batal-pemasukan');
     const pilihKategori = document.getElementById('kategori-pemasukan');
@@ -73,11 +66,6 @@
     function tutup() {
         modal.hidden = true;
     }
-
-    if (tombolTambah) tombolTambah.addEventListener('click', function () {
-        modal.hidden = false;
-        pilihKategori.focus();
-    });
 
     btnTutup.addEventListener('click', tutup);
     btnBatal.addEventListener('click', tutup);

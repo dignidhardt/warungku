@@ -265,7 +265,7 @@ class KeuanganTest extends TestCase
 
         $this->assertDatabaseHas('pengeluarans', ['kategori_id' => $kategori->id]);
 
-        // Gudang kini BOLEH membuka tab Pemasukan di Buku Kas, tetapi tombol
+        // Gudang kini BOLEH membuka tab Pemasukan di Buku Kas, tetapi menu
         // tambah Pemasukan tetap khusus admin.
         $this->actingAs($gudang)->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))
             ->assertOk()
@@ -1256,37 +1256,28 @@ class KeuanganTest extends TestCase
     {
         $admin = $this->admin();
 
+        // Tombol ＋ di kepala tabel dihapus (29 Des 2026): tambah transaksi
+        // kini lewat menu sidebar kanan. Modal tetap tersembunyi default
+        // dan menu sidebar membuka modal yang sama.
         $this->actingAs($admin)
             ->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))
             ->assertOk()
             ->assertSee('id="modal-pengeluaran" hidden', false)
-            ->assertSee('aria-label="Tambah Pengeluaran"', false)
+            ->assertSee('data-buka-modal="pengeluaran"', false)
+            ->assertDontSee('id="tombol-tambah-pengeluaran"', false)
             ->assertSee('class="tab-judul-laman"', false)
             ->assertDontSee('class="baris-tambah"', false)
             ->assertDontSee('Riwayat Pengeluaran —');
-
-        // Tab judul laman di kartu filter muncul sebelum tombol ＋ di
-        // kartu tabel (posisi tombol-tambah arg2 harus lebih besar).
-        $html = $this->actingAs($admin)->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))->getContent();
-        $this->assertLessThan(
-            strpos($html, 'id="tombol-tambah-pengeluaran"'),
-            strpos($html, '<h2 class="tab-judul-laman">Buku Kas</h2>')
-        );
 
         $this->actingAs($admin)
             ->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))
             ->assertOk()
             ->assertSee('id="modal-pemasukan" hidden', false)
-            ->assertSee('aria-label="Tambah Pemasukan"', false)
+            ->assertSee('data-buka-modal="pemasukan"', false)
+            ->assertDontSee('id="tombol-tambah-pemasukan"', false)
             ->assertSee('class="tab-judul-laman"', false)
             ->assertDontSee('class="baris-tambah"', false)
             ->assertDontSee('Riwayat Pemasukan —');
-
-        $htmlPemasukan = $this->actingAs($admin)->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))->getContent();
-        $this->assertLessThan(
-            strpos($htmlPemasukan, 'id="tombol-tambah-pemasukan"'),
-            strpos($htmlPemasukan, '<h2 class="tab-judul-laman">Buku Kas</h2>')
-        );
     }
 
     public function test_validasi_gagal_membuka_kembali_popup_dengan_isian_lama(): void
@@ -1444,16 +1435,20 @@ class KeuanganTest extends TestCase
     {
         $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
 
+        // Menu sidebar kanan Tambah Pengeluaran tampil untuk gudang;
+        // tombol ＋ lama tidak ada lagi untuk peran mana pun.
         $this->actingAs($gudang)
             ->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))
             ->assertOk()
-            ->assertSee('aria-label="Tambah Pengeluaran"', false);
+            ->assertSee('data-buka-modal="pengeluaran"', false)
+            ->assertDontSee('id="tombol-tambah-pengeluaran"', false);
 
-        // Tab Pemasukan kini terbuka untuk gudang, tetapi tombol tambahnya
-        // tetap khusus admin.
+        // Tab Pemasukan kini terbuka untuk gudang, tetapi menu tambah
+        // Pemasukan tetap khusus admin.
         $this->actingAs($gudang)
             ->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))
             ->assertOk()
+            ->assertDontSee('data-buka-modal="pemasukan"', false)
             ->assertDontSee('id="tombol-tambah-pemasukan"', false);
     }
 

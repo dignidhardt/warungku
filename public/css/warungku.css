@@ -4915,21 +4915,30 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
     margin-top: 40px;
 }
 .tab-judul-laman {
+    /* Selector dua kelas (0-2-0) supaya mengalahkan aturan lama
+       `.kartu > h2` (0-1-1): tanpa ini tab mewarisi border-bottom,
+       font-size 16px, dan padding-bottom 10px dari aturan judul kartu
+       lama — garis bawah tab tetap terlihat dan teks terangkat. */
     position: absolute;
-    /* Garis bawah tab (border-bottom:0) harus mendarat tepat di border
-       atas kartu (1px dari tepi luar kartu): top = -(tinggi tab) + 1px.
-       Tinggi tab terukur 39.6px pada font UI -> top:-38px. Diukur ulang
-       di verifikasi browser (selisih bottom tab vs top kartu harus ~0). */
-    top: -38px;
+    /* Tinggi tab dikunci 36px (flex tengah): top = -(tinggi) + 1px border
+       kartu, supaya tepi bawah tab mendarat tepat di border atas kartu
+       dan menyatu tanpa garis. Diukur ulang di verifikasi browser. */
+    top: -35px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 3;
     margin: 0;
-    padding: 6px 18px 8px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 44px;
     background: var(--putih);
     border: 1px solid var(--garis);
     border-bottom: 0;
-    border-radius: var(--radius) var(--radius) 0 0;
+    /* Sudut bawah tab ikut melengkung (radius 16px = radius kartu):
+       titik temu tab dengan garis atas kartu tidak lagi 90 derajat. */
+    border-radius: var(--radius) var(--radius) var(--radius) var(--radius);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: .06em;
@@ -4937,6 +4946,14 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
     color: var(--teks);
     white-space: nowrap;
     line-height: 1.35;
+}
+.kartu > h2.tab-judul-laman {
+    /* Matikan sisa gaya judul kartu lama (garis bawah + jarak bawah)
+       yang spesifikasinya lebih tinggi dari kelas tunggal. */
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
+    font-size: 13px;
 }
 /* Label hanya untuk screen reader (field Dari/Sampai, Cari Transaksi):
    tidak terlihat, tetap terhubung via `for`. */
@@ -4959,8 +4976,16 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
 }
 /* Panel chatbot (halaman): target tab; panel punya border-radius sendiri. */
 .chatbot-panel-tetap { position: relative; }
-.chatbot-panel-tetap .tab-judul-laman { top: -38px; }
+.chatbot-panel-tetap .tab-judul-laman { top: -35px; }
 /* Dropdown Filter Jenis di form Buku Kas. */
+.baris-cari-bukukas {
+    flex: 1 1 100%;
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+}
+.baris-cari-bukukas .bidang { margin-bottom: 0; }
+.baris-cari-bukukas .bidang.cari { flex: 1; min-width: 200px; }
 .dropdown-jenis-wrap { position: relative; flex: 0 0 auto; }
 .dropdown-jenis-wrap .tombol { display: inline-flex; align-items: center; gap: 7px; }
 .ikon-corong { flex: 0 0 auto; }

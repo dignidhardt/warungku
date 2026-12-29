@@ -5,12 +5,6 @@
 @endpush
 
 <div class="kartu">
-    @if (auth()->user()->isAdmin() || auth()->user()->isGudang())
-        <div class="flex" style="margin-bottom:18px;">
-            <button type="button" class="tombol-tambah-baris" id="tombol-tambah-pengeluaran"
-                    aria-label="Tambah Pengeluaran" title="Tambah Pengeluaran">＋</button>
-        </div>
-    @endif
 
     <div class="tabel-bungkus">
         <table class="tabel">
@@ -84,7 +78,6 @@
         return;
     }
 
-    const tombolTambah = document.getElementById('tombol-tambah-pengeluaran');
     const btnTutup = document.getElementById('btn-tutup-pengeluaran');
     const btnBatal = document.getElementById('btn-batal-pengeluaran');
     const pilihKategori = document.getElementById('kategori_id');
@@ -92,11 +85,6 @@
     function tutup() {
         modal.hidden = true;
     }
-
-    if (tombolTambah) tombolTambah.addEventListener('click', function () {
-        modal.hidden = false;
-        pilihKategori.focus();
-    });
 
     btnTutup.addEventListener('click', tutup);
     btnBatal.addEventListener('click', tutup);

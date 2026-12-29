@@ -32,23 +32,27 @@
 
     <button type="submit" class="tombol tombol-lensa" aria-label="Tampilkan" title="Tampilkan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg></button>
 
-    <div class="bidang cari">
-        <label for="cari" class="label-sr">Cari Transaksi</label>
-        <input type="text" id="cari" name="cari" value="{{ $cari }}" placeholder="Cari transaksi" aria-label="Cari Transaksi">
-    </div>
-
-    <div class="dropdown-jenis-wrap">
-        <button type="button" class="tombol" id="tombol-filter-jenis" aria-haspopup="listbox" aria-expanded="false">
-            <svg class="ikon-corong" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true" focusable="false"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"></path></svg><span>Filter Jenis</span><svg class="dropdown-jenis-panah" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        <div class="dropdown-jenis-menu" id="menu-filter-jenis" role="listbox" hidden>
-            @foreach (['semua' => 'Semua', 'pemasukan' => 'Pemasukan', 'pengeluaran' => 'Pengeluaran'] as $kunci => $label)
-                <button type="button" class="dropdown-jenis-item{{ $jenisBukuKas === $kunci ? ' aktif' : '' }}" role="option" aria-selected="{{ $jenisBukuKas === $kunci ? 'true' : 'false' }}" data-jenis="{{ $kunci }}">{{ $label }}</button>
-            @endforeach
+    {{-- Baris cari TERPISAH di bawah baris filter tanggal (keputusan pemilik
+         29 Des 2026): satu baris sendiri, tidak menyatu dengan rentang. --}}
+    <div class="baris-cari-bukukas">
+        <div class="bidang cari">
+            <label for="cari" class="label-sr">Cari Transaksi</label>
+            <input type="text" id="cari" name="cari" value="{{ $cari }}" placeholder="Cari transaksi" aria-label="Cari Transaksi">
         </div>
-    </div>
 
-    @if ($cari !== '')
-        <a href="{{ route('keuangan.buku-kas', ['jenis' => $jenisBukuKas, 'dari' => $dariInput, 'sampai' => $sampaiInput]) }}" class="tombol abu">Reset</a>
-    @endif
+        <div class="dropdown-jenis-wrap">
+            <button type="button" class="tombol" id="tombol-filter-jenis" aria-haspopup="listbox" aria-expanded="false">
+                <svg class="ikon-corong" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true" focusable="false"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"></path></svg><span>Filter Jenis</span><svg class="dropdown-jenis-panah" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="dropdown-jenis-menu" id="menu-filter-jenis" role="listbox" hidden>
+                @foreach (['semua' => 'Semua', 'pemasukan' => 'Pemasukan', 'pengeluaran' => 'Pengeluaran'] as $kunci => $label)
+                    <button type="button" class="dropdown-jenis-item{{ $jenisBukuKas === $kunci ? ' aktif' : '' }}" role="option" aria-selected="{{ $jenisBukuKas === $kunci ? 'true' : 'false' }}" data-jenis="{{ $kunci }}">{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+
+        @if ($cari !== '')
+            <a href="{{ route('keuangan.buku-kas', ['jenis' => $jenisBukuKas, 'dari' => $dariInput, 'sampai' => $sampaiInput]) }}" class="tombol abu">Reset</a>
+        @endif
+    </div>
 </form>

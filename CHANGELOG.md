@@ -9,6 +9,12 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Tab judul laman menempel di garis atas container pertama** di semua laman panel (judul lama `.judul-halaman` hilang; sub-judul dan tombol kembali tetap di baris kecil di atas container, tombol aksi pindah ke baris atas di dalam kartu, rata kanan). Beranda sambutan tidak berubah.
+- **Filter tanggal tanpa label visual "Dari"/"Sampai"** di semua filter rentang (label kini hanya untuk screen reader, `.label-sr`), sehingga container filter lebih ramping.
+- **Buku Kas: satu form filter** (rentang + cari menyatu). Label "Cari Transaksi" dihapus, tombol "Cari" menjadi dropdown **Filter Jenis** (ikon corong; Semua/Pemasukan/Pengeluaran); ketikan di kolom cari langsung men-submit (debounce 300ms) tanpa tombol. Tautan tab jenis di header dihapus.
+- **Tabel "Semua" Buku Kas disamakan** kolomnya dengan tab Pemasukan/Pengeluaran (Tanggal, No. Transaksi, Kategori, Keterangan, Jumlah) dan kini **memuat pemasukan manual** (`LaporanService::bukuKasRentang()` menambah kunci `nomor`/`kategori` + baris pemasukan); pencarian di tab Semua kini juga cocok ke nomor & kategori.
+- **Sidebar kanan Buku Kas** dengan gap atas setinggi nama warung di sidebar kiri, menu "Tambah Pemasukan" (admin) dan "Tambah Pengeluaran" (admin+gudang) bergaya sidebar kiri dan dipisah garis pemisah; klik membuka popup simpan yang sama dari tab mana pun (modal kini dimuat di semua jenis Buku Kas, controller menyediakan `kategoriPemasukan`/`kategoriPengeluaran`).
+
 - **Riwayat Pembelian jadi sub-laman Inventaris + semua tambah stok tercatat sebagai Pembelian** — kolom `pembelians.sumber` (`manual`/`restok`/`stok_awal`, migrasi `2026_12_25_000003`) dan label asal di detail pembelian. Tombol "+ Stok" (dengan Harga Beli & Tanggal baru di popup) dan Tambah Produk dengan stok awal kini mencatat dokumen Pembelian lewat `PembelianService::catatStokMasuk`; sesuaikan stok tetap tidak membuat Pembelian. Tombol "Riwayat Pembelian" ditaruh di header Inventaris sebelah "Riwayat Stok", entri sidebar admin/gudang dihapus, dan tombol kembali di `/pembelian` mengarah ke Inventaris.
 - **Kartu baca-saja "Pembelian Barang" di laman Pengeluaran** pada rentang tanggal yang sama (tanpa menulis ke `pengeluarans` supaya biaya tidak dobel hitung di Laba Rugi), lengkap dengan peringatan jangan mencatat kulakan ulang di form Pengeluaran.
 

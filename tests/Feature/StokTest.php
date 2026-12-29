@@ -690,8 +690,10 @@ class StokTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $pos = strpos($html, 'class="judul-halaman"');
+        $pos = strpos($html, 'class="tab-judul-laman"');
+        $this->assertNotFalse($pos);
         $akhir = strpos($html, '<h2>Stok</h2>', $pos);
+        $this->assertNotFalse($akhir);
         $kepala = substr($html, $pos, $akhir - $pos);
 
         // Tombol Pengeluaran/Pemasukan sudah pindah ke sidebar, bukan header.
@@ -714,8 +716,10 @@ class StokTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $pos = strpos($html, 'class="judul-halaman"');
+        $pos = strpos($html, 'class="tab-judul-laman"');
+        $this->assertNotFalse($pos);
         $akhir = strpos($html, '<h2>Stok</h2>', $pos);
+        $this->assertNotFalse($akhir);
         $kepala = substr($html, $pos, $akhir - $pos);
 
         $this->assertStringNotContainsString('href="'.route('keuangan.buku-kas', ['jenis' => 'pengeluaran']).'"', $kepala);

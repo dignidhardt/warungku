@@ -17,19 +17,15 @@
 @endpush
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('transaksi.index'), 'label' => 'Kembali ke Kasir'])
-            <div>
-                <h2>Tutup Buku</h2>
-            </div>
-        </div>
+    <div class="flex" style="margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('transaksi.index'), 'label' => 'Kembali ke Kasir'])
     </div>
 
     @include('partials.pesan-global')
 
     <div class="kontainer-patokan">
-        <div class="kartu">
+        <div class="kartu kartu-bertabs">
+            <h2 class="tab-judul-laman">Tutup Buku</h2>
             <div class="tutup-judul">
                 <h2>Tutup Buku {{ $tanggal->translatedFormat('l, d F Y') }}</h2>
             </div>

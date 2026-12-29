@@ -4904,3 +4904,114 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
         max-height: none;
     }
 }
+
+/* ---------- Tab judul laman, label sr-only, dropdown jenis, sidebar Buku Kas (29 Des 2026) ---------- */
+/* Tab judul menempel di garis atas container pertama: elemen pertama di
+   dalam kartu bertarget, protrudes ke atas menutupi border kartu sehingga
+   outline menyatu (pola wireframe pemilik). Kartu target wajib kelas
+   .kartu-bertabs (position:relative + ruang atas untuk tab). */
+.kartu-bertabs {
+    position: relative;
+    margin-top: 40px;
+}
+.tab-judul-laman {
+    position: absolute;
+    /* Garis bawah tab (border-bottom:0) harus mendarat tepat di border
+       atas kartu (1px dari tepi luar kartu): top = -(tinggi tab) + 1px.
+       Tinggi tab terukur 39.6px pada font UI -> top:-38px. Diukur ulang
+       di verifikasi browser (selisih bottom tab vs top kartu harus ~0). */
+    top: -38px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    margin: 0;
+    padding: 6px 18px 8px;
+    background: var(--putih);
+    border: 1px solid var(--garis);
+    border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--teks);
+    white-space: nowrap;
+    line-height: 1.35;
+}
+/* Label hanya untuk screen reader (field Dari/Sampai, Cari Transaksi):
+   tidak terlihat, tetap terhubung via `for`. */
+.label-sr {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+/* Baris tombol aksi di dalam container pertama (pengganti tombol di
+   baris judul lama, rata kanan). */
+.aksi-container-atas {
+    justify-content: flex-end;
+    margin-bottom: 16px;
+}
+/* Panel chatbot (halaman): target tab; panel punya border-radius sendiri. */
+.chatbot-panel-tetap { position: relative; }
+.chatbot-panel-tetap .tab-judul-laman { top: -38px; }
+/* Dropdown Filter Jenis di form Buku Kas. */
+.dropdown-jenis-wrap { position: relative; flex: 0 0 auto; }
+.dropdown-jenis-wrap .tombol { display: inline-flex; align-items: center; gap: 7px; }
+.ikon-corong { flex: 0 0 auto; }
+.dropdown-jenis-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    min-width: 168px;
+    background: var(--putih);
+    border: 1px solid var(--garis-teguh);
+    border-radius: 10px;
+    box-shadow: var(--bayang);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+}
+.dropdown-jenis-menu[hidden] { display: none !important; }
+.dropdown-jenis-item {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: var(--teks);
+    text-align: left;
+    cursor: pointer;
+}
+.dropdown-jenis-item:hover { background: var(--latar); }
+.dropdown-jenis-item.aktif { color: var(--toska-gelap); font-weight: 700; }
+.dropdown-jenis-item.aktif::after { content: '✓'; margin-left: auto; }
+
+/* Sidebar kanan Buku Kas: gap atas setinggi nama warung di sidebar kiri
+   (.warung-aktif: padding 4px + baris 15px/1.5 + margin-bottom 18px),
+   lalu tautan bergaya sidebar kiri, dipisah garis .pemisah-kanan. */
+.sidebar-kanan-bukukas { padding-top: 0; }
+.jeda-sidebar-kanan {
+    height: 45px; /* 4 (padding atas .warung-aktif) + 22.5 (baris strong 15px x 1.5) + 18 (margin-bottom) ≈ 45px; diukur ulang di verifikasi */
+    flex: 0 0 auto;
+}
+.sidebar-kanan-bukukas > a {
+    display: block;
+    padding: 12px 20px;
+    color: var(--teks-lembut);
+    text-decoration: none;
+    font-size: 14px;
+    border-left: 3px solid transparent;
+    white-space: nowrap;
+}
+.sidebar-kanan-bukukas > a:hover { background: var(--latar); }

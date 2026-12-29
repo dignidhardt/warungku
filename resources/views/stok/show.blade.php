@@ -3,19 +3,9 @@
 @section('judul', 'Detail Produk')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali'])
-            <div>
-                <h2>{{ $produk->nama_produk }}</h2>
-                <p>Kode Barang {{ $produk->barcode }} · {{ $produk->nama_kategori }}</p>
-            </div>
-        </div>
-        <div class="flex">
-            @if (auth()->user()->isAdmin())
-                <a href="{{ route('stok.edit', $produk) }}" class="tombol">Ubah Produk</a>
-            @endif
-        </div>
+    <div class="flex" style="align-items:center;gap:12px;margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali'])
+        <p class="kecil" style="margin:0;">{{ $produk->nama_produk }} · Kode Barang {{ $produk->barcode }} · {{ $produk->nama_kategori }}</p>
     </div>
 
     @include('partials.pesan-global')
@@ -68,7 +58,13 @@
         </div>
     </div>
 
-    <div class="kartu">
+    <div class="kartu kartu-bertabs">
+        <h2 class="tab-judul-laman">{{ $produk->nama_produk }}</h2>
+        @if (auth()->user()->isAdmin())
+            <div class="flex aksi-container-atas">
+                <a href="{{ route('stok.edit', $produk) }}" class="tombol">Ubah Produk</a>
+            </div>
+        @endif
         <h3>Riwayat Stok</h3>
 
         <div class="tabel-bungkus">

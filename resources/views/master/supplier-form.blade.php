@@ -3,25 +3,21 @@
 @section('judul', $supplier->exists ? 'Ubah Supplier' : 'Tambah Supplier')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            <div>
-                <h2>{{ $supplier->exists ? 'Ubah Supplier' : 'Tambah Supplier' }}</h2>
-                <p>
-                    @if ($supplier->exists)
-                        Kode supplier: <strong>{{ $supplier->kode }}</strong>
-                    @else
-                        Kode supplier dibuat otomatis (SUP-001, SUP-002, dst).
-                    @endif
-                </p>
-            </div>
-        </div>
+    <div class="flex" style="align-items:center;margin-bottom:12px;">
+        <p class="kecil" style="margin:0;">
+            @if ($supplier->exists)
+                Kode supplier: <strong>{{ $supplier->kode }}</strong>
+            @else
+                Kode supplier dibuat otomatis (SUP-001, SUP-002, dst).
+            @endif
+        </p>
     </div>
 
     @include('partials.pesan-global')
 
     <div class="kontainer-patokan">
-        <div class="kartu">
+        <div class="kartu kartu-bertabs">
+            <h2 class="tab-judul-laman">{{ $supplier->exists ? 'Ubah Supplier' : 'Tambah Supplier' }}</h2>
             <form action="{{ $supplier->exists ? route('master.supplier.update', $supplier) : route('master.supplier.store') }}"
                   method="POST">
                 @csrf

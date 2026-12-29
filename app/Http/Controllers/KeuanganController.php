@@ -76,6 +76,10 @@ class KeuanganController extends Controller
 
             $data['jenisBukuKas'] = $jenis;
             $data['cari'] = $cari;
+            // Modal simpan dimuat di semua jenis tab (untuk sidebar kanan),
+            // jadi kedua daftar kategori selalu tersedia.
+            $data['kategoriPemasukan'] = KategoriPemasukan::orderBy('nama')->get();
+            $data['kategoriPengeluaran'] = KategoriPengeluaran::orderBy('nama')->get();
 
             if ($jenis === 'pemasukan') {
                 $data['pemasukans'] = Pemasukan::query()
@@ -96,9 +100,10 @@ class KeuanganController extends Controller
             } else {
                 $baris = $this->laporan->bukuKasRentang($dari, $sampai);
                 if ($cari !== '') {
+                    $kata = mb_strtolower($cari);
                     $baris = $baris->filter(fn ($row) => str_contains(
-                        mb_strtolower((string) ($row['keterangan'] ?? '')),
-                        mb_strtolower($cari)
+                        mb_strtolower((string) (($row['nomor'] ?? '').' '.($row['kategori'] ?? '').' '.($row['keterangan'] ?? ''))),
+                        $kata
                     ))->values();
                 }
                 $data['baris'] = $baris;

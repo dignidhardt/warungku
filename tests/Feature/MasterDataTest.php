@@ -151,12 +151,12 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)
             ->get(route('master.satuan-jual'))
             ->assertOk()
-            ->assertSee('<h2>Satuan Jual</h2>', false);
+            ->assertSee('<h2 class="tab-judul-laman">Satuan Jual</h2>', false);
 
         $this->actingAs($admin)
             ->get(route('master.satuan-beli'))
             ->assertOk()
-            ->assertSee('<h2>Satuan Beli</h2>', false);
+            ->assertSee('<h2 class="tab-judul-laman">Satuan Beli</h2>', false);
     }
 
     public function test_admin_bisa_menambah_satuan_jual_dan_satuan_beli(): void
@@ -524,7 +524,7 @@ class MasterDataTest extends TestCase
 
         // Pesan sukses master kini SENYAP: tidak ada flash yang ditampilkan
         // di halaman tujuan (redirect polos).
-        $this->assertStringContainsString('class="judul-halaman"', $html);
+        $this->assertStringContainsString('class="tab-judul-laman"', $html);
         $this->assertStringNotContainsString('pesan sukses', $html);
         $this->assertStringContainsString('class="kontainer-patokan"', $html);
     }
@@ -538,7 +538,7 @@ class MasterDataTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('class="judul-halaman"', $html);
+        $this->assertStringContainsString('class="tab-judul-laman"', $html);
         $this->assertStringNotContainsString('class="pesan sukses"', $html);
 
         $resp = $this->actingAs($this->admin())
@@ -548,7 +548,7 @@ class MasterDataTest extends TestCase
         $resp->assertOk();
         $html = $resp->getContent();
         // Kini senyap: halaman tujuan tidak menampilkan pesan sukses.
-        $this->assertStringContainsString('class="judul-halaman"', $html);
+        $this->assertStringContainsString('class="tab-judul-laman"', $html);
         $this->assertStringNotContainsString('pesan sukses', $html);
     }
 

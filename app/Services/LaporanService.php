@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Pemasukan;
 use App\Models\Pembelian;
 use App\Models\Pengeluaran;
 use App\Models\Retur;
@@ -317,6 +318,15 @@ class LaporanService
         return $this->bukuKasRentang($mulai, $selesai);
     }
 
+    /**
+     * Buku kas: seluruh uang masuk dan keluar pada satu periode, urut waktu.
+     *
+     * Tiap baris membawa kunci lama (tanggal, keterangan, masuk, keluar,
+     * jenis) plus `nomor` dan `kategori` untuk kolom tabel Semua — termasuk
+     * pemasukan manual, yang sebelumnya tidak ikut terhitung di tab Semua.
+     *
+     * @return Collection<int, array{tanggal:string, keterangan:string, masuk:int, keluar:int, jenis:string, nomor:?string, kategori:string}>
+     */
     public function bukuKasRentang(Carbon $mulai, Carbon $selesai): Collection
     {
         $baris = collect();
@@ -328,6 +338,8 @@ class LaporanService
                 'masuk' => (int) $trx->grand_total,
                 'keluar' => 0,
                 'jenis' => 'penjualan',
+                'nomor' => $trx->nomor_transaksi,
+                'kategori' => 'Penjualan',
             ]);
         }
 
@@ -338,6 +350,8 @@ class LaporanService
                 'masuk' => 0,
                 'keluar' => (int) $retur->total,
                 'jenis' => 'retur',
+                'nomor' => $retur->nomor_retur,
+                'kategori' => 'Retur',
             ]);
         }
 
@@ -348,6 +362,8 @@ class LaporanService
                 'masuk' => 0,
                 'keluar' => (int) $beli->total,
                 'jenis' => 'pembelian',
+                'nomor' => $beli->nomor_pembelian,
+                'kategori' => 'Pembelian',
             ]);
         }
 
@@ -362,6 +378,21 @@ class LaporanService
                 'masuk' => 0,
                 'keluar' => (int) $keluar->jumlah,
                 'jenis' => $prive ? 'prive' : 'pengeluaran',
+                'nomor' => $keluar->nomor_transaksi,
+                'kategori' => $keluar->kategori,
+            ]);
+        }
+
+        foreach (Pemasukan::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+            ->get() as $masuk) {
+            $baris->push([
+                'tanggal' => $masuk->tanggal->toDateTimeString(),
+                'keterangan' => $masuk->keterangan ?: '—',
+                'masuk' => (int) $masuk->jumlah,
+                'keluar' => 0,
+                'jenis' => 'pemasukan',
+                'nomor' => $masuk->nomor_transaksi,
+                'kategori' => $masuk->kategori,
             ]);
         }
 

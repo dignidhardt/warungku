@@ -3,22 +3,14 @@
 @section('judul', 'Metode Bayar')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            <div>
-                <h2>Metode Bayar</h2>
-            </div>
-        </div>
-
-        <div class="flex">
-            <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
-        </div>
-    </div>
-
     @include('partials.pesan-global')
 
     <div class="kontainer-patokan">
-        <div class="kartu">
+        <div class="kartu kartu-bertabs">
+            <h2 class="tab-judul-laman">Metode Bayar</h2>
+            <div class="flex aksi-container-atas">
+                <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
+            </div>
             <h3>Daftar Metode Bayar</h3>
 
             @if ($daftar->isEmpty())

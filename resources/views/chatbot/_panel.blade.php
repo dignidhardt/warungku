@@ -3,8 +3,9 @@
      data-url-sesi="{{ route('chatbot.sesi.index') }}"
      data-url-sesi-baru="{{ route('chatbot.sesi.baru') }}"
      data-url-kirim="{{ route('chatbot.kirim') }}">
+  @if ($selaluTerbuka)<h2 class="tab-judul-laman">Chatbot</h2>@endif
   <div class="chatbot-kepala">
-    <strong>Chatbot</strong>
+    @if (!$selaluTerbuka)<strong>Chatbot</strong>@endif
     <span style="flex: 1;" aria-hidden="true"></span>
     <div class="chatbot-model">
       <button type="button" class="chatbot-model-btn" id="chatbot-model-btn" aria-haspopup="listbox" aria-expanded="false"><span id="chatbot-model-label">NVIDIA Nemotron Super 3.5 VL (Free)</span><svg class="chatbot-model-panah" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>

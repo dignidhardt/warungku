@@ -1,7 +1,7 @@
 {{--
     Notifikasi global: sukses, error, info, dan kesalahan validasi ringkas.
 
-    Di-include tiap laman panel TEPAT SETELAH baris judul (.judul-halaman),
+    Di-include tiap laman panel di dekat atas konten (setelah baris tombol-kembali bila ada, sebelum container pertama),
     bukan di atasnya, supaya saat pesan muncul baris judul/navigasi halaman
     tidak ikut terdorong ke bawah; pesan cukup tampil di bawah bar judul.
 --}}

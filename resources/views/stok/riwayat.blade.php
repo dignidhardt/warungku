@@ -3,19 +3,15 @@
 @section('judul', 'Riwayat Stok')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali ke Inventaris'])
-            <div>
-                <h2>Riwayat Stok</h2>
-                <p>Semua stok masuk dan stok keluar yang terjadi, dari yang terbaru.</p>
-            </div>
-        </div>
+    <div class="flex" style="align-items:center;gap:12px;margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali ke Inventaris'])
+        <p class="kecil" style="margin:0;">Semua stok masuk dan stok keluar yang terjadi, dari yang terbaru.</p>
     </div>
 
     @include('partials.pesan-global')
 
-    <div class="kartu">
+    <div class="kartu kartu-bertabs">
+        <h2 class="tab-judul-laman">Riwayat Stok</h2>
         <h2>Riwayat Stok</h2>
 
         <div class="tabel-bungkus">

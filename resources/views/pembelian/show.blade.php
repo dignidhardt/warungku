@@ -3,22 +3,18 @@
 @section('judul', 'Detail Pembelian')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('pembelian.index'), 'label' => 'Kembali ke Riwayat Pembelian'])
-            <div>
-                <h2>Pembelian {{ $pembelian->nomor_pembelian }}</h2>
-                <p>
-                    {{ $pembelian->tanggal->translatedFormat('d F Y') }}
-                    @if ($pembelian->supplier) — {{ $pembelian->supplier }} @endif
-                </p>
-            </div>
-        </div>
+    <div class="flex" style="align-items:center;gap:12px;margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('pembelian.index'), 'label' => 'Kembali ke Riwayat Pembelian'])
+        <p class="kecil" style="margin:0;">
+            {{ $pembelian->tanggal->translatedFormat('d F Y') }}
+            @if ($pembelian->supplier) — {{ $pembelian->supplier }} @endif
+        </p>
     </div>
 
     @include('partials.pesan-global')
 
-    <div class="kartu">
+    <div class="kartu kartu-bertabs">
+        <h2 class="tab-judul-laman">Pembelian {{ $pembelian->nomor_pembelian }}</h2>
         <h3>Rincian Barang</h3>
 
         <div class="tabel-bungkus">

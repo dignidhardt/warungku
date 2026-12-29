@@ -12,6 +12,17 @@
         <a href="{{ route('keuangan.tutup-buku') }}" class="tombol">Tutup Buku</a>
         <a href="{{ route('transaksi.riwayat') }}" class="tombol abu">Riwayat Transaksi</a>
     </aside>
+@elseif ($modeSidebar === 'buku-kas')
+    <aside class="sidebar-kanan sidebar-kanan-bukukas" id="sidebar-kanan" aria-label="Tambah transaksi">
+        <div class="jeda-sidebar-kanan" aria-hidden="true"></div>
+        @if (auth()->user()->isAdmin())
+            <a href="#" data-buka-modal="pemasukan">Tambah Pemasukan</a>
+            <div class="pemisah-kanan" role="separator"></div>
+        @endif
+        @if (auth()->user()->isAdmin() || auth()->user()->isGudang())
+            <a href="#" data-buka-modal="pengeluaran">Tambah Pengeluaran</a>
+        @endif
+    </aside>
 @elseif ($modeSidebar === 'inventaris')
     <aside class="sidebar-kanan sidebar-kanan-inventaris" id="sidebar-kanan" aria-label="Ringkasan stok">
         <div class="blok-kanan">

@@ -3,18 +3,11 @@
 @section('judul', 'Satuan Jual')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            <div>
-                <h2>Satuan Jual</h2>
-            </div>
-        </div>
-    </div>
-
     @include('partials.pesan-global')
 
     <div class="kontainer-patokan">
         @include('master._tabel-inline', [
+            'judulLaman' => 'Satuan Jual',
             'judul' => 'Satuan Jual',
             'ruteSimpan' => route('master.satuan-jual.simpan'),
             'ruteUbah' => route('master.satuan-jual.ubah', ['id' => '__ID__']),

@@ -9,18 +9,14 @@
         $labelRentang = $dariInput === $sampaiInput ? $labelDari : $labelDari.' – '.$labelSampai;
     @endphp
 
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali ke Inventaris'])
-            <div>
-                <h2>Riwayat Pembelian</h2>
-            </div>
-        </div>
+    <div class="flex" style="align-items:center;gap:12px;margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('stok.index'), 'label' => 'Kembali ke Inventaris'])
     </div>
 
     @include('partials.pesan-global')
 
-    <div class="kartu">
+    <div class="kartu kartu-bertabs">
+        <h2 class="tab-judul-laman">Riwayat Pembelian</h2>
         <h3>Riwayat Pembelian — {{ $labelRentang }}</h3>
 
         <div style="margin-bottom:18px;">

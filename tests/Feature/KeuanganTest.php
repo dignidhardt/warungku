@@ -658,6 +658,50 @@ class KeuanganTest extends TestCase
         $this->assertSame(1000, (int) $baris->sum('keluar'));
     }
 
+    public function test_semua_buku_kas_memuat_pemasukan_manual_dan_kolom_lengkap(): void
+    {
+        $admin = $this->admin();
+        Pemasukan::create([
+            'kategori' => 'Setoran Modal',
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 75000,
+            'keterangan' => 'Modal awal test',
+            'user_id' => $admin->id,
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get(route('keuangan.buku-kas', ['jenis' => 'semua']))
+            ->assertOk()
+            ->getContent();
+
+        // Kolom tabel Semua disamakan dengan tab Pemasukan/Pengeluaran.
+        foreach (['<th>Tanggal</th>', '<th>No. Transaksi</th>', '<th>Kategori</th>', '<th>Keterangan</th>', '<th class="angka">Jumlah</th>'] as $kolom) {
+            $this->assertStringContainsString($kolom, $html);
+        }
+        $this->assertStringContainsString('Setoran Modal', $html);
+        $this->assertStringContainsString('Modal awal test', $html);
+
+        // Modal pemasukan kini dimuat juga di tab Semua (untuk sidebar kanan).
+        $this->assertStringContainsString('id="modal-pemasukan"', $html);
+        $this->assertStringContainsString('data-buka-modal="pemasukan"', $html);
+        $this->assertStringContainsString('data-buka-modal="pengeluaran"', $html);
+    }
+
+    public function test_sidebar_buku_kas_gudang_hanya_mendapat_tambah_pengeluaran(): void
+    {
+        $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);
+
+        $html = $this->actingAs($gudang)
+            ->get(route('keuangan.buku-kas', ['jenis' => 'semua']))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('data-buka-modal="pengeluaran"', $html);
+        $this->assertStringNotContainsString('data-buka-modal="pemasukan"', $html);
+        $this->assertStringContainsString('id="modal-pengeluaran"', $html);
+        $this->assertStringNotContainsString('id="modal-pemasukan"', $html);
+    }
+
     public function test_kasir_tidak_bisa_melihat_laba_rugi(): void
     {
         $kasir = $this->kasir();
@@ -1051,15 +1095,22 @@ class KeuanganTest extends TestCase
         $response->assertSee(route('keuangan.laba-rugi'))
             ->assertSee(route('keuangan.buku-kas'));
 
-        // Tab Pemasukan/Pengeluaran/Semua di header Buku Kas membawa
-        // rentang tanggal yang sedang aktif.
-        $this->actingAs($admin)
-            ->get(route('keuangan.buku-kas', ['dari' => $dari, 'sampai' => $sampai]))
-            ->assertOk()
-            ->assertSee('jenis=pemasukan')
-            ->assertSee('jenis=pengeluaran&amp;dari='.$dari.'&amp;sampai='.$sampai, false)
-            ->assertSee('jenis=semua&amp;dari='.$dari.'&amp;sampai='.$sampai, false);
-    }
+                // Jenis Buku Kas kini lewat dropdown Filter Jenis (corong) dalam
+        // satu form gabungan; rentang tanggal tetap terbawa sebagai field
+        // form (dari/sampai), bukan sebagai tautan tab terpisah.
+        $respBukuKas = $this->actingAs($admin)
+            ->get(route('keuangan.buku-kas', ['dari' => $dari, 'sampai' => $sampai]));
+        $respBukuKas->assertOk()
+            ->assertSee('id="tombol-filter-jenis"', false)
+            ->assertSee('data-jenis="pemasukan"', false)
+            ->assertSee('data-jenis="pengeluaran"', false)
+            ->assertSee('data-jenis="semua"', false)
+            ->assertSee('name="dari" value="'.$dari.'"', false)
+            ->assertSee('name="sampai" value="'.$sampai.'"', false)
+            // Label "Cari Transaksi" hanya untuk screen reader, bukan visual:
+            // bentuk visualnya (tanpa kelas label-sr) tidak boleh muncul.
+            ->assertDontSee('<label for="cari">Cari Transaksi</label>', false)
+            ->assertSee('<label for="cari" class="label-sr">Cari Transaksi</label>', false);    }
 
     public function test_periode_bulanan_lama_tetap_diterima_keuangan(): void
     {
@@ -1210,15 +1261,16 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertSee('id="modal-pengeluaran" hidden', false)
             ->assertSee('aria-label="Tambah Pengeluaran"', false)
-            ->assertSee('class="judul-halaman"', false)
+            ->assertSee('class="tab-judul-laman"', false)
             ->assertDontSee('class="baris-tambah"', false)
             ->assertDontSee('Riwayat Pengeluaran —');
 
-        // Tombol ＋ satu baris dengan judul halaman, sejajar kanan.
+        // Tab judul laman di kartu filter muncul sebelum tombol ＋ di
+        // kartu tabel (posisi tombol-tambah arg2 harus lebih besar).
         $html = $this->actingAs($admin)->get(route('keuangan.buku-kas', ['jenis' => 'pengeluaran']))->getContent();
         $this->assertLessThan(
             strpos($html, 'id="tombol-tambah-pengeluaran"'),
-            strpos($html, '<h2>Buku Kas</h2>')
+            strpos($html, '<h2 class="tab-judul-laman">Buku Kas</h2>')
         );
 
         $this->actingAs($admin)
@@ -1226,14 +1278,14 @@ class KeuanganTest extends TestCase
             ->assertOk()
             ->assertSee('id="modal-pemasukan" hidden', false)
             ->assertSee('aria-label="Tambah Pemasukan"', false)
-            ->assertSee('class="judul-halaman"', false)
+            ->assertSee('class="tab-judul-laman"', false)
             ->assertDontSee('class="baris-tambah"', false)
             ->assertDontSee('Riwayat Pemasukan —');
 
         $htmlPemasukan = $this->actingAs($admin)->get(route('keuangan.buku-kas', ['jenis' => 'pemasukan']))->getContent();
         $this->assertLessThan(
             strpos($htmlPemasukan, 'id="tombol-tambah-pemasukan"'),
-            strpos($htmlPemasukan, '<h2>Buku Kas</h2>')
+            strpos($htmlPemasukan, '<h2 class="tab-judul-laman">Buku Kas</h2>')
         );
     }
 

@@ -3,12 +3,14 @@
 @section('judul', 'Inventaris')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div>
-            <h2>Inventaris</h2>
-        </div>
+    @include('partials.pesan-global')
 
-        <div class="flex">
+    {{-- Satu container: daftar stok sekaligus pintu restok (tambah/sesuaikan).
+         "+ Stok" dan Tambah Produk dengan stok awal mencatat dokumen
+         Pembelian; riwayatnya dibuka lewat tombol Riwayat Pembelian di header. --}}
+    <div class="kartu kartu-bertabs">
+        <h2 class="tab-judul-laman">Inventaris</h2>
+        <div class="flex aksi-container-atas">
             <a href="{{ route('stok.riwayat') }}" class="tombol abu">Riwayat Stok</a>
             <a href="{{ route('pembelian.index') }}" class="tombol abu">Riwayat Pembelian</a>
 
@@ -16,14 +18,6 @@
                 <a href="{{ route('stok.create') }}" class="tombol">+ Tambah Produk</a>
             @endif
         </div>
-    </div>
-
-    @include('partials.pesan-global')
-
-    {{-- Satu container: daftar stok sekaligus pintu restok (tambah/sesuaikan).
-         "+ Stok" dan Tambah Produk dengan stok awal mencatat dokumen
-         Pembelian; riwayatnya dibuka lewat tombol Riwayat Pembelian di header. --}}
-    <div class="kartu">
         <h2>Stok</h2>
 
         <form action="{{ route('stok.index') }}" method="GET" class="baris-filter filter-produk" style="margin-bottom:18px;">

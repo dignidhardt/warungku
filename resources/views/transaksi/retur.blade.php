@@ -3,17 +3,13 @@
 @section('judul', 'Retur Transaksi')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('transaksi.riwayat'), 'label' => 'Kembali'])
-            <div>
-                <h2>Retur {{ $transaksi->nomor_transaksi }}</h2>
-                <p>
-                    {{ $transaksi->created_at->translatedFormat('d F Y H:i') }}
-                    — kasir {{ $transaksi->kasir->name ?? '—' }}
-                </p>
-            </div>
-        </div>
+    <div class="flex" style="align-items:center;gap:12px;margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('transaksi.riwayat'), 'label' => 'Kembali'])
+        <p class="kecil" style="margin:0;">
+            Retur {{ $transaksi->nomor_transaksi }} ·
+            {{ $transaksi->created_at->translatedFormat('d F Y H:i') }}
+            — kasir {{ $transaksi->kasir->name ?? '—' }}
+        </p>
     </div>
 
     @include('partials.pesan-global')
@@ -26,7 +22,8 @@
         <form action="{{ route('transaksi.retur.simpan', $transaksi) }}" method="POST">
             @csrf
 
-            <div class="kartu">
+            <div class="kartu kartu-bertabs">
+                <h2 class="tab-judul-laman">Retur {{ $transaksi->nomor_transaksi }}</h2>
                 <h3>Barang yang Dikembalikan</h3>
                 <p class="kecil">
                     Isi jumlah yang dikembalikan. Barang yang dikembalikan otomatis masuk lagi ke stok.

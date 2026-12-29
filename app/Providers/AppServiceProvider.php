@@ -84,13 +84,15 @@ class AppServiceProvider extends ServiceProvider
         // - realtime: Stok Menipis, Terlaris Bulan Ini, Transaksi Terakhir
         // - kasir: dua tautan aksi (Tutup Buku, Riwayat Transaksi)
         // - inventaris: ringkasan Stok Habis & Stok Menipis
-        // - kosong: rail tetap ada tanpa isi (Data Warung & Keuangan)
+        // - buku-kas: menu tambah pemasukan/pengeluaran (popup existing)
+        // - kosong: rail tetap ada tanpa isi (Data Warung & Keuangan lain)
         View::composer('layouts.app', function ($view) {
             $namaRute = (string) (request()->route()?->getName() ?? '');
 
             $mode = match (true) {
                 $namaRute === 'transaksi.index' => 'kasir',
                 $namaRute === 'stok.index' => 'inventaris',
+                $namaRute === 'keuangan.buku-kas' => 'buku-kas',
                 str_starts_with($namaRute, 'keuangan.'),
                 str_starts_with($namaRute, 'master.') => 'kosong',
                 default => 'realtime',
@@ -98,7 +100,7 @@ class AppServiceProvider extends ServiceProvider
 
             $sidebar = ['mode' => $mode];
 
-            if ($mode === 'kasir' || $mode === 'kosong') {
+            if ($mode === 'kasir' || $mode === 'kosong' || $mode === 'buku-kas') {
                 $view->with(['sidebarKanan' => $sidebar]);
 
                 return;

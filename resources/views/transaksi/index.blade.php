@@ -92,12 +92,6 @@
 @endpush
 
 @section('konten')
-    <div class="judul-halaman">
-        <div>
-            <h2>Kasir</h2>
-        </div>
-    </div>
-
     @include('partials.pesan-global')
 
     {{-- Tempat pesan dari JS: satu wadah, bukan alert() yang memblokir. --}}
@@ -107,7 +101,8 @@
     <div class="kasir-grid">
         <div class="kasir-kiri">
             {{-- ---------- Pilih produk ---------- --}}
-            <div class="kartu">
+            <div class="kartu kartu-bertabs">
+                <h2 class="tab-judul-laman">Kasir</h2>
                 <h3>Pilih Produk</h3>
 
                 <div class="tambah-produk">

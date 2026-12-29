@@ -3,19 +3,15 @@
 @section('judul', 'Riwayat Transaksi')
 
 @section('konten')
-    <div class="judul-halaman">
-        <div class="judul-kiri">
-            @include('partials.tombol-kembali', ['href' => route('transaksi.index'), 'label' => 'Kembali ke Kasir'])
-            <div>
-                <h2>Riwayat Transaksi</h2>
-                <p>Semua nota yang tercatat, termasuk yang sudah dibatalkan.</p>
-            </div>
-        </div>
+    <div class="flex" style="align-items:center;gap:12px;margin-bottom:12px;">
+        @include('partials.tombol-kembali', ['href' => route('transaksi.index'), 'label' => 'Kembali ke Kasir'])
+        <p class="kecil" style="margin:0;">Semua nota yang tercatat, termasuk yang sudah dibatalkan.</p>
     </div>
 
     @include('partials.pesan-global')
 
-    <div class="kartu">
+    <div class="kartu kartu-bertabs">
+        <h2 class="tab-judul-laman">Riwayat Transaksi</h2>
         <form action="{{ route('transaksi.riwayat') }}" method="GET" class="baris-filter">
             <div class="bidang cari">
                 <label for="cari">Cari nomor nota</label>
@@ -23,12 +19,12 @@
             </div>
 
             <div class="bidang">
-                <label for="dari">Dari tanggal</label>
+                <label for="dari" class="label-sr">Dari tanggal</label>
                 @include('partials.input-tanggal', ['id' => 'dari', 'name' => 'dari', 'value' => $dari->format('Y-m-d')])
             </div>
 
             <div class="bidang">
-                <label for="sampai">Sampai tanggal</label>
+                <label for="sampai" class="label-sr">Sampai tanggal</label>
                 @include('partials.input-tanggal', ['id' => 'sampai', 'name' => 'sampai', 'value' => $sampai->format('Y-m-d')])
             </div>
 

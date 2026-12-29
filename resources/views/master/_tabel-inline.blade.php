@@ -28,7 +28,8 @@
     $pakaiProduk = $pakaiProduk ?? false;
 @endphp
 
-<div class="kartu">
+<div class="kartu kartu-bertabs">
+    <h2 class="tab-judul-laman">{{ $judulLaman ?? $judul }}</h2>
     <h3>Daftar {{ $judul }}</h3>
 
     <form action="{{ url()->current() }}" method="GET" class="baris-filter baris-cari">

@@ -94,9 +94,40 @@ class KeuanganController extends Controller
                     ->paginate(25)
                     ->withQueryString();
                 $data['kategori'] = KategoriPemasukan::orderBy('nama')->get();
+
+                // Baris ternormalisasi untuk renderer tabel tunggal.
+                $data['barisBukuKas'] = $data['pemasukans']->getCollection()->map(fn ($item) => [
+                    'tanggal' => $item->tanggal,
+                    'nomor' => $item->nomor_transaksi,
+                    'kategori' => $item->kategori,
+                    'keterangan' => $item->keterangan,
+                    'jumlah' => (int) $item->jumlah,
+                    'arah' => null,
+                    'prive' => false,
+                    'aksi' => 'hapus-pemasukan',
+                    'model' => $item,
+                    'jenisSumber' => 'pemasukan',
+                ]);
+                $data['paginasiBukuKas'] = $data['pemasukans'];
+                $data['pesanKosongBukuKas'] = 'Belum ada pemasukan.';
             } elseif ($jenis === 'pengeluaran') {
                 $data['riwayat'] = $this->riwayatPengeluaranGabungan($request, $dariInput, $sampaiInput, $cari);
                 $data['kategori'] = KategoriPengeluaran::orderBy('nama')->get();
+
+                $data['barisBukuKas'] = $data['riwayat']->getCollection()->map(fn ($item) => [
+                    'tanggal' => $item['tanggal'],
+                    'nomor' => $item['nomor'],
+                    'kategori' => $item['kategori'],
+                    'keterangan' => $item['keterangan'],
+                    'jumlah' => (int) $item['jumlah'],
+                    'arah' => null,
+                    'prive' => (bool) ($item['adalah_prive'] ?? false),
+                    'aksi' => ($item['jenis'] ?? null) === 'pengeluaran' ? 'hapus-pengeluaran' : 'detail-pembelian',
+                    'model' => $item['model'] ?? null,
+                    'jenisSumber' => $item['jenis'] ?? null,
+                ]);
+                $data['paginasiBukuKas'] = $data['riwayat'];
+                $data['pesanKosongBukuKas'] = 'Belum ada pengeluaran.';
             } else {
                 $baris = $this->laporan->bukuKasRentang($dari, $sampai);
                 if ($cari !== '') {
@@ -107,6 +138,54 @@ class KeuanganController extends Controller
                     ))->values();
                 }
                 $data['baris'] = $baris;
+
+                // Di tab Semua, aksi tampil sesuai sumber baris (hapus hanya
+                // untuk pemasukan/pengeluaran manual; pembelian bisa detail;
+                // penjualan/retur tanpa aksi). Butuh modelnya: bukuKasRentang
+                // tidak membawanya, jadi dipasangkan ulang per nomor+kategori
+                // hanya untuk baris yang memang punya aksi.
+                $pemasukanPerNomor = Pemasukan::whereBetween('tanggal', [$dariInput, $sampaiInput])
+                    ->whereNotNull('nomor_transaksi')->get()
+                    ->keyBy('nomor_transaksi');
+                $pengeluaranPerNomor = Pengeluaran::with('kategoriPengeluaran')
+                    ->whereBetween('tanggal', [$dariInput, $sampaiInput])
+                    ->whereNotNull('nomor_transaksi')->get()
+                    ->keyBy('nomor_transaksi');
+                $pembelianPerNomor = Pembelian::whereBetween('tanggal', [$dariInput, $sampaiInput])
+                    ->get()->keyBy('nomor_pembelian');
+
+                $data['barisBukuKas'] = $baris->map(function ($row) use ($pemasukanPerNomor, $pengeluaranPerNomor, $pembelianPerNomor) {
+                    $aksi = null;
+                    $model = null;
+                    $nomor = $row['nomor'] ?? null;
+                    if ($nomor !== null && $nomor !== '') {
+                        if (isset($pemasukanPerNomor[$nomor])) {
+                            $aksi = 'hapus-pemasukan';
+                            $model = $pemasukanPerNomor[$nomor];
+                        } elseif (isset($pengeluaranPerNomor[$nomor])) {
+                            $aksi = 'hapus-pengeluaran';
+                            $model = $pengeluaranPerNomor[$nomor];
+                        } elseif (isset($pembelianPerNomor[$nomor])) {
+                            $aksi = 'detail-pembelian';
+                            $model = $pembelianPerNomor[$nomor];
+                        }
+                    }
+
+                    return [
+                        'tanggal' => $row['tanggal'],
+                        'nomor' => $nomor,
+                        'kategori' => $row['kategori'],
+                        'keterangan' => $row['keterangan'],
+                        'jumlah' => (int) ($row['masuk'] > 0 ? $row['masuk'] : $row['keluar']),
+                        'arah' => $row['masuk'] > 0 ? 'masuk' : 'keluar',
+                        'prive' => ($row['jenis'] ?? null) === 'prive',
+                        'aksi' => $aksi,
+                        'model' => $model,
+                        'jenisSumber' => $row['jenis'] ?? null,
+                    ];
+                });
+                $data['paginasiBukuKas'] = null;
+                $data['pesanKosongBukuKas'] = 'Belum ada arus kas pada periode ini.';
             }
         } else {
             $hasilMetrik = $this->laporan->metrikDashboard($dari, $sampai);

@@ -687,6 +687,30 @@ class KeuanganTest extends TestCase
         $this->assertStringContainsString('data-buka-modal="pengeluaran"', $html);
     }
 
+    public function test_semua_bareng_aksi_sesuai_sumber_baris(): void
+    {
+        // Tahap 1 penyatuan: renderer tabel satu untuk semua jenis, tetapi
+        // aksi tetap sesuai sumber baris — hapus hanya untuk pemasukan/
+        // pengeluaran manual, detail untuk pembelian.
+        $admin = $this->admin();
+        $out = Pemasukan::create([
+            'kategori' => 'Setoran Aksi',
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 41000,
+            'keterangan' => 'baris aksi test',
+            'user_id' => $admin->id,
+        ]);
+        $out->forceFill(['nomor_transaksi' => 'PM-AKSI-1'])->save();
+
+        $html = $this->actingAs($admin)
+            ->get(route('keuangan.buku-kas', ['jenis' => 'semua']))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('PM-AKSI-1', $html);
+        $this->assertStringContainsString('data-konfirmasi="Hapus pemasukan Setoran Aksi', $html);
+    }
+
     public function test_sidebar_buku_kas_gudang_hanya_mendapat_tambah_pengeluaran(): void
     {
         $gudang = User::factory()->create(['role' => User::ROLE_GUDANG]);

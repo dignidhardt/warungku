@@ -921,9 +921,22 @@ class MasterDataTest extends TestCase
             'master.supplier' => 'Pemasok',
             'master.kategori' => 'Kategori Produk',
             'master.kategori-pengeluaran' => 'Kategori Pengeluaran',
+            'master.kategori-pemasukan' => 'Kategori Pemasukan',
         ] as $rute => $label) {
             $html = $this->actingAs($admin)->get(route($rute))->assertOk()->getContent();
             $aktif = $menuAktif($html);
+
+            // Judul laman (tab) harus teks jadi dari controller, bukan kode
+            // Blade mentah yang bocor ke tampilan (bug 'judulLaman' string
+            // literal di kategori-keuangan, 29 Des 2026).
+            $this->assertStringNotContainsString('{{ $judul }}', $html);
+            if (str_starts_with($rute, 'master.kategori')) {
+                $labelLaman = $rute === 'master.kategori' ? 'Kategori' : $label;
+                $this->assertStringContainsString(
+                    '<h2 class="tab-judul-laman">'.$labelLaman.'</h2>',
+                    $html
+                );
+            }
 
             $this->assertSame([$label], $aktif, "Laman $rute harus menyalakan sub-menunya sendiri.");
             $this->assertMatchesRegularExpression('/<details class="menu-induk"\s+open\s*>/', $html, 'Parent Data Warung harus terbuka.');

@@ -7,7 +7,7 @@
 
     <div class="kontainer-patokan">
         @include('master._tabel-inline', [
-            'judulLaman' => '{{ $judul }}',
+            'judulLaman' => $judul,
             'judul' => $judul,
             'ruteSimpan' => route($prefix.'.simpan'),
             'ruteUbah' => route($prefix.'.ubah', ['__ID__']),

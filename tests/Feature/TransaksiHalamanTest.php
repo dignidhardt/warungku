@@ -38,6 +38,11 @@ class TransaksiHalamanTest extends TestCase
             ->getContent();
 
         $this->assertStringNotContainsString(' data-rupiah data-rupiah-asli', $html);
+
+        // Kasir tidak memakai tab judul laman (keputusan pemilik 29 Des
+        // 2026): kartu Pilih Produk rata biasa, tanpa elemen tab.
+        $this->assertStringNotContainsString('class="tab-judul-laman"', $html);
+        $this->assertStringNotContainsString('kartu-bertabs', $html);
     }
 
     public function test_halaman_kasir_rusak_jika_produk_kosong(): void

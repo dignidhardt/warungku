@@ -101,8 +101,7 @@
     <div class="kasir-grid">
         <div class="kasir-kiri">
             {{-- ---------- Pilih produk ---------- --}}
-            <div class="kartu kartu-bertabs">
-                <h2 class="tab-judul-laman">Kasir</h2>
+            <div class="kartu">
                 <h3>Pilih Produk</h3>
 
                 <div class="tambah-produk">

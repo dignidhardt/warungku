@@ -281,6 +281,8 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Judul tab Kategori Pengeluaran & Kategori Pemasukan** sebelumnya menampilkan kode Blade mentah (`{{ $judul }}`) karena `kategori-keuangan.blade.php` mengirimnya sebagai string literal; kini variabel `$judul` yang benar, dan test mengunci tab berisi teks jadi.
+- **Laman Kasir tidak memakai tab judul**: tab “Kasir” di kartu Pilih Produk dihapus dan kartunya rata biasa (tanpa kelas `kartu-bertabs`/margin atas tab), sejajar kartu Keranjang.
 - **Notifikasi sukses tidak lagi menggeser baris judul halaman**. Blok
   flash (`pesan sukses`/`galat`/`info` + daftar kesalahan validasi) yang
   dulu dirender layout di atas `@yield('konten')` — sehingga saat pesan

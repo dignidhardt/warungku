@@ -269,7 +269,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 ### Dihapus
 
 - Tombol ＋ di kepala tabel Pemasukan/Pengeluaran Buku Kas — tambah transaksi kini hanya lewat menu sidebar kanan (popup yang sama). Listener JS pemicunya ikut dihapus; tombol ＋ master data (`_tabel-inline`) tidak berubah.
-- Baris bawah dan garis bawah pada tab judul laman: tab diperbesar (padding 44px, tinggi terkunci 36px), sudut bawahnya melengkung mengikuti radius kartu, dan override `.kartu > h2.tab-judul-laman` mematikan gaya judul kartu lama yang dulu membuat garis bawah muncul dan teks title terangkat. Baris cari Buku Kas kini baris sendiri di bawah filter tanggal (`.baris-cari-bukukas`), tidak lagi sebaris dengan rentang.
+- Baris bawah dan garis bawah pada tab judul laman: tab diperbesar (padding 44px, tinggi terkunci 36px), sudut bawahnya siku 90 derajat, dan override `.kartu > h2.tab-judul-laman` mematikan gaya judul kartu lama yang dulu membuat garis bawah muncul dan teks title terangkat. Baris cari Buku Kas kini baris sendiri di bawah filter tanggal (`.baris-cari-bukukas`), tidak lagi sebaris dengan rentang.
 - Rute POST `/keuangan/pengeluaran` dan `/keuangan/pemasukan`, beserta
   `KeuanganController::simpanPengeluaran`, `simpanPembelian`, dan
   `simpanPemasukan`.

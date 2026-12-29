@@ -4936,9 +4936,10 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
     background: var(--putih);
     border: 1px solid var(--garis);
     border-bottom: 0;
-    /* Sudut bawah tab ikut melengkung (radius 16px = radius kartu):
-       titik temu tab dengan garis atas kartu tidak lagi 90 derajat. */
-    border-radius: var(--radius) var(--radius) var(--radius) var(--radius);
+    /* Sudut bawah tab siku 90 derajat (keputusan pemilik 29 Des 2026,
+       membatalkan lengkung radius pada patch sebelumnya); sudut atas
+       tetap mengikuti radius kartu. */
+    border-radius: var(--radius) var(--radius) 0 0;
     font-size: 13px;
     font-weight: 700;
     letter-spacing: .06em;

@@ -9,10 +9,9 @@
         <div class="kartu kartu-bertabs">
             <h2 class="tab-judul-laman">Metode Bayar</h2>
             <div class="flex aksi-container-atas">
-                <button type="button" class="tombol" id="btn-tambah-metode">+ Tambah Metode Pembayaran</button>
+                <button type="button" class="tombol-tambah-baris" id="btn-tambah-metode"
+                        aria-label="Tambah Metode Pembayaran" title="Tambah Metode Pembayaran">＋</button>
             </div>
-            <h3>Daftar Metode Bayar</h3>
-
             @if ($daftar->isEmpty())
                 <p class="kosong">Belum ada metode bayar. Tambahkan dulu supaya kasir punya pilihan.</p>
             @else

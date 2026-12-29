@@ -39,6 +39,14 @@ class TransaksiHalamanTest extends TestCase
 
         $this->assertStringNotContainsString(' data-rupiah data-rupiah-asli', $html);
 
+        // Label di atas input Pilih Produk & Jumlah tidak tampil lagi
+        // (hanya untuk screen reader). Kata "Pilih Produk" sendiri tetap
+        // ada sebagai placeholder; yang dikunci adalah label visualnya.
+        $this->assertStringContainsString('<label for="cari-produk" class="label-sr">Pilih Produk</label>', $html);
+        $this->assertStringContainsString('<label for="qty-produk" class="label-sr">Jumlah</label>', $html);
+        $this->assertStringNotContainsString('<label for="cari-produk">Pilih Produk</label>', $html);
+        $this->assertStringNotContainsString('<label for="qty-produk">Jumlah</label>', $html);
+
         // Kasir tidak memakai tab judul laman (keputusan pemilik 29 Des
         // 2026): kartu Pilih Produk rata biasa, tanpa elemen tab.
         $this->assertStringNotContainsString('class="tab-judul-laman"', $html);

@@ -151,12 +151,15 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)
             ->get(route('master.satuan-jual'))
             ->assertOk()
-            ->assertSee('<h2 class="tab-judul-laman">Satuan Jual</h2>', false);
+            ->assertSee('<h2 class="tab-judul-laman">Satuan Jual</h2>', false)
+            // Judul tidak dobel: tidak ada <h3> "Daftar …" di dalam container.
+            ->assertDontSee('<h3>Daftar Satuan Jual</h3>', false);
 
         $this->actingAs($admin)
             ->get(route('master.satuan-beli'))
             ->assertOk()
-            ->assertSee('<h2 class="tab-judul-laman">Satuan Beli</h2>', false);
+            ->assertSee('<h2 class="tab-judul-laman">Satuan Beli</h2>', false)
+            ->assertDontSee('<h3>Daftar Satuan Beli</h3>', false);
     }
 
     public function test_admin_bisa_menambah_satuan_jual_dan_satuan_beli(): void
@@ -681,8 +684,15 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)
             ->get(route('master.metode-bayar'))
             ->assertOk()
-            ->assertSee('Daftar Metode Bayar')
-            ->assertSee('Tambah Metode Pembayaran')
+            // Satu judul saja (tab); <h3> "Daftar Metode Bayar" dihapus.
+            ->assertSee('<h2 class="tab-judul-laman">Metode Bayar</h2>', false)
+            ->assertDontSee('<h3>Daftar Metode Bayar</h3>', false)
+            // Tombol tambah kini ikon "+" gaya tombol-tambah-baris (sama
+            // seperti sub-laman Data Warung lain); label lengkap di aria-label.
+            ->assertSee('id="btn-tambah-metode"', false)
+            ->assertSee('class="tombol-tambah-baris"', false)
+            ->assertSee('aria-label="Tambah Metode Pembayaran"', false)
+            ->assertDontSee('>+ Tambah Metode Pembayaran</button>', false)
             ->assertSee('QRIS (Default)')
             ->assertSee('Tunai');
     }
@@ -936,6 +946,8 @@ class MasterDataTest extends TestCase
                     '<h2 class="tab-judul-laman">'.$labelLaman.'</h2>',
                     $html
                 );
+                // Judul tidak dobel di dalam container.
+                $this->assertStringNotContainsString('<h3>Daftar ', $html);
             }
 
             $this->assertSame([$label], $aktif, "Laman $rute harus menyalakan sub-menunya sendiri.");

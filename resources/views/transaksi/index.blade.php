@@ -22,11 +22,12 @@
     .tambah-produk input { height: 38px; }
     .tambah-produk .tombol { height: 38px; flex: 0 0 auto; }
 
-    /* Stepper jumlah: dua tombol segitiga menumpuk setinggi input (17+4+17). */
-    .stepper-qty { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+    /* Stepper jumlah: dua tombol segitiga menumpuk menempel tanpa gap,
+       setinggi input (38px). Tombol membagi sisa tinggi secara rata. */
+    .stepper-qty { display: flex; flex-direction: column; gap: 0; flex: 0 0 auto; align-self: stretch; }
     .stepper-qty .stepper-tombol {
         width: 44px;
-        height: 17px;
+        flex: 1 1 0;
         min-height: 17px;
         padding: 0;
         display: flex;
@@ -106,14 +107,14 @@
 
                 <div class="tambah-produk">
                     <div class="bidang saran-produk">
-                        <label for="cari-produk">Pilih Produk</label>
+                        <label for="cari-produk" class="label-sr">Pilih Produk</label>
                         <input type="text" id="cari-produk" autocomplete="off"
                                placeholder="Pilih Produk">
                         <div class="daftar-saran" id="daftar-saran"></div>
                     </div>
 
                     <div class="bidang satuan-produk">
-                        <label for="qty-produk">Jumlah</label>
+                        <label for="qty-produk" class="label-sr">Jumlah</label>
                         <input type="number" id="qty-produk" value="1" min="1" step="1">
                     </div>
                     <div class="stepper-qty">

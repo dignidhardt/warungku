@@ -4630,6 +4630,14 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
 /* ---------- Kasir: keranjang setinggi kolom kiri ---------- */
 .kasir-grid { align-items: stretch; }
 
+/* Kasir mengisi seluruh laman sejak awal (kontainer `.isi` adalah flex
+   column setinggi viewport; grid mengambil sisa tinggi itu). Menu yang
+   muncul bersyarat (mis. Uang Diterima hanya untuk tunai) tetap bekerja
+   di dalamnya — tinggi grid tidak lagi bergantung pada isi sehingga
+   baris bersyarat tidak membuat halaman melompat. */
+.isi { display: flex; flex-direction: column; }
+.isi > .kasir-grid { flex: 1 1 auto; min-height: 0; }
+
 .kasir-kiri {
     display: flex;
     flex-direction: column;
@@ -4662,6 +4670,7 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
 
 @media (max-width: 900px) {
     .kasir-grid { align-items: start; }
+    .isi > .kasir-grid { flex: 0 0 auto; min-height: 0; }
     .kasir-kiri > .kartu:last-child { flex: 0 0 auto; }
     .kasir-kanan { display: block; }
     .kasir-kanan > .kartu { display: block; }

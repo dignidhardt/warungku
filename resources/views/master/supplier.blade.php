@@ -9,7 +9,8 @@
         <div class="kartu kartu-bertabs">
             <h2 class="tab-judul-laman">Pemasok</h2>
             <div class="flex aksi-container-atas">
-                <a href="{{ route('master.supplier.create') }}" class="tombol">+ Tambah Pemasok</a>
+                <a href="{{ route('master.supplier.create') }}" class="tombol-tambah-baris"
+                   aria-label="Tambah Pemasok" title="Tambah Pemasok">＋</a>
             </div>
             <form action="{{ route('master.supplier') }}" method="GET" class="baris-filter">
                 <div class="bidang cari">
@@ -27,8 +28,6 @@
         </div>
 
         <div class="kartu">
-            <h3>Daftar Pemasok</h3>
-
         <div class="pesan-notif" id="notif-pemasok" role="status" aria-live="polite" hidden></div>
 
         @if ($daftar->isEmpty())

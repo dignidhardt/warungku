@@ -281,6 +281,7 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- **Judul sub-laman Data Warung tidak dobel lagi**: `<h3>Daftar …</h3>` di dalam container dihapus dari semua sub-laman (Satuan Jual/Beli, Kategori Produk/Pengeluaran/Pemasukan lewat `_tabel-inline`, Metode Bayar, Pemasok) — yang tersisa hanya tab judul laman di garis atas kartu. Tombol tambah Metode Bayar ("+ Tambah Metode Pembayaran") dan Pemasok ("+ Tambah Pemasok") diubah menjadi ikon "＋" gaya `tombol-tambah-baris` (36×36, sama seperti sub-laman lain); label lengkap tetap sebagai `aria-label`/`title`. Laman Kasir: label di atas input "Pilih Produk" dan "Jumlah" tidak tampil lagi (sr-only); grid Kasir mengisi seluruh laman sejak awal (`.isi` flex column, grid `flex:1` — menu bersyarat seperti "Uang Diterima" tetap bekerja di dalamnya); dua tombol panah stepper jumlah menempel tanpa gap dan membagi tinggi input 38px secara rata.
 - **Judul tab Kategori Pengeluaran & Kategori Pemasukan** sebelumnya menampilkan kode Blade mentah (`{{ $judul }}`) karena `kategori-keuangan.blade.php` mengirimnya sebagai string literal; kini variabel `$judul` yang benar, dan test mengunci tab berisi teks jadi.
 - **Laman Kasir tidak memakai tab judul**: tab “Kasir” di kartu Pilih Produk dihapus dan kartunya rata biasa (tanpa kelas `kartu-bertabs`/margin atas tab), sejajar kartu Keranjang.
 - **Notifikasi sukses tidak lagi menggeser baris judul halaman**. Blok

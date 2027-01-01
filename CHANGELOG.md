@@ -9,6 +9,10 @@ dan proyek ini memakai [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- **Kartu metrik Ringkasan** (Omzet, Omzet Bersih, Laba Kotor, Laba Bersih) berkonsep tab: tab judul biru menonjol di sudut kanan atas kartu, panel nominal dikunci di kiri (±22%, nominal 20px satu baris), grafik mengisi sisi kanan, tinggi kartu 132px (mobile ≤720px menumpuk: nominal penuh di atas, grafik 150px).
+- **Grafik Ringkasan mengikuti rentang tanggal terpilih** — preset maupun isian manual Dari/Sampai — bukan lagi selalu sebulan kalender dari awal bulan; label sumbu X maksimal 5 tanggal, dan rentang semua Rp0 tetap digambar di garis dasar dengan label `Rp0`.
+- **Baris perbandingan periode sebelumnya di Ringkasan** saat tombol preset rentang ditekan: `▲ +7,4% (Rp12.500) vs 7 hari sebelumnya`; pembanding = periode sama panjang tepat sebelum rentang terpilih, pembanding Rp0 → hanya selisih rupiah tanpa persen, dan tanpa preset/isian manual baris ini tidak tampil.
+
 - **Tab judul laman menempel di garis atas container pertama** di semua laman panel (judul lama `.judul-halaman` hilang; sub-judul dan tombol kembali tetap di baris kecil di atas container, tombol aksi pindah ke baris atas di dalam kartu, rata kanan). Beranda sambutan tidak berubah.
 - **Filter tanggal tanpa label visual "Dari"/"Sampai"** di semua filter rentang (label kini hanya untuk screen reader, `.label-sr`), sehingga container filter lebih ramping.
 - **Buku Kas: satu form filter** (rentang + cari menyatu). Label "Cari Transaksi" dihapus, tombol "Cari" menjadi dropdown **Filter Jenis** (ikon corong; Semua/Pemasukan/Pengeluaran); ketikan di kolom cari langsung men-submit (debounce 300ms) tanpa tombol. Tautan tab jenis di header dihapus.

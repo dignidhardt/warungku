@@ -1,20 +1,40 @@
 @foreach ($metrik as $baris)
-    <article class="baris-dashboard" data-metrik="{{ $baris['kunci'] }}">
-        <h3 class="judul-baris">{{ $baris['judul'] }}</h3>
+    @php
+        $banding = $baris['banding'] ?? null;
+        $panahTab = '';
+        if ($banding !== null && ($banding['persen'] ?? null) !== null) {
+            $panahTab = $banding['persen'] >= 0 ? '▲' : '▼';
+        }
+    @endphp
+    <article class="kartu-metrik" data-metrik="{{ $baris['kunci'] }}">
+        <span class="tab-metrik" aria-hidden="true">{{ $baris['judul'] }}@if ($panahTab !== '') <span class="tab-panah">{{ $panahTab }}</span>@endif</span>
 
-        <div class="isi-dashboard">
-            <div class="informasi-baris">
-                <div class="baris-nilai">
-                    <div class="nilai-besar {{ $baris['rupiah'] && $baris['nilai'] < 0 ? 'negatif' : '' }}">
-                        {{ $baris['rupiah'] ? uang($baris['nilai']) : $baris['nilai'] }}
-                    </div>
-                    @if ($baris['info'] !== null)
-                        <span class="tanda-info" tabindex="0" role="note"
-                              aria-label="{{ $baris['info'] }}" data-info="{{ $baris['info'] }}">!</span>
+        <div class="panel-nilai">
+            <div class="nominal {{ $baris['nilai'] < 0 ? 'negatif' : '' }}">{{ uang($baris['nilai']) }}</div>
+
+            @if ($banding !== null)
+                @php
+                    $selisih = (int) $banding['selisih'];
+                    $kelasBanding = $selisih < 0 ? 'turun' : 'naik';
+                    $panah = $selisih < 0 ? '▼' : '▲';
+                @endphp
+                <div class="banding {{ $kelasBanding }}">
+                    @if (($banding['persen'] ?? null) !== null)
+                        <span class="banding-panah">{{ $panah }}</span> {{ number_format((float) $banding['persen'], 1, ',', '.') }}% ({{ uang($selisih) }})
+                    @else
+                        {{ uang($selisih) }}
                     @endif
+                    <span class="banding-label">vs {{ $banding['label'] }}</span>
                 </div>
-            </div>
+            @endif
 
+            @if (($baris['info'] ?? null) !== null)
+                <span class="tanda-info" tabindex="0" role="note"
+                      aria-label="{{ $baris['info'] }}" data-info="{{ $baris['info'] }}">!</span>
+            @endif
+        </div>
+
+        <div class="panel-grafik">
             @include('partials.grafik-metrik', [
                 'grafik' => $baris['grafik'],
                 'judul' => $baris['judul'],

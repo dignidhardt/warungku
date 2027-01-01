@@ -62,8 +62,8 @@ class DashboardTest extends TestCase
         $xpath = new DOMXPath($dom);
         $judul = [];
 
-        foreach ($xpath->query("//article[contains(@class,'baris-dashboard')]/h3[contains(@class,'judul-baris')]") as $span) {
-            $judul[] = trim($span->textContent);
+        foreach ($xpath->query("//article[contains(@class,'kartu-metrik')]/span[contains(@class,'tab-metrik')]") as $span) {
+            $judul[] = trim(preg_replace('/[▲▼]/u', '', $span->textContent));
         }
 
         return $judul;
@@ -124,7 +124,7 @@ class DashboardTest extends TestCase
                 }
 
                 foreach ($metrik as $baris) {
-                    if (! isset($baris['seri']) || count($baris['seri']) !== 31) {
+                    if (! isset($baris['seri']) || count($baris['seri']) !== (int) now()->daysInMonth) {
                         return false;
                     }
                 }
@@ -369,5 +369,59 @@ class DashboardTest extends TestCase
         $htmlNull = $this->actingAs($tanpaWarung)->get(route('home'))->assertOk()->getContent();
         $this->assertStringContainsString('id="sidebar-kanan"', $htmlNull);
         $this->assertStringNotContainsString('Susu Kedaluwarsa', $htmlNull);
+    }
+
+    public function test_perbandingan_hanya_dari_preset_dan_menghitung_pembanding(): void
+    {
+        $warung = $this->buatWarung();
+        $admin = $this->buatUser($warung, User::ROLE_ADMIN);
+        $produk = $this->buatProduk($warung);
+
+        // Hari ini: 2 kopi = Rp6.000. Kemarin (pembanding hari-ini): 1 kopi = Rp3.000.
+        $trxHariIni = $this->jual($admin, $produk, 2);
+        $trxKemarin = $this->jual($admin, $produk, 1);
+        Transaksi::whereKey($trxKemarin->id)->update(['created_at' => now()->subDay()]);
+
+        $respons = $this->actingAs($admin)->get(route('keuangan.index', ['rentang' => 'hari-ini']))->assertOk();
+        $respons->assertViewHas('metrik', function (array $metrik) {
+            $omzet = $metrik[0];
+            if ($omzet['kunci'] !== 'omzet' || $omzet['nilai'] !== 6000) {
+                return false;
+            }
+
+            return $omzet['banding'] !== null
+                && $omzet['banding']['persen'] === 100.0
+                && $omzet['banding']['selisih'] === 3000
+                && $omzet['banding']['label'] === 'kemarin';
+        });
+        $html = $respons->getContent();
+        $this->assertStringContainsString('banding naik', $html);
+        $this->assertStringContainsString('100,0%', $html);
+
+        // Tanpa preset: tidak ada baris perbandingan sama sekali.
+        $htmlTanpa = $this->actingAs($admin)->get(route('keuangan.index'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('class="banding', $htmlTanpa);
+        $this->actingAs($admin)->get(route('keuangan.index'))
+            ->assertViewHas('metrik', fn (array $metrik) => $metrik[0]['banding'] === null);
+    }
+
+    public function test_perbandingan_pembanding_nol_tanpa_persen(): void
+    {
+        $warung = $this->buatWarung();
+        $admin = $this->buatUser($warung, User::ROLE_ADMIN);
+        $produk = $this->buatProduk($warung);
+
+        // Hanya hari ini yang punya transaksi; kemarin kosong -> persen null.
+        $this->jual($admin, $produk, 2);
+
+        $this->actingAs($admin)->get(route('keuangan.index', ['rentang' => 'hari-ini']))
+            ->assertOk()
+            ->assertViewHas('metrik', function (array $metrik) {
+                $banding = $metrik[0]['banding'];
+
+                return $banding !== null
+                    && $banding['persen'] === null
+                    && $banding['selisih'] === 6000;
+            });
     }
 }

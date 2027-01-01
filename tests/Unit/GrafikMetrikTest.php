@@ -69,4 +69,58 @@ class GrafikMetrikTest extends TestCase
 
         $this->assertSame(['Rp0', 'Rp0', 'Rp0'], array_column($grafik['label_y'], 'teks'));
     }
+
+    public function test_susun_rentang_satu_hari_satu_titik_tanpa_segmen(): void
+    {
+        // Hari ini versi Carbon::today() di test bisa bergeser; pakai tanggal
+        // lampau yang pasti sudah lewat (2026-11-05, ada transaksi dev).
+        $grafik = GrafikMetrik::susunRentang(
+            ['2026-11-05' => 12000],
+            Carbon::parse('2026-11-05'),
+            Carbon::parse('2026-11-05')
+        );
+
+        $this->assertSame(['2026-11-05' => 12000], $grafik['nilai']);
+        $this->assertCount(1, $grafik['titik']);
+        $this->assertSame(0.5, $grafik['titik'][0]['x']);
+        $this->assertCount(0, $grafik['segmen']);
+        $this->assertSame([], $grafik['label_x']);
+    }
+
+    public function test_susun_rentang_delapan_hari_lintas_bulan(): void
+    {
+        $nilai = [
+            '2026-11-28' => 144000,
+            '2026-11-29' => 0,
+            '2026-11-30' => 50000,
+            '2026-12-01' => 25000,
+        ];
+        $grafik = GrafikMetrik::susunRentang(
+            $nilai,
+            Carbon::parse('2026-11-28'),
+            Carbon::parse('2026-12-05')
+        );
+
+        $this->assertCount(8, $grafik['nilai']);
+        // 2–5 Des masa depan relatif terhadap 28 Des? Tidak: hari ini runtime
+        // adalah tanggal test berjalan; nilai yang hilang dari peta = null.
+        $this->assertSame(144000, $grafik['nilai']['2026-11-28']);
+        $this->assertNull($grafik['nilai']['2026-12-02']);
+        $this->assertCount(5, $grafik['label_x']);
+        $this->assertSame('28/11', $grafik['label_x'][0]['teks']);
+        $this->assertSame('5/12', $grafik['label_x'][4]['teks']);
+        $this->assertGreaterThan(0, count($grafik['segmen']));
+    }
+
+    public function test_susun_rentang_semua_nol_label_rp0(): void
+    {
+        $grafik = GrafikMetrik::susunRentang(
+            ['2026-11-01' => 0, '2026-11-02' => 0],
+            Carbon::parse('2026-11-01'),
+            Carbon::parse('2026-11-02')
+        );
+
+        $this->assertSame(['Rp0', 'Rp0', 'Rp0'], array_column($grafik['label_y'], 'teks'));
+        $this->assertCount(1, $grafik['segmen']);
+    }
 }

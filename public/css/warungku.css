@@ -4914,6 +4914,149 @@ table.tabel-arsip td.sel-aksi { text-align: right; }
     }
 }
 
+/* ============================================================
+   Kartu metrik Ringkasan (28 Des 2026) — tab judul biru kanan
+   atas, panel nominal kiri ±22%, grafik kanan. Kelas lama
+   .baris-dashboard/.isi-dashboard tidak diubah (Beranda).
+   ============================================================ */
+
+.kartu-metrik {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22% 1fr;
+    height: 132px;
+    margin-top: 36px;
+    background: var(--putih);
+    border: 1px solid var(--garis);
+    border-radius: 14px;
+    box-shadow: var(--bayang);
+}
+
+.kartu-metrik:first-of-type { margin-top: 52px; }
+
+.tab-metrik {
+    /* Kotak tab 40px: 26px menonjol di atas kartu + 14px mengikuti
+       lengkung sudut kanan-atas kartu. top:-26px menempatkan garis
+       bawah lurus tab (elem y=27) tepat pada border atas kartu
+       (1px dari tepi luar), TIDAK turun menimpa grafik. */
+    position: absolute;
+    top: -26px;
+    right: -1px;
+    z-index: 2;
+    width: 136px;
+    height: 40px;
+    display: flex;
+    align-items: flex-start;
+    padding: 6px 16px 0 22px;
+    background: #2f5bff;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    /* Urutan poligon searah jarum jam dari ujung kiri-bawah:
+       1) ujung kiri-bawah pada garis border atas kartu,
+       2) sisi miring ke atas-kanan,
+       3) lengkung halus mendatar di ujung kiri-atas,
+       4) sisi atas lurus,
+       5) lengkung sudut kanan-atas tab (radius 10px),
+       6) sisi kanan lurus rata dengan sisi kanan kartu turun ke
+          titik temu lengkung sudut kartu,
+       7) lengkung sudut kanan-atas kartu (radius 14px, pusat di
+          calc(100% - 14px) 40px) kembali ke garis border atas,
+       8) garis bawah lurus menutup ke titik awal.
+       Jangan mengubah urutan ini: segmen 7->8 dan 8->1 HARUS
+       horizontal pada y yang sama (27px). */
+    clip-path: polygon(
+        0 27px,
+        3px 20px,
+        6px 13px,
+        9px 7px,
+        13px 3px,
+        18px 0,
+        calc(100% - 10px) 0,
+        calc(100% - 3px) 3px,
+        100% 10px,
+        100% 40px,
+        calc(100% - 2px) 33px,
+        calc(100% - 7px) 28px,
+        calc(100% - 14px) 27px
+    );
+    pointer-events: none;
+}
+
+.tab-metrik .tab-panah { font-size: 10px; }
+
+.kartu-metrik .panel-nilai {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding: 12px 14px;
+    border-right: 1px solid var(--garis);
+    overflow: hidden;
+}
+
+.kartu-metrik .nominal {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--hijau);
+    white-space: nowrap;
+}
+
+.kartu-metrik .nominal.negatif { color: var(--merah-teks); }
+
+.kartu-metrik .banding {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.kartu-metrik .banding.naik { color: var(--hijau); }
+.kartu-metrik .banding.turun { color: var(--merah-teks); }
+.kartu-metrik .banding-label { color: var(--abu); font-weight: 400; }
+
+.kartu-metrik .tanda-info { align-self: flex-start; margin-top: 6px; }
+
+.kartu-metrik .panel-grafik {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 10px 12px 8px;
+    overflow: hidden;
+}
+
+.kartu-metrik .panel-grafik .grafik-metrik {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    display: block;
+}
+
+.kartu-metrik .grafik-metrik .segmen-lama { stroke: var(--toska); }
+.kartu-metrik .grafik-metrik .segmen-lewat { stroke: var(--toska); }
+.kartu-metrik .grafik-metrik .segmen-hari-ini { stroke: var(--toska-gelap); }
+.kartu-metrik .grafik-metrik .titik-data { stroke: var(--toska); }
+.kartu-metrik .grafik-metrik .titik-lewat { stroke: var(--toska); }
+.kartu-metrik .grafik-metrik .titik-hari-ini { stroke: var(--toska-gelap); }
+
+@media (max-width: 720px) {
+    .kartu-metrik {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+
+    .kartu-metrik .panel-nilai {
+        border-right: 0;
+        border-bottom: 1px solid var(--garis);
+        padding-bottom: 14px;
+    }
+
+    .kartu-metrik .panel-grafik .grafik-metrik { height: 150px; }
+}
+
 /* ---------- Tab judul laman, label sr-only, dropdown jenis, sidebar Buku Kas (29 Des 2026) ---------- */
 /* Tab judul menempel di garis atas container pertama: elemen pertama di
    dalam kartu bertarget, protrudes ke atas menutupi border kartu sehingga

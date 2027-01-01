@@ -252,20 +252,109 @@ class LaporanService
     }
 
     /**
+     * Seri harian untuk rentang inklusif arbitrary (grafik Ringkasan).
+     *
+     * Sumber sama persis dengan seriHarianBulan(): transaksiRentang untuk
+     * penjualan/retur/HPP/jumlah transaksi, pengeluaran per tanggal untuk
+     * biaya operasional/prive; turunan per hari dihitung dengan rumus sama.
+     * Kunci memakai string tanggal `Y-m-d`; tanggal masa depan bernilai null.
+     *
+     * @return array{
+     *     label: string,
+     *     jumlah_hari: int,
+     *     harian: array<string, array<string, int>|null>
+     * }
+     */
+    public function seriHarianRentang(Carbon $dari, Carbon $sampai): array
+    {
+        $mulai = $dari->copy()->startOfDay();
+        $selesaiHari = $sampai->copy()->startOfDay();
+        $hariIni = Carbon::today();
+
+        $harian = [];
+        for ($t = $mulai->copy(); $t->lessThanOrEqualTo($selesaiHari); $t->addDay()) {
+            $kunci = $t->toDateString();
+            $harian[$kunci] = $t->greaterThan($hariIni) ? null : [
+                'penjualan' => 0,
+                'retur' => 0,
+                'omzet_bersih' => 0,
+                'hpp' => 0,
+                'laba_kotor' => 0,
+                'biaya_operasional' => 0,
+                'prive' => 0,
+                'laba_bersih' => 0,
+                'jumlah_transaksi' => 0,
+            ];
+        }
+
+        foreach ($this->transaksiRentang($dari, $sampai) as $row) {
+            $kunci = $row->created_at->toDateString();
+            if (! is_array($harian[$kunci] ?? null)) {
+                continue;
+            }
+            $harian[$kunci]['penjualan'] += (int) $row->grand_total;
+            $harian[$kunci]['retur'] += (int) $row->dikembalikan;
+            $harian[$kunci]['jumlah_transaksi']++;
+            foreach ($row->items as $item) {
+                $harian[$kunci]['hpp'] += (int) ($item['harga_beli'] ?? 0) * (int) ($item['qty'] ?? 0);
+            }
+        }
+
+        $pengeluaran = Pengeluaran::query()
+            ->with('kategoriPengeluaran')
+            ->whereBetween('tanggal', [$mulai->toDateString(), $selesaiHari->toDateString()])
+            ->get(['tanggal', 'jumlah', 'kategori_id']);
+
+        foreach ($pengeluaran as $row) {
+            $kunci = $row->tanggal->toDateString();
+            if (! is_array($harian[$kunci] ?? null)) {
+                continue;
+            }
+            if ($row->adalah_prive) {
+                $harian[$kunci]['prive'] += (int) $row->jumlah;
+            } else {
+                $harian[$kunci]['biaya_operasional'] += (int) $row->jumlah;
+            }
+        }
+
+        foreach ($harian as $kunci => $data) {
+            if ($data === null) {
+                continue;
+            }
+            $harian[$kunci]['omzet_bersih'] = $data['penjualan'] - $data['retur'];
+            $harian[$kunci]['laba_kotor'] = $harian[$kunci]['omzet_bersih'] - $data['hpp'];
+            $harian[$kunci]['laba_bersih'] = $harian[$kunci]['laba_kotor'] - $data['biaya_operasional'];
+        }
+
+        $label = $mulai->isSameDay($selesaiHari)
+            ? $mulai->translatedFormat('j M Y')
+            : $mulai->translatedFormat('j M Y').' – '.$selesaiHari->translatedFormat('j M Y');
+
+        return [
+            'label' => $label,
+            'jumlah_hari' => count($harian),
+            'harian' => $harian,
+        ];
+    }
+
+    /**
      * Metrik ringkas untuk grafik Beranda pada satu rentang tanggal.
      *
      * @return array{
-     *     metrik: list<array{kunci:string, judul:string, nilai:int, rupiah:bool, info:string|null, seri:array<int, int|null>, grafik:array}>,
+     *     metrik: list<array{kunci:string, judul:string, nilai:int, rupiah:bool, info:string|null, seri:array<int, int|null>, grafik:array, banding:array{persen:float|null, selisih:int, label:string}|null}>,
      *     bulanGrafik: string
      * }
+     *
+     * @param  array{dari: Carbon, sampai: Carbon, label: string}|null  $pembanding
      */
-    public function metrikDashboard(Carbon $dari, Carbon $sampai): array
+    public function metrikDashboard(Carbon $dari, Carbon $sampai, ?array $pembanding = null): array
     {
         $labaRugi = $this->labaRugiRentang($dari, $sampai);
+        $bandingTotal = $pembanding !== null
+            ? $this->labaRugiRentang($pembanding['dari'], $pembanding['sampai'])
+            : null;
 
-        $awalBulan = $dari->copy()->startOfMonth();
-        $seri = $this->seriHarianBulan($awalBulan);
-        $hariIni = Carbon::today();
+        $seri = $this->seriHarianRentang($dari, $sampai);
 
         $definisi = [
             'omzet' => ['judul' => 'Omzet', 'kolom' => 'penjualan'],
@@ -285,24 +374,38 @@ class LaporanService
 
         foreach ($definisi as $kunci => $baris) {
             $seriMetrik = [];
-            foreach ($seri['harian'] as $hari => $dataHari) {
-                $seriMetrik[$hari] = $dataHari === null ? null : (int) $dataHari[$baris['kolom']];
+            foreach ($seri['harian'] as $tanggal => $dataHari) {
+                $seriMetrik[$tanggal] = $dataHari === null ? null : (int) $dataHari[$baris['kolom']];
+            }
+
+            $nilai = (int) $labaRugi[$baris['kolom']];
+            $banding = null;
+            if ($pembanding !== null && $bandingTotal !== null) {
+                $pembandingNilai = (int) $bandingTotal[$baris['kolom']];
+                $banding = [
+                    'persen' => $pembandingNilai !== 0
+                        ? round(($nilai - $pembandingNilai) / abs($pembandingNilai) * 100, 1)
+                        : null,
+                    'selisih' => $nilai - $pembandingNilai,
+                    'label' => $pembanding['label'],
+                ];
             }
 
             $metrik[] = [
                 'kunci' => $kunci,
                 'judul' => $baris['judul'],
-                'nilai' => (int) $labaRugi[$baris['kolom']],
+                'nilai' => $nilai,
                 'rupiah' => true,
                 'info' => $info[$kunci],
                 'seri' => $seriMetrik,
-                'grafik' => GrafikMetrik::susun($seriMetrik, $awalBulan, $hariIni),
+                'grafik' => GrafikMetrik::susunRentang($seriMetrik, $dari, $sampai),
+                'banding' => $banding,
             ];
         }
 
         return [
             'metrik' => $metrik,
-            'bulanGrafik' => $seri['bulan'],
+            'bulanGrafik' => $seri['label'],
         ];
     }
 

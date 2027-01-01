@@ -188,7 +188,32 @@ class KeuanganController extends Controller
                 $data['pesanKosongBukuKas'] = 'Belum ada arus kas pada periode ini.';
             }
         } else {
-            $hasilMetrik = $this->laporan->metrikDashboard($dari, $sampai);
+            $pembanding = null;
+            $presetRentang = (string) $request->query('rentang', '');
+            $labelPembanding = match ($presetRentang) {
+                '31-hari' => '31 hari sebelumnya',
+                'bulan-ini' => 'bulan lalu',
+                'hari-ini' => 'kemarin',
+                'minggu-ini' => 'minggu lalu',
+                '7-hari' => '7 hari sebelumnya',
+                default => null,
+            };
+
+            if ($labelPembanding !== null) {
+                // Periode pembanding: sama panjang (hari kalender inklusif)
+                // tepat sebelum periode terpilih. Tanpa preset tidak ada
+                // baris perbandingan (keputusan pemilik 28 Des 2026).
+                $panjangHari = (int) $dari->copy()->startOfDay()->diffInDays($sampai->copy()->startOfDay()) + 1;
+                $pembandingDari = $dari->copy()->subDays($panjangHari)->startOfDay();
+                $pembandingSampai = $dari->copy()->subDay()->endOfDay();
+                $pembanding = [
+                    'dari' => $pembandingDari,
+                    'sampai' => $pembandingSampai,
+                    'label' => $labelPembanding,
+                ];
+            }
+
+            $hasilMetrik = $this->laporan->metrikDashboard($dari, $sampai, $pembanding);
             $data['metrik'] = $hasilMetrik['metrik'];
             $data['bulanGrafik'] = $hasilMetrik['bulanGrafik'];
         }
